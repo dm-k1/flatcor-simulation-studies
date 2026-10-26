@@ -37,7 +37,8 @@ weight on small effects (orange): that is its built-in expectation.
 are different priors. The correlation is chosen because it is the natural
 scale of an effect: bounded, signed, and comparable across studies. (In the
 stretched-beta family of Ly, Verhagen & Wagenmakers, flat on $r$ is shape
-$a = 1$; the JZS Cauchy corresponds to $a = \tfrac12$.)
+$a = 1$; a Cauchy on $f$ with scale 1 corresponds to $a = \tfrac12$. The JZS
+default's scale 0.354 is not a member of that family: it is narrower.)
 
 ---
 
@@ -63,6 +64,17 @@ So the flat prior of step 1 goes on the total: **$R$ is flat from 0 to 1, for
 any number of predictors.** With one predictor $R = |r|$, so this is exactly
 step 1. On the $R^2$ scale it is $\mathrm{Beta}(\tfrac12, 1)$: the same
 statement on another ruler.
+
+**The judgement here** is that the total gets the flat prior. The other natural
+choice is to make the *correlations* flat: every correlation matrix of
+$(y, x_1 \ldots x_k)$ equally likely, or every single correlation flat. Both
+agree with step 1 at $k = 1$, and both imply $R^2 \sim \mathrm{Beta}(k/2, 1)$,
+so the claimed explained variance grows with $k$ (median 0.63 at $k = 3$, 0.87
+at $k = 10$). That is rstanarm `stan_lm`'s $R^2$ prior with η = 1. Flat-R
+instead says the total is unknown whatever the number of predictors. Which
+describes real studies better is an empirical question: how explained variance
+grows with the number of predictors in practice
+([`relation_to_others.md`](relation_to_others.md)).
 
 ---
 
@@ -91,6 +103,30 @@ with others it gets a random slice, on average $1/k$ of the total.
 
 ![](figures/3_share_per_predictor.png)
 
+**How large is the slice? Beta(½, (k−1)/2), found the same way as above:
+simulate, then derive, then check.**
+
+1. **Simulate.** A direction with no preference is $k$ independent normal draws
+   $z_1 \ldots z_k$, divided by their length (in explained-variance units, so
+   correlated predictors are already accounted for). Predictor 1's share of the
+   total is $z_1^2 / (z_1^2 + \dots + z_k^2)$.
+2. **Derive.** The numerator is one squared normal ($\chi^2_1$) and the
+   remainder is $k - 1$ of them ($\chi^2_{k-1}$). A $\chi^2_a$ divided by itself
+   plus an independent $\chi^2_b$ is Beta($a/2$, $b/2$). So
+
+   $$
+   \text{share} \sim \mathrm{Beta}\!\left(\tfrac12, \tfrac{k-1}{2}\right),
+   \qquad E[\text{share}] = \frac{1/2}{1/2 + (k-1)/2} = \frac1k .
+   $$
+
+3. **Check.** 40,000 directions per $k$: KS distance to that Beta 0.003–0.006,
+   mean share 0.501, 0.333, 0.201, 0.100 for $k$ = 2, 3, 5, 10. For $k = 1$ the
+   share is 1: the predictor gets the whole total.
+
+Predictor 1's own explained/unexplained variance (its Cohen's $f^2$) is then
+share × $R^2/(1-R^2)$ with $R$ flat: the prior of the conditional test
+([`2_how_it_calculates.md`](2_how_it_calculates.md), section 9).
+
 - **Expected share per predictor:** $E[R^2]/k = \tfrac{1}{3k}$. Adding
   predictors does not add explained variance to the prior: a built-in
   correction for testing many predictors.
@@ -108,10 +144,17 @@ left for a reader to find:
 
 - flat on $R$ means $E[R^2] = \tfrac13$ and median $R^2 = 0.25$;
 - the per-predictor expectation of step 4 follows from the budget.
-- the evidence for one predictor depends on how much the others explain, for
-  the same reason. With correlated predictors that costs a little: a single
-  coefficient's test separates nulls from small effects slightly worse than the
-  JZS default (`validation/README.md`, study 04).
+- comparing the models with and without one predictor (the joint test) makes
+  its evidence depend on how much the others explain, for the same reason; with
+  correlated predictors that test separates nulls from small effects slightly
+  worse than the JZS default (`validation/README.md`, study 04). The
+  per-coefficient (conditional) test, the default, avoids this (study 05, 06).
+- in variable selection there is no extra penalty for leaving the null model:
+  against the intercept-only model, evidence for the null grows like
+  $\tfrac12\log n$ for any number of predictors (between models that both
+  contain an effect, the usual $\tfrac12\log n$ per extra predictor remains;
+  [`3_consistency.md`](3_consistency.md)). Flat-R is the most inclusive of the priors compared, and how many predictors enter is
+  left to the prior over models (`validation/README.md`, study 09).
 
 Other rulers make other trade-offs. Flat on $R^2$ (Beta(1, 1)) shrinks less
 but favours the null more for small effects; the Beta(½, b) family on $R^2$

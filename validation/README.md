@@ -1,12 +1,17 @@
 # Validation
 
-Three questions, one script each. Run from the project folder:
+One script per question. Run from the project folder:
 
 ```bash
 Rscript validation/01_prior_and_posterior.R   # needs cmdstanr (or rstan)
 Rscript validation/02_bayes_factor.R          # no Stan needed
 Rscript validation/03_simulations.R           # a few minutes
 Rscript validation/04_matched_comparison.R    # needs the results of 03
+Rscript validation/05_conditional_test.R
+Rscript validation/06_broad_simulation.R
+Rscript validation/07_estimation.R            # hours; resumes if interrupted
+Rscript validation/08_growing_k.R
+Rscript validation/09_variable_selection.R
 ```
 
 The scripts load the package from this folder with `pkgload::load_all()`.
@@ -14,19 +19,40 @@ The scripts load the package from this folder with `pkgload::load_all()`.
 | Script | Question | How | Run time |
 |---|---|---|---|
 | `01_prior_and_posterior.R` | Does the Stan model (`inst/stan/flat_r.stan`) get the prior and the posterior right? | P1–P4: sample the prior alone; it must give a flat correlation (k = 1), R² ~ Beta(½, 1) (k = 3 correlated, k = 8), and the same per-predictor shares as the drawing recipe. S: simulation-based calibration of the posterior, k = 8, n = 60, 400 datasets. Contrast: the same prior sampled in coefficient coordinates | about 5 minutes |
-| `02_bayes_factor.R` | Is the Bayes factor right? | A1: the grid against `integrate()` over a sweep of R², n, k. A2: invariance to units and recoding. A3: against a brute-force Bayes factor that draws from the prior and uses no formula. A4: against the same prior written as a mixture of g-priors. B1–B3: predictive matching, information and null consistency | about a minute |
-| `03_simulations.R` | How does it behave across many datasets, compared with JZS, per-coefficient flat partial correlation and R2-D2? | 4 correlated predictors, 200 replications per cell, closed-form Bayes factors | long |
-| `04_matched_comparison.R` | Is the difference in 03 discrimination or calibration? | AUC (threshold-free) of BF01 for null vs small effect, paired bootstrap flat-R vs JZS, matched thresholds, and why: dependence of the evidence on what the other predictors explain | about 2 minutes |
-| `05_conditional_test.R` | Experiment: a per-coefficient test that uses only that coefficient's partial correlation, with the prior the joint flat-R prior implies for it | checks C1–C3, then AUC and calibration on the design of 03 | about 3 minutes |
-| `06_broad_simulation.R` | Does the picture hold beyond one design? | k = 2–20, n = 50–1000, correlation 0–0.7, sparse and dense other coefficients; JZS, joint, conditional, flat partial r | about 15 minutes |
-| `07_estimation.R` | How good are the estimates? | bias, error relative to ordinary regression, coverage of 95% intervals; flat-R vs JZS vs `lm()`; 2,400 Stan fits, resumes if interrupted | 1.5–3 hours |
-| `08_growing_k.R` | Consistency when k grows with n (k = n/4, k = √n) | null true and small model true; flat-R vs Zellner–Siow vs JZS | 10–20 minutes |
-| `09_variable_selection.R` | Choosing among 4,096 subsets of 12 candidates (4 real): does the prior's claim about model size matter? | flat-R, JZS, Zellner–Siow, BIC, and the experiment flat-R → flat-R²; uniform and beta-binomial model priors; true model found, false inclusions, missed; checks V1–V3 | about 2–10 minutes |
-| `conditional_flat_r.R` | helper: the per-coefficient test, used by 06 | – | – |
-| `comparison_methods.R` | helper: the comparison methods | – | – |
+| `02_bayes_factor.R` | Is the Bayes factor right? | A1: the grid against `integrate()` over a sweep of R², n, k. A2: invariance to units and recoding. A3: against a brute-force Bayes factor that draws from the prior and uses no formula. A4: against the same prior written as a mixture of g-priors. B1–B3b: predictive matching, information and null consistency (B3b: the rate with and without an effect in the smaller model) | about a minute |
+| `03_simulations.R` | Testing one coefficient across many datasets | 4 correlated predictors, x1's slope varies, x3 null; all one-coefficient methods (below); checks U1–U2 | 5–10 minutes |
+| `04_matched_comparison.R` | Is a difference in 03 discrimination or calibration? | AUC (threshold-free), each method minus JZS with a paired bootstrap, matched thresholds, and why: how much the evidence depends on what the other predictors explain | about 3 minutes |
+| `05_conditional_test.R` | Are the conditional tests right? | C1–C4: equals the joint test at k = 1; the implied priors for one coefficient (flat-R: depends only on k; uniform correlations: a flat partial correlation for any k) | under a minute |
+| `06_broad_simulation.R` | Does the picture of 03–04 hold beyond one design? | k = 2–20, n = 50–1000, correlation 0–0.7, sparse and dense other coefficients; all one-coefficient methods | 20–30 minutes |
+| `07_estimation.R` | How good are the estimates? | bias, coefficient error and prediction error relative to `lm()`, coverage of 95% intervals; flat-R, uniform correlations (`stan_lm`, η = 1), JZS, Zellner–Siow, `lm()`; needs rstanarm; resumes if interrupted | 2.5–4 hours |
+| `08_growing_k.R` | Consistency when k grows with n (k = n/4, k = √n) | null true and small model true; all whole-model methods | under a minute |
+| `09_variable_selection.R` | Choosing among 4,096 subsets of 12 candidates (4 real) | all whole-model methods and BIC; uniform and beta-binomial model priors; true model found, false inclusions, missed; whole trade-off curves and AUC; checks V1–V5 | 3–5 minutes |
+| `comparison_methods.R` | helper: the common method set (names, colours, Bayes factors) | – | – |
 | `settings.R` | helper: parallel cores, caching, `record_check()`, `save_figure()` | – | – |
 
-Package tests (`devtools::test()`): 22 pass on cmdstanr.
+## The methods compared (03 on)
+
+One set, defined once in `comparison_methods.R` and used by every study.
+
+| Prior | What it says | Whole models | One coefficient |
+|---|---|---|---|
+| **flat-R** | R² ~ Beta(½, 1) for every k | ✓ | joint and conditional |
+| **uniform correlations** | R² ~ Beta(k/2, 1): every correlation matrix equally likely; `stan_lm`'s prior with η = 1 | ✓ | joint and conditional |
+| JZS default | Cauchy, scale 0.354 (BayesFactor, JASP) | ✓ | joint |
+| Zellner–Siow | Cauchy, scale 1; R² ~ Beta(k/2, ½) | ✓ | joint |
+
+- **Joint:** the model with against without the coefficient.
+- **Conditional:** only the coefficient's partial correlation, with the prior the
+  joint prior implies for one coefficient. For uniform correlations that is a
+  flat partial correlation whatever k is, so this is the "flat partial r per
+  coefficient" of earlier versions, now computed exactly.
+- Estimation (07): flat-R, uniform correlations (`stan_lm`), JZS, Zellner–Siow
+  and `lm()`; the conditional tests have no estimation version.
+- Dropped: R2-D2 and the approximate flat partial correlation from 03
+  (`archive/03_simulations_with_r2d2.R`), and the experiment R² ~ Beta(k/(k+1), 1)
+  from 09 (its result is kept below).
+
+Package tests (`devtools::test()`): 31 pass on cmdstanr.
 
 Each check prints PASS/FAIL with its criterion; 01 and 02 stop with an error if
 anything failed. Simulation results and figures are cached in
@@ -38,6 +64,10 @@ the posterior draws. If the sampler is right, every position is equally likely,
 so the counts per bin should be flat.
 
 ## Last results
+
+The sections for 03–06 and 09 below come from runs **before** the common method
+set; 03–06 and 09 have to be rerun with it, and 07 and 08 run for the first
+time. The checks of 01 and 02 are unaffected.
 
 | Check | Criterion | Last result |
 |---|---|---|
@@ -51,6 +81,7 @@ so the counts per bin should be flat.
 | 02 B2 | increasing; log BF > 50 at R² = 0.9999 | pass (12.6, 28.6, 44.7, 60.9) |
 | 02 B2b | bounded at n = k + 2, growing at n = k + 3 (the analytic boundary) | pass |
 | 02 B3 | median log BF₀₁ increasing, slope vs log n in 0.35–0.65 | pass (slope 0.53) |
+| 02 B3b | q = 1, 3, 6 null predictors added: slope within 20% of q/2 when the smaller model is x1 (y = 0.5 x1 + e); in 0.35–0.65 for every q when it is the intercept-only model | pass (0.55, 1.59, 2.91; 0.51, 0.51, 0.51) |
 | 02 B4 | effect x1 = 0.15: median log BF₁₀ increasing, > 20 at n = 5000 | pass (0.9, 9.3, 54.1 at n = 200, 1000, 5000) |
 
 **Why the Stan model samples R and a direction.** The prior as a density on the
@@ -192,8 +223,12 @@ model prior). The methods differ in where they sit on a trade-off
   are near 0.5: close to undecided.
 - Why: the other priors claim more explained variance for bigger models, so
   bigger models that don't show it are penalised automatically. Flat-R claims
-  the same R² for every model size, so that hidden size penalty is gone; control
-  over how many predictors enter then has to come from the prior over models.
+  the same R² for every model size, so the extra penalty for leaving the null
+  model is gone: against the intercept-only model, evidence for the null grows
+  like ½ log n whatever the size of the alternative. Between models that both
+  contain an effect, the usual penalty of ½ log n per extra predictor remains
+  (`docs/3_consistency.md`; check 02 B3b). Control over how many predictors
+  enter then has to come from the prior over models.
 - With correlated predictors, flat-R and JZS are nearly identical.
 - No method dominates; flat-R sits at the sensitive end, BIC at the strict end.
 
@@ -237,14 +272,18 @@ effect), not something a better a(k) schedule closes. Conclusion: keep flat-R
 as is; put any wanted strictness in the prior over models, where it is visible
 and adjustable. The method stays in 09 as a documented experiment.
 
-### Experiment: uniform correlations (R² ~ Beta(k/2, 1))
+### Experiment: uniform correlations (R² ~ Beta(k/2, 1), `stan_lm` with η = 1)
 
 If every valid correlation matrix of (y, x₁ … x_k) is equally likely (LKJ,
 η = 1), the population R² is exactly Beta(k/2, η): flat-R at k = 1, flat R² at
 k = 2, then growing (1 − R² is a product of independent partial-correlation
-terms that telescopes; check V4, KS ≤ 0.013). The same growth law a = k/2 is
-forced by requiring models of different sizes to agree (a fixed g-mixture,
-B ≡ 1). Given R² the direction is uniform, so it is a member of the same family.
+terms that telescopes; check V4, KS ≤ 0.013). This is a known result, and the
+construction is rstanarm `stan_lm`'s prior (R² ~ Beta(k/2, η) with a uniform
+direction), where η is chosen by the user and η = 1 is not singled out. The
+same growth law a = k/2 is forced by requiring models of different sizes to
+agree (a fixed g-mixture, B ≡ 1), and keeping every single correlation flat
+(Barnard et al.'s marginally uniform prior) implies it too
+(`docs/relation_to_others.md`).
 
 Result: it lands on Zellner–Siow, the strict end, marginally ahead of it
 (slightly fewer misses at the same false inclusions):
@@ -256,16 +295,60 @@ Result: it lands on Zellner–Siow, the strict end, marginally ahead of it
 | uniform correlations | 0.13 / 0.20 | 0.84 / 0.64 | 0.36 |
 | Zellner–Siow (1) | 0.12 / 0.17 | 0.89 / 0.67 | 0.33 |
 
-So each principled stance has its own place on the same trade-off: one claim
+At the 0.5 cutoff each principled stance sits at its own place: one claim
 about the total (flat-R, sensitive), every correlation structure equally likely
 (a = k/2, strict), and JZS in between (its median prior R² is close to LKJ with
-η ≈ 2: 0.11 vs 0.12 at k = 1, 0.67 vs 0.69 at k = 8). None dominates; the choice
-of stance, not a better growth law, decides where a method sits.
+η ≈ 2: 0.11 vs 0.12 at k = 1, 0.67 vs 0.69 at k = 8; medians only). Zellner–Siow
+(scale 1) is exactly R² ~ Beta(k/2, ½), the LKJ η = ½ member, which is why it
+lands next to uniform correlations.
+
+### Equal or worse: whole trade-off curves
+
+The 0.5 cutoff gives each method one point. Sliding the cutoff on the inclusion
+probabilities traces a curve of missed against false inclusions per method
+(figure `09_trade_off_curves.png`); the AUC for "real vs null predictor"
+summarises it. Difference from flat-R, beta-binomial model prior, 95% bootstrap
+over datasets (* = interval excludes 0):
+
+| | n | JZS | uniform correlations | Zellner–Siow | BIC |
+|---|---|---|---|---|---|
+| uncorrelated | 50 | −0.025* | −0.019* | −0.021* | +0.005 |
+| | 100 | −0.029* | −0.021* | −0.030* | +0.012 |
+| | 200 | −0.006 | +0.006 | +0.001 | +0.028* |
+| | 500 | +0.002 | +0.003 | +0.002 | +0.009* |
+| correlation 0.5 | 50 | +0.001 | +0.011 | +0.011 | +0.030* |
+| | 100 | +0.006 | +0.020* | +0.022* | +0.039* |
+| | 200 | +0.007* | +0.022* | +0.023* | +0.035* |
+| | 500 | +0.003* | +0.011* | +0.011* | +0.019* |
+
+With the uniform model prior every difference is within ±0.01.
+
+- The curves nearly coincide; the priors mainly choose where on the curve the
+  0.5 cutoff lands.
+- Flat-R ranks predictors best in small samples with uncorrelated predictors;
+  with correlated predictors it is 0.01–0.02 behind uniform correlations and
+  Zellner–Siow (a null predictor that correlates with a real one can ride along
+  when leaving the null model carries no extra penalty; cf. study 06).
+- Uniform correlations is at least as good as JZS in every cell (by AUC,
+  without a bootstrap for that pair).
+- BIC ranks best or equal-best almost everywhere, while missing the most at its
+  0.5 cutoff: ranking and calibration are separate properties.
+- One design (12 candidates, 4 real, 100 datasets per cell): indicative.
+
+## 07 and 08
+
+Written, not yet run in full on the reference machine. The growing-k table in
+`docs/3_consistency.md` comes from a development run of 08; rerun to confirm.
 
 ## Not yet done
 
-- A block version of the conditional test for multi-column terms (factors), with share ~ Beta(q/2, (k − q)/2). The conditional test is now the default in `bayes_factor_flat_r_per_term()` for one-column terms.
-- An estimation simulation (coverage, bias, RMSE with `fit_flat_r_model()`),
-  and a mean-squared-error comparison to test whether the shrinkage pays off.
-- Consistency when the number of predictors grows with n.
-- Formal proofs of B1–B3; these are numerical checks.
+- Rerun 03–06 and 09 with the common method set; run 07 (estimation) and 08
+  (k growing with n) for the first time; record the results here.
+- A block version of the conditional test for multi-column terms (factors),
+  with share ~ Beta(q/2, (k − q)/2). The conditional test is the default in
+  `bayes_factor_flat_r_per_term()` for one-column terms.
+- The empirical question that decides between flat-R and uniform correlations:
+  how explained variance grows with the number of predictors in published
+  regressions.
+- A full proof of model-selection consistency (criterion 2; a sketch is in
+  `docs/3_consistency.md`); information and intrinsic consistency are proven.
