@@ -20,6 +20,9 @@
 ##    flat on R for one predictor (a = 1/2), growing toward flat on R-squared
 ##    (a = 1) as k grows, so bigger models claim a bit more explained variance
 ##    (E[R2] = k / (2k + 1): 1/3, 2/5, 3/7, ... -> 1/2). Same uniform direction.
+##    Experiment: "uniform correlations", R-squared ~ Beta(k/2, 1): what you get when
+##    every valid correlation matrix of (y, x1 ... xk) is equally likely (LKJ, eta = 1);
+##    flat-R at k = 1, flat R-squared at k = 2, then growing (check V4).
 ##  Priors over models:
 ##    uniform      every subset equally likely (favours models with ~6 predictors)
 ##    beta-binomial every model SIZE equally likely (Scott & Berger, 2010)
@@ -46,7 +49,7 @@ true_slopes <- c(0.3, 0.2, 0.15, 0.1, rep(0, 8))
 true_model  <- true_slopes != 0
 design <- expand.grid(sample_size = c(50, 100, 200, 500), predictor_correlation = c(0, 0.5))
 replications_per_cell <- 100
-methods <- c("flat-R", "flat-R -> flat-R2", "JZS default", "Zellner-Siow (1)", "BIC")
+methods <- c("flat-R", "flat-R -> flat-R2", "uniform correlations", "JZS default", "Zellner-Siow (1)", "BIC")
 
 ## R-squared ~ Beta(a, 1) with a uniform direction is the g-prior mixture
 ## g/n = B * W, B ~ Beta(a, k/2 - a), W ~ Inverse-Gamma(1, 1/2) (a = 1/2: flat-R).
@@ -76,6 +79,7 @@ log_bf_direct <- function(method, r_squared, n, k) {
   switch(method,
     `flat-R`           = log_bayes_factor_flat_r_vs_intercept_only(r_squared, n, k),
     `flat-R -> flat-R2` = log_bf_beta_a(r_squared, n, k, growing_a(k)),
+    `uniform correlations` = log_bf_beta_a(r_squared, n, k, k / 2),
     ## simple = FALSE returns the log Bayes factor (simple = TRUE overflows to Inf)
     `JZS default`      = BayesFactor::linearReg.R2stat(n, k, r_squared, rscale = sqrt(2) / 4, simple = FALSE)$bf,
     `Zellner-Siow (1)` = BayesFactor::linearReg.R2stat(n, k, r_squared, rscale = 1, simple = FALSE)$bf,
@@ -126,6 +130,37 @@ v3_distances <- sapply(c(2, 5, 12), function(k) {
 record_check("V3. implied R-squared ~ Beta(k/(k+1), 1) (k = 2, 5, 12)", max(v3_distances) < 0.01,
              sprintf("KS distances %s", paste(sprintf("%.4f", v3_distances), collapse = " ")))
 
+## V4. "uniform correlations": draw whole correlation matrices of (y, x1 ... xk) uniformly
+## (LKJ with eta = 1, C-vine sampler of Lewandowski, Kurowicka & Joe, 2009) and compute
+## the population R-squared of y on the x's; it should be Beta(k/2, 1)
+draw_uniform_correlation_matrix <- function(dimension) {
+  partial <- matrix(0, dimension, dimension); correlation <- diag(dimension)
+  beta_parameter <- 1 + (dimension - 1) / 2
+  for (level in seq_len(dimension - 1)) {
+    beta_parameter <- beta_parameter - 0.5
+    for (i in (level + 1):dimension) {
+      partial[level, i] <- 2 * rbeta(1, beta_parameter, beta_parameter) - 1
+      value <- partial[level, i]
+      if (level > 1) for (l in (level - 1):1)
+        value <- value * sqrt((1 - partial[l, i]^2) * (1 - partial[l, level]^2)) +
+                 partial[l, i] * partial[l, level]
+      correlation[level, i] <- correlation[i, level] <- value
+    }
+  }
+  correlation
+}
+set.seed(3)
+v4_distances <- sapply(c(1, 2, 5), function(k) {
+  r_squared <- replicate(4000, {
+    correlation <- draw_uniform_correlation_matrix(k + 1)   # variable 1 is the outcome
+    rho <- correlation[1, -1]
+    drop(rho %*% solve(correlation[-1, -1, drop = FALSE], rho))
+  })
+  suppressWarnings(unname(ks.test(r_squared, "pbeta", k / 2, 1)$statistic))
+})
+record_check("V4. uniform correlation matrices imply R-squared ~ Beta(k/2, 1) (k = 1, 2, 5)", max(v4_distances) < 0.03,
+             sprintf("KS distances %s", paste(sprintf("%.4f", v4_distances), collapse = " ")))
+
 
 ## ---- One dataset ------------------------------------------------------------
 log_model_prior <- list(
@@ -157,7 +192,8 @@ analyse_dataset <- function(n, correlation, seed) {
                  posterior_of_true     = posterior[which(apply(all_models, 1, function(m) all(m == true_model)))],
                  inclusion_true_mean   = mean(inclusion[true_model]),
                  inclusion_null_mean   = mean(inclusion[!true_model]),
-                 inclusion_x4          = inclusion[4])   # the smallest real effect, 0.1
+                 inclusion_x4          = inclusion[4],   # the smallest real effect, 0.1
+                 inclusion             = I(list(unname(inclusion))))   # all 12, for the curves below
     }))
   }))
 }
@@ -166,7 +202,7 @@ runs <- run_simulation_grid(
   design,
   results_file = file.path(results_folder, "sim_variable_selection.rds"),
   settings = list(replications_per_cell = replications_per_cell, true_slopes = true_slopes,
-                  methods = methods, version = 2),
+                  methods = methods, version = 4),
   simulate_cell = function(cell)
     do.call(rbind, lapply(seq_len(replications_per_cell), function(replication)
       cbind(as.data.frame(cell), replication = replication,
@@ -189,7 +225,7 @@ summaries <- runs |>
 print(as.data.frame(summaries), digits = 3)
 saveRDS(summaries, file.path(results_folder, "variable_selection_summaries.rds"))
 
-method_colours <- c(`flat-R` = "#d95f02", `flat-R -> flat-R2` = "#e7298a", `JZS default` = "grey40",
+method_colours <- c(`flat-R` = "#d95f02", `flat-R -> flat-R2` = "#e7298a", `uniform correlations` = "#a6761d", `JZS default` = "grey40",
                     `Zellner-Siow (1)` = "#7570b3", BIC = "#1b9e77")
 long <- summaries |>
   pivot_longer(c(median_model_is_true, false_inclusions, missed),
@@ -222,5 +258,66 @@ save_figure(
     labs(x = "sample size (log scale)", y = "mean inclusion probability", colour = NULL, linetype = NULL,
          title = "Inclusion probabilities: real predictors should go up, null ones down"),
   "09_inclusion", width = 10, height = 7)
+
+## ---- Equal or worse? Whole trade-off curves, not one point ----------------------
+## The 0.5 cutoff gives each method one point (misses vs false inclusions). Sliding
+## the cutoff traces a curve. If two methods' curves coincide, the prior only chose
+## where on the curve you sit; if one lies below, that method separates real from
+## null predictors better. Summary: AUC of "real vs null" over all predictors in a
+## cell (the cutoff is shared across datasets, as in practice), with a bootstrap
+## over datasets for the difference from flat-R (the same datasets for every method).
+auc_real_vs_null <- function(inclusion_matrix) {   # rows: datasets, columns: 12 predictors
+  real <- as.vector(inclusion_matrix[, true_model]); null <- as.vector(inclusion_matrix[, !true_model])
+  ranks <- rank(c(real, null))
+  (sum(ranks[seq_along(real)]) - length(real) * (length(real) + 1) / 2) / (length(real) * length(null))
+}
+inclusion_matrix_of <- function(rows) do.call(rbind, rows$inclusion[order(rows$replication)])
+
+set.seed(4)
+curve_cells <- split(runs, list(runs$predictor_correlation, runs$sample_size, runs$model_prior), drop = TRUE)
+auc_table <- do.call(rbind, lapply(curve_cells, function(cell) {
+  per_method <- lapply(split(cell, cell$method), inclusion_matrix_of)
+  reference <- per_method[["flat-R"]]
+  boot_index <- replicate(1000, sample.int(nrow(reference), replace = TRUE))
+  do.call(rbind, lapply(names(per_method), function(method) {
+    m <- per_method[[method]]
+    differences <- apply(boot_index, 2, function(i) auc_real_vs_null(m[i, ]) - auc_real_vs_null(reference[i, ]))
+    data.frame(predictor_correlation = cell$predictor_correlation[1], sample_size = cell$sample_size[1],
+               model_prior = cell$model_prior[1], method = method, auc = auc_real_vs_null(m),
+               difference_from_flat_r = auc_real_vs_null(m) - auc_real_vs_null(reference),
+               lower = quantile(differences, 0.025), upper = quantile(differences, 0.975))
+  }))
+}))
+rownames(auc_table) <- NULL
+cat("\nAUC of inclusion probabilities, real vs null predictors (difference from flat-R, 95% bootstrap):\n")
+print(auc_table |> mutate(across(c(auc, difference_from_flat_r, lower, upper), \(v) round(v, 3))) |>
+        arrange(model_prior, predictor_correlation, sample_size, method), row.names = FALSE)
+saveRDS(auc_table, file.path(results_folder, "variable_selection_auc.rds"))
+
+## the curves themselves: mean misses (of 4) against mean false inclusions (of 8) per cutoff
+cutoffs <- c(seq(0.01, 0.99, by = 0.01))
+curves <- do.call(rbind, lapply(curve_cells, function(cell)
+  do.call(rbind, lapply(split(cell, cell$method), function(rows) {
+    m <- inclusion_matrix_of(rows)
+    data.frame(predictor_correlation = rows$predictor_correlation[1], sample_size = rows$sample_size[1],
+               model_prior = rows$model_prior[1], method = rows$method[1], cutoff = cutoffs,
+               false_inclusions = sapply(cutoffs, function(c) mean(rowSums(m[, !true_model] > c))),
+               missed           = sapply(cutoffs, function(c) mean(rowSums(m[, true_model] <= c))))
+  }))))
+at_half <- curves |> filter(abs(cutoff - 0.5) < 1e-9)
+save_figure(
+  ggplot(curves |> filter(model_prior == "beta-binomial"),
+         aes(false_inclusions, missed, colour = method)) +
+    geom_path(linewidth = 0.7) +
+    geom_point(data = at_half |> filter(model_prior == "beta-binomial"), size = 2) +
+    scale_colour_manual(values = method_colours) +
+    facet_grid(predictor_correlation ~ sample_size,
+               labeller = labeller(predictor_correlation = function(v) paste("correlation =", v),
+                                   sample_size = function(v) paste("n =", v))) +
+    theme(legend.position = "bottom") +
+    labs(x = "false inclusions (of 8 null predictors)", y = "missed (of 4 real predictors)", colour = NULL,
+         title = "Trade-off curves: every cutoff on the inclusion probability (beta-binomial model prior)",
+         subtitle = "dots: the usual 0.5 cutoff; a curve lower and further left is better"),
+  "09_trade_off_curves", width = 12, height = 7)
 
 report_checks()
