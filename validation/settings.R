@@ -23,8 +23,32 @@ options(mc.cores = number_of_cores)
 forking_allowed <- .Platform$OS.type != "windows" &&
   !inherits(try(parallel::mclapply(1:2, identity, mc.cores = 2), silent = TRUE), "try-error")
 
+## Each item gets its own independent random stream (L'Ecuyer-CMRG, as in
+## parallel::nextRNGStream), started from the caller's stream: a set.seed()
+## before the call fixes them all, whatever the number of cores, so the same
+## script gives the same numbers on any machine. (Seeding each item with
+## set.seed(base + i) instead is not safe: consecutive seeds can give draws
+## that are not quite uniform across items.)
 parallel_map <- function(items, work) {
-  if (forking_allowed) return(parallel::mclapply(items, work, mc.cores = number_of_cores))
+  start <- sample.int(.Machine$integer.max, 1)
+  caller_kind <- RNGkind()[1]
+  caller_seed <- get(".Random.seed", envir = globalenv())
+  RNGkind("L'Ecuyer-CMRG")
+  set.seed(start)
+  streams <- vector("list", length(items))
+  stream <- get(".Random.seed", envir = globalenv())
+  for (index in seq_along(items)) {
+    streams[[index]] <- stream
+    stream <- parallel::nextRNGStream(stream)
+  }
+  RNGkind(caller_kind)
+  assign(".Random.seed", caller_seed, envir = globalenv())
+  seeded_work <- function(index) {
+    assign(".Random.seed", streams[[index]], envir = globalenv())
+    work(items[[index]])
+  }
+  if (forking_allowed)
+    return(parallel::mclapply(seq_along(items), seeded_work, mc.cores = number_of_cores))
   cluster <- parallel::makeCluster(number_of_cores)
   on.exit(parallel::stopCluster(cluster))
   parallel::clusterCall(cluster, setwd, getwd())
@@ -37,7 +61,7 @@ parallel_map <- function(items, work) {
     NULL
   }, attached_packages)
   parallel::clusterExport(cluster, ls(globalenv()), envir = globalenv())
-  parallel::parLapply(cluster, items, work)
+  parallel::parLapply(cluster, seq_along(items), seeded_work)
 }
 
 ## ---- Folders -------------------------------------------------------------------
