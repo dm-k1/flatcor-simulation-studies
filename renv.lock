@@ -4061,14 +4061,14 @@
     },
     "flatcor": {
       "Package": "flatcor",
-      "Version": "0.1.0",
+      "Version": "0.1.1",
       "Source": "GitHub",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "flatcor",
-      "RemoteRef": "v0.1.0",
-      "RemoteSha": "d2f05d24d70df70079de4733f21dca32f75c47dd",
+      "RemoteRef": "v0.1.1",
+      "RemoteSha": "8e2c94da2e19f8f8ae4da9d743cd414582a0be59",
       "Requirements": [
         "MASS",
         "R",
