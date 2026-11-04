@@ -4059,6 +4059,26 @@
       "Author": "Winston Chang [aut, cre], Posit Software, PBC [cph, fnd], Tessil [cph] (hopscotch_map library)",
       "Maintainer": "Winston Chang <winston@posit.co>",
       "Repository": "CRAN"
+    },
+    "flatcor": {
+      "Package": "flatcor",
+      "Version": "0.1.0",
+      "Source": "GitHub",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "dm-k1",
+      "RemoteRepo": "flatcor",
+      "RemoteRef": "v0.1.0",
+      "RemoteSha": "d2f05d24d70df70079de4733f21dca32f75c47dd",
+      "Requirements": [
+        "MASS",
+        "R",
+        "bayesplot",
+        "loo",
+        "posterior",
+        "stats",
+        "tools"
+      ]
     }
   }
 }
