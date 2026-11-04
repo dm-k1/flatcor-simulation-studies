@@ -18,9 +18,12 @@
 ##
 ##  Per cell: discrimination (AUC null vs 0.1 and vs 0.2, threshold-free) and
 ##  calibration at 3 (nulls found, false effects, 0.1 called null, 0.2 found).
+##  And every outcome at 3 (says null, undecided, says effect) for the
+##  conditional tests and JZS at k = 2 and 20: with equal AUC, a test that
+##  calls fewer effects null may simply decide less often.
 ##
 ##  Run from the project folder: Rscript validation/06_broad_simulation.R
-##  About 30-40 minutes on 7 cores (eight methods); cached.
+##  About 20-30 minutes on 7 cores (eight methods); cached.
 ## =====================================================================
 library(dplyr)
 library(tidyr)
@@ -100,9 +103,24 @@ print(as.data.frame(cell_summaries |>
   summarise(across(c(null_found, false_effect, small_called_null, effect_0.2_found), mean),
             .groups = "drop")), digits = 3)
 
+## Every outcome, not only the correct one: at 3, a test says null, says
+## effect, or stays undecided. Shown for the conditional tests and JZS at
+## k = 2 and 20. With the same AUC, a test that "calls fewer effects null"
+## may simply say less: the difference is where it decides, not how well.
+cat("\nWhat each test says at 3 (share of datasets), k = 2 and 20:\n")
+print(as.data.frame(runs |>
+  filter(number_of_predictors %in% c(2, 20), grepl("conditional|JZS", method)) |>
+  mutate(outcome = case_when(log_BF10 < -log(3) ~ "says null", log_BF10 > log(3) ~ "says effect",
+                             TRUE ~ "undecided")) |>
+  count(method, number_of_predictors, slope_of_x1, outcome) |>
+  group_by(method, number_of_predictors, slope_of_x1) |> mutate(share = n / sum(n)) |> ungroup() |>
+  select(-n) |>
+  pivot_wider(names_from = outcome, values_from = share, values_fill = 0) |>
+  select(method, number_of_predictors, slope_of_x1, `says null`, undecided, `says effect`)),
+  digits = 3)
+
 
 ## ---- Figures -------------------------------------------------------------------
-method_colours <- method_colours[one_coefficient_methods]
 by_k_and_correlation <- facet_grid(
   predictor_correlation ~ number_of_predictors,
   labeller = labeller(number_of_predictors  = function(v) paste("k =", v),
@@ -110,9 +128,9 @@ by_k_and_correlation <- facet_grid(
 
 save_figure(
   ggplot(filter(cell_summaries, other_coefficients == "sparse"),
-         aes(sample_size, auc_null_vs_0.1, colour = method)) +
-    geom_line(linewidth = 0.9) + geom_point() +
-    scale_x_log10(breaks = c(50, 200, 1000)) + scale_colour_manual(values = method_colours) +
+         aes(sample_size, auc_null_vs_0.1, colour = method, linetype = method)) +
+    geom_line(linewidth = 0.8, alpha = 0.8) + geom_point(size = 1.3, alpha = 0.8) +
+    scale_x_log10(breaks = c(50, 200, 1000)) + method_scales(one_coefficient_methods) +
     by_k_and_correlation + theme(legend.position = "bottom") +
     labs(x = "sample size (log scale)", y = "AUC: null vs slope 0.1", colour = NULL,
          title = "Discrimination across designs (other coefficients sparse)"),
@@ -120,9 +138,9 @@ save_figure(
 
 save_figure(
   ggplot(filter(cell_summaries, other_coefficients == "dense"),
-         aes(sample_size, auc_null_vs_0.1, colour = method)) +
-    geom_line(linewidth = 0.9) + geom_point() +
-    scale_x_log10(breaks = c(50, 200, 1000)) + scale_colour_manual(values = method_colours) +
+         aes(sample_size, auc_null_vs_0.1, colour = method, linetype = method)) +
+    geom_line(linewidth = 0.8, alpha = 0.8) + geom_point(size = 1.3, alpha = 0.8) +
+    scale_x_log10(breaks = c(50, 200, 1000)) + method_scales(one_coefficient_methods) +
     by_k_and_correlation + theme(legend.position = "bottom") +
     labs(x = "sample size (log scale)", y = "AUC: null vs slope 0.1", colour = NULL,
          title = "Discrimination across designs (other coefficients dense, all 0.1)"),
@@ -135,9 +153,9 @@ save_figure(
                                 small_called_null = "slope 0.1 called null (BF01 > 3)")) |>
            group_by(method, number_of_predictors, sample_size, rate) |>
            summarise(value = mean(value), .groups = "drop"),
-         aes(sample_size, value, colour = method)) +
-    geom_line(linewidth = 0.9) + geom_point() +
-    scale_x_log10(breaks = c(50, 200, 1000)) + scale_colour_manual(values = method_colours) +
+         aes(sample_size, value, colour = method, linetype = method)) +
+    geom_line(linewidth = 0.8, alpha = 0.8) + geom_point(size = 1.3, alpha = 0.8) +
+    scale_x_log10(breaks = c(50, 200, 1000)) + method_scales(one_coefficient_methods) +
     facet_grid(rate ~ number_of_predictors,
                labeller = labeller(number_of_predictors = function(v) paste("k =", v))) +
     theme(legend.position = "bottom") +

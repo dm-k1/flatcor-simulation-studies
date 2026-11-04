@@ -73,8 +73,8 @@ and they differ in one claim:
 - **It is rstanarm's `stan_lm` prior.** `stan_lm` uses exactly this
   construction: $\sqrt{R^2}$ times a uniformly random direction in orthogonalised
   predictor coordinates (its QR step), with $R^2 \sim$ Beta($k/2$, η) (Gabry &
-  Goodrich, rstanarm vignette). So flat R and `stan_lm` share everything except
-  the prior on $R^2$. But `stan_lm` has no default η: the user states where
+  Goodrich, rstanarm vignette). So all three priors share that construction with
+  `stan_lm`, and differ only in the prior on $R^2$. But `stan_lm` has no default η: the user states where
   $R^2$ is expected, and η follows; the rstanarm documentation does not
   recommend η = 1. Why η = 1 in particular: the subsection "Why η = 1" below.
   Using it for Bayes factors is not found there. In this package:
@@ -173,13 +173,13 @@ variables. LKJ gives every ordering of the variables the same distribution, so
 put $y$ and the tested predictor last: their partial correlation given all the
 others is that last-level Beta(η, η).
 
-Simulated (4,000 matrices per cell, KS distance):
+Simulated (4,000 matrices per cell, KS distance; run of 4 November 2026):
 
 | | $k = 1$ | $k = 3$ | $k = 8$ |
 |---|---|---|---|
-| η = 1, to flat | 0.017 | 0.010 | 0.011 |
-| η = 2, to flat | 0.107 | 0.099 | 0.110 |
-| η = 2, to Beta(2, 2) | 0.014 | 0.012 | 0.027 |
+| η = 1, to flat | 0.007 | 0.018 | 0.012 |
+| η = 2, to flat | 0.100 | 0.104 | 0.104 |
+| η = 2, to Beta(2, 2) | 0.013 | 0.014 | 0.013 |
 
 **What is not new.** A flat prior on each partial correlation is the default
 partial-correlation test (Wetzels & Wagenmakers, 2012; Kucharský et al., 2026,
@@ -254,8 +254,9 @@ correlation, 1,000,000 draws each:
 | median \|r\| | 0.50 | **0.31** |
 
 R2-D2 with "the same" $R^2$ prior puts 2.5 times as much weight on near-zero
-correlations: it leans toward small effects. So it finds true nulls more
-slowly and rarely calls a small real effect null (`validation/03_simulations.R`).
+correlations: it leans toward small effects, so as a test it finds true nulls
+more slowly and rarely calls a small real effect null (an earlier version of
+study 03 showed this; R2-D2 is no longer in the comparison).
 
 brms's closest built-in option,
 
@@ -293,10 +294,61 @@ round(rbind(flat_r = summarise_correlation(correlation_flat_r),
             r2d2   = summarise_correlation(correlation_r2d2)), 3)
 ```
 
+## What is new here, and what is not
+
+From a literature search of November 2026 (not a systematic review; the
+papers marked below still need a full read before anything is written up).
+
+**Not new, and cited as such:**
+
+- **The test of one coefficient under flat partial r.** A flat prior on one
+  partial correlation, with a closed-form Bayes factor in $n$, $k$ and the
+  sample partial correlation, is Kucharský et al. (2026) with α = 1. Ours
+  differs in one assumption (fixed instead of random predictors; `validation/05`,
+  C8). Other default tests for one partial correlation are Wetzels &
+  Wagenmakers (2012) and the Bayes factor functions for partial correlations
+  (arXiv 2503.10787; *Journal of Mathematical Psychology*, 2026).
+- **Flat partial r as a joint prior.** It is LKJ(1), uniform over correlation
+  matrices (Lewandowski et al., 2009), and `stan_lm`'s $R^2 \sim$
+  Beta($k/2$, 1) (Gabry & Goodrich); that each partial correlation given all
+  the others is then flat follows from the vine construction.
+- **A shared scale pushing small coefficients to zero.** This is the
+  conditional Lindley paradox (Som, Hans & MacEachern, 2016); block g-priors
+  and their Dirichlet-process mixtures (Porwal & Rodríguez, 2024) are the
+  proposed remedies.
+- **The criteria.** Bayarri et al. (2012); information inconsistency of
+  standard priors in normal linear models, Mulder, Berger, Peña & Bayarri (2021).
+
+**Not found in the literature searched:**
+
+- **The test of one coefficient as the Bayes factor of one joint model.**
+  Kucharský et al. justify their test by Jeffreys's desiderata, with separate
+  improper priors for the other parameters; they do not relate it to a prior
+  on the whole model (no LKJ, `stan_lm` or Savage–Dickey). Here the flat
+  partial r conditional test is the joint LKJ(1) model's Bayes factor (within a
+  factor 1.10 of Savage–Dickey, `validation/10`), and the same does not hold
+  for flat R-squared (a factor 2.40 at $k = 8$) or exist for flat R.
+- **How R-squared-based defaults drift with $k$, and that the drift is a
+  threshold, not accuracy.** No source found shows that under a fixed prior
+  on $R$ or $R^2$ the test of one coefficient changes as unrelated predictors
+  are added, while the ranking of datasets stays identical (AUC 0.701 for all
+  three at $k = 20$) and the difference is the share left undecided (92% of
+  true nulls under flat R; `validation/06`). Kucharský et al., Som et al. and
+  Liang et al. report no simulations of this kind.
+- **The three as one family**, $R^2 \sim$ Beta($a$, 1) with $a = k/2$, ½ or 1,
+  compared side by side on the Bayarri et al. criteria
+  ([`4_comparison.md`](4_comparison.md)).
+
+**Still to read in full:** Kucharský et al. (2026), on whether $k$ is
+discussed beyond its role in the formula; Som et al. (2016), its theorems on
+tests of single coefficients; Mulder et al. (2021); the Bayes factor functions
+paper.
+
 ## Closest relatives
 
 - Jeffreys' flat prior on a correlation; Ly, Verhagen & Wagenmakers on
-  Jeffreys' default tests: flat R is this prior with one predictor.
+  Jeffreys' default tests: flat R and flat partial r are this prior with one
+  predictor.
 - Kucharský, Wagenmakers, van den Bergh & Ly (2026), *Test*: exact Bayes factor
   for one partial correlation with a stretched-beta prior. With α = 1 it is
   the flat partial r conditional test with random instead of fixed
@@ -319,6 +371,12 @@ round(rbind(flat_r = summarise_correlation(correlation_flat_r),
 - Kucharský, Š., Wagenmakers, E.-J., van den Bergh, D., & Ly, A. (2026).
   Analytic posterior distribution and Bayes factor for Pearson partial
   correlations. *TEST*.
+- Mulder, J., Berger, J. O., Peña, V., & Bayarri, M. J. (2021). On the
+  prevalence of information inconsistency in normal linear models. *TEST*.
+- Porwal, A., & Rodríguez, A. (2024). Dirichlet process mixtures of block g
+  priors for model selection and prediction in linear models. arXiv 2411.00471.
+- Bayes factor functions for testing partial correlation coefficients (2026).
+  *Journal of Mathematical Psychology*; arXiv 2503.10787.
 
 - Aguilar, J. E., & Bürkner, P.-C. (2023). Intuitive joint priors for Bayesian
   linear multilevel models: The R2D2M2 prior. *Electronic Journal of Statistics*.
