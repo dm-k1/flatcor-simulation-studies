@@ -1,6 +1,6 @@
 # Validation redesign
 
-Working plan for the branch `validation-redesign`: what the validation is,
+Working plan of the validation redesign (on `main` since 17 November 2026): what the validation is,
 the decisions behind it, and what is left. When the redesign is done, this
 file is replaced by the finished validation document. Earlier plans are in
 the git history: the ten-study structure and the run of 4 November 2026 last
@@ -189,14 +189,14 @@ points of practical advice). What flatcor and the studies take from it:
 - cmdstanr can only give a model's log density (which bridgesampling needs)
   in the R session that compiled it, so flatcor compiles that version once
   per session, into a temporary folder (commit 079c1eb, on `main`).
-- **The studies follow the six cells** as a targets pipeline (branch
-  `targets-3a`, which builds on `study-rework`): `studies/<cell>/` with
+- **The studies follow the six cells** as a targets pipeline (on `main`):
+  `studies/<cell>/` with
   `design.R` and `code.R`, `_targets.R`, figure scripts in `figures/`,
   `run_all.R` as the run-all, and `docs/validation_tests.md` as the one
   document of what is tested. The old scripts in `R/studies/`, the shared
   `settings.R` and `precision.R`, appendix C (now `validation_tests.md`),
   SimDesign and the SLURM array are gone (in the git history); the
-  motivating simulation keeps its helpers in `R/docs/helpers.R`.
+  motivating simulation moved to the paper repository, Objective-bayes.
 - **Study 3a shares its data across the priors:** the same predictors, noise
   and model assignment for the three priors, only the effects drawn from
   each prior (common random numbers); intercept 0 and noise SD 1.
@@ -268,12 +268,12 @@ R/
                     prior, known slopes, set R², nested models, growing k) and the
                     building blocks (ID-based random streams); docs/validation_tests.md
   notebook/         present.R, the notebook's helpers (they compute nothing)
-  docs/             the motivating simulation, its helpers, and the figures of the docs
+  docs/             the figures of part 2 and appendix A
 figures/            one script per study, and the figures they draw (tracked)
 results/            studies/study_<cell>.rds per study: its tables and the setup of the run (tracked)
 validation.ipynb    the notebook (R kernel): per study its question, tables and figures
 cluster/            the container image (Dockerfile) and the run-time estimate
-docs/               parts 1 and 2, validation_tests.md, appendix/ (A, B), working/ (this plan)
+docs/               the three priors (2), validation_tests.md, appendix/A, working/ (this plan)
 _targets/, cache/   the pipeline's store, smoke and timing runs (gitignored)
 ```
 
