@@ -3921,8 +3921,8 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "flatcor",
-      "RemoteRef": "main",
-      "RemoteSha": "942a7ed6d1154312f903c01fe9e027725c79b554",
+      "RemoteRef": "v0.2.0.9000",
+      "RemoteSha": "484a88b486c93282be5e37741ebf4f73d8f9ea1f",
       "Requirements": [
         "MASS",
         "R",
@@ -4954,6 +4954,20 @@
       "Author": "Martin Maechler [aut, cre] (ORCID: <https://orcid.org/0000-0002-8685-9910>), Richard M. Heiberger [ctb] (formatHex(), *Bin, *Dec), John C. Nash [ctb] (hjkMpfr(), origin of unirootR()), Hans W. Borchers [ctb] (optimizeR(*, \"GoldenRatio\"); origin of hjkMpfr()), Mikael Jagan [ctb] (safer convert.c; configure.ac etc, ORCID: <https://orcid.org/0000-0002-3542-2938>)",
       "Maintainer": "Martin Maechler <maechler@stat.math.ethz.ch>",
       "Repository": "CRAN"
+    },
+    "bridgestan": {
+      "Package": "bridgestan",
+      "Version": "2.9.0",
+      "Source": "Repository",
+      "Title": "BridgeStan, Accessing Stan Model Functions in R",
+      "License": "BSD_3_clause + file LICENSE",
+      "Imports": [
+        "R6 (>= 2.4.0)"
+      ],
+      "Repository": "RMultiverse",
+      "RemoteUrl": "https://github.com/roualdes/bridgestan",
+      "RemoteSha": "49e248f351d4dac18d7fd154dbc3a0ab39c5de10",
+      "NeedsCompilation": "no"
     },
     "bridgesampling": {
       "Package": "bridgesampling",
