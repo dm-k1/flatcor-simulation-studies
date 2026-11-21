@@ -47,7 +47,7 @@ Every study reports its estimates against what is expected, with their Monte
 Carlo errors; nothing is judged pass or fail per row.
 
 > **TO REFRESH from the full run:** a short summary of the six studies'
-> results for each prior, with the figure that shows them best.
+> results for each prior (the figures: a separate private repository).
 
 ## Reading order
 
@@ -63,7 +63,7 @@ above is enough to follow the validation. In this repository:
 | | Document | What it is |
 |---|---|---|
 | 1 | [`docs/validation_tests.md`](docs/validation_tests.md) | **What the validation tests**: per study its design, what is tested, what is expected and why, with what Monte Carlo error and how many datasets, and the data sets |
-| 2 | [`validation.ipynb`](validation.ipynb) | **The results**: per study its question, its estimates against what is expected, and figures |
+| 2 | [a separate private repository](https://github.com/dm-k1/a separate private repository) | **The results**, shown: per study its question, its estimates against what is expected, and figures (a separate repository that reads this one's results files) |
 
 Working notes: [`docs/working/`](docs/working/) (the plan of the redesign, the
 run-time estimate).
@@ -114,9 +114,7 @@ container image of `cluster/Dockerfile`, published by GitHub Actions as
 
 ```bash
 VALIDATION_SMOKE=1 Rscript run_all.R        # first: a corner of every study, about 10 minutes
-VALIDATION_SMOKE=1 Rscript make_figures.R   # and its figures
 Rscript run_all.R                           # the studies
-Rscript make_figures.R                      # then the figures, from the results files
 VALIDATION_FRESH=1 Rscript run_all.R        # the studies, from scratch
 Rscript R/engine/run_time/remaining_time.R  # during a run, beside it: the time left
 ```
@@ -128,27 +126,28 @@ spent plus that estimate is more than the budget, it stops and reports what
 is left per part; raise the budget or change a target, and start again: it
 continues where it was.
 
-`run_all.R` only simulates, so a cloud machine spends its time on the
-studies alone; `make_figures.R` draws the figures from the results files
-afterwards, on any machine (also after downloading the results). The
-notebook ([`validation.ipynb`](validation.ipynb)) runs nothing: it presents
-the results, each study's deciding tables, figures and result in a line, the
-rest under Details, and draws figures that are missing. The smoke test runs
-every step and every figure on a small part of each design, from scratch,
+A run ends at the results files: each study's results
+(`results/studies/`) and every dataset's rows (`results/per_dataset/`). The
+smoke test runs every step on a small part of each design, from scratch,
 with its results in `cache/` (never mixed with real ones).
+
+### Figures and the notebook: another repository
+
+This repository ends at the results files. The figures and the notebook
+that show them live in [a separate private repository](https://github.com/dm-k1/a separate private repository), which only reads
+these files (from a checkout next to it); nothing here knows of it.
 
 ### Faster checks while working on the code
 
 Two cheaper checks come before the smoke test, for the mistakes that do
 not need Stan to show up: a renamed function, a column a later step
-expects but an earlier one no longer writes, a results file or figure that
-is not made.
+expects but an earlier one no longer writes, a results file that is not
+made.
 
 ```bash
 Rscript R/engine/tests/static_check.R                   # seconds: parses, the pipeline is valid, every function called exists, the rules below
 VALIDATION_SMOKE=1 VALIDATION_RECORD=1 Rscript run_all.R # once: the smoke test, recording what Stan and bridge sampling returned
 VALIDATION_DRY=1 Rscript run_all.R                      # then, after every change: the dry run
-VALIDATION_DRY=1 Rscript make_figures.R                 # and its figures
 ```
 
 The dry run ([`R/engine/tests/dry_run.R`](R/engine/tests/dry_run.R)) is the smoke
@@ -160,8 +159,8 @@ functions (the seams: flatcor's Bayes factors and fit, 1a's prior draws of a
 setting, 2a's SBC fits of a batch) by versions that record or replay the
 original. Everything else runs for real: the data, every step, the
 hand-overs between them, the scheduler with two batches for each cell, the
-results files, the check at the end and, with `make_figures.R`, the figures. Its results go to `cache/dry_results/` and
-`cache/dry_figures/`. It does not test the code inside the seams or whether
+results files and the check at the end. Its results go to
+`cache/dry_results/`. It does not test the code inside the seams or whether
 the numbers are right: run the smoke test for that, and record again when
 flatcor changes. When the design or a data step has changed since the
 recording, the dry run replays recordings of the same shape (prior, numbers
@@ -180,9 +179,8 @@ enforces (it fails, saying which rule and where):
    the store), the recordings. Any other file a
    step needs or makes is a step of its own (`tar_target(..., format =
    "file")`), so targets knows it is there before a step needs it.
-3. Every results file a figure script or a full run reads is made by a step
-   `results_<study>` (`format = "file"`), and the figure scripts read them
-   only through `read_results()`.
+3. Every study that declares parts has a step that makes its results file,
+   `results_<study>` (`format = "file"`).
 
 Every run ends with a check of its outputs
 ([`R/engine/tests/check_results.R`](R/engine/tests/check_results.R)): a results file
@@ -190,8 +188,7 @@ for every study run, all with the run's flatcor; no empty table, no NaN,
 Inf or NA in any table, except blanks that are there by design (each study
 declares its own, with its reason, in its `design.R`). The smoke test, and so every push to
 `main` or `v2`, fails when the check finds a problem; a real run reports it
-in its log. `make_figures.R` stops with an error when a figure script stops
-(after running the others).
+in its log.
 
 A stopped run continues where it was. It refuses to
 continue with another flatcor than the one it started with (each results
@@ -222,14 +219,12 @@ corner of each design.
 |---|---|
 | `_targets.R` | The pipeline: collects every study's steps |
 | `run_all.R` | Runs the validation (only the simulation): every study's batches through the scheduler, each cell until it has enough datasets, then the pipeline for the results (`R/engine/full_run.R`) |
-| `make_figures.R` | Draws the figures from the results files, after `run_all.R` |
 | `R/engine/` | The engine, with no study or package named in it, meant to carry over to another project unchanged: the scheduler and its workers, the pipeline steps, the reports, the four tests and the run-time estimate. Its README explains the words it uses, how a run goes, and what a project and a study provide |
 | `R/project/engine_settings/` | This project's answers to the engine: its settings (the package under test, the packages every step loads, the cores a batch keeps busy), the stopping rule, the dry run's seams, and the timing reference |
 | `R/project/tested_package/` | Compiling and loading flatcor's Stan model |
-| `R/project/shared_by_studies/` | What the studies share: the comparison methods, how the notebook names things, and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
-| `R/studies/` | The six studies, one folder each: `design.R` (the design, and what the study declares), `code.R`, `steps.R` (its pipeline steps) and `figures.R`. A new study is a new folder; no other file changes |
-| `results/` | Each study's metrics and setup, `studies/study_<cell>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns); the figures, `figures/<cell>_*.png` |
-| `validation.ipynb` | The notebook (R kernel) |
+| `R/project/shared_by_studies/` | What the studies share: the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
+| `R/studies/` | The six studies, one folder each: `design.R` (the design, and what the study declares), `code.R` and `steps.R` (its pipeline steps): only what makes its results. A new study is a new folder; no other file changes |
+| `results/` | Each study's metrics and setup, `studies/study_<cell>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns) |
 | `docs/` | What the validation tests, working notes |
 | `cluster/` | The container image, the run-time estimate, and how to run the validation on a cluster |
 | `.github/workflows/` | The checks on every push (`check.yml`), the image build (`image.yml`) and the run-time estimate, on demand (`timing.yml`) |

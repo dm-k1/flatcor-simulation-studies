@@ -1,7 +1,7 @@
 ## =====================================================================
 ##  The project's settings: everything the engine (R/engine/) needs to know
 ##  about this project. A new project writes its own version of this file
-##  (and its studies, data and figures) and leaves the engine as it is.
+##  (and its studies and data) and leaves the engine as it is.
 ## =====================================================================
 
 ## The package under test. Every results file records its version and
@@ -26,7 +26,7 @@ prepare_models <- function() compile_flatcor_models()
 batch_model <- function() flatcor_stan_model()
 
 ## What a results file records about the run besides the engine's own
-## fields (R/engine/report/results_files.R)
+## fields (R/engine/results/results_files.R)
 project_setup <- function() {
   list(CmdStan = tryCatch(
     as.character(cmdstanr::cmdstan_version()),
