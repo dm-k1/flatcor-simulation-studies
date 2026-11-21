@@ -3922,7 +3922,7 @@
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "flatcor",
       "RemoteRef": "v0.3.0.9000",
-      "RemoteSha": "4a437e19d3943740bc25a40c309a6372b57ef689",
+      "RemoteSha": "5e5ec53c5c984f2e4750854387a4f09b436c6c3c",
       "Requirements": [
         "MASS",
         "R",
