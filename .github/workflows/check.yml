@@ -2,7 +2,7 @@
 # start at the same time, written from the quickest to the slowest.
 #
 #   lint        lintr, in the style of .lintr (seconds)
-#   static      the static check (R/engine/tests/static_check.R): the pipeline is
+#   static      the static check (engine/tests/static_check.R): the pipeline is
 #               valid, every function called exists, and the code keeps to
 #               the declared way (expensive calls replayable, files declared
 #               as steps); inside the published image, for its packages,
@@ -10,11 +10,11 @@
 #               (ci/wait_for_image.sh)
 #   links       every link in the README and the docs (seconds)
 #   workflows   actionlint on these workflow files (seconds)
-#   smoke       the smoke test (VALIDATION_SMOKE=1: Rscript run_all.R, a corner
+#   smoke       the smoke test (VALIDATION_SMOKE=1: Rscript run_all.R project_1_validation, a corner
 #               of every study from scratch) inside the published image, so with exactly the packages and CmdStan of
 #               the real run (about 40 minutes); skipped when an image build
 #               runs it, or ran it on the same code (see the smoke job). It fails
-#               when the outputs check (R/engine/tests/check_results.R) finds a
+#               when the outputs check (engine/tests/check_results.R) finds a
 #               missing file, an empty table, or NA/NaN/Inf. It runs
 #               with 3 workers (16 cores pretended: (16 - 1) %/% 4), as a
 #               real run has several: clashes between workers only show then
@@ -67,9 +67,9 @@ jobs:
         run: ci/wait_for_image.sh
       - name: Static check
         run: |
-          docker run --rm -v "$PWD":/project \
+          docker run --rm -v "$PWD":/project -e PROJECT=project_1_validation \
             "ghcr.io/${{ github.repository_owner }}/flatcor-validation:$(cluster/image_tag.sh)" \
-            Rscript R/engine/tests/static_check.R
+            Rscript engine/tests/static_check.R
 
   links:
     runs-on: ubuntu-latest
@@ -84,7 +84,7 @@ jobs:
           args: >-
             --no-progress --accept '200..=299,403' --max-retries 3
             --remap 'https://github.com/([^/]+)/([^/]+)/blob/(.*) https://raw.githubusercontent.com/$1/$2/$3'
-            README.md 'docs/**/*.md' cluster/README.md
+            README.md 'engine/**/*.md' 'project_*/**/*.md' cluster/README.md
           fail: true
 
   workflows:
@@ -105,7 +105,7 @@ jobs:
   #     commit that image was smoke-tested on (its label
   #     org.opencontainers.image.revision). If the code is the same there and
   #     here, the test has run: it stops. "The code" is everything except the
-  #     files the pipeline never reads: docs/, every .md file, .github/,
+  #     files the pipeline never reads: each project's docs/, every .md file, .github/,
   #     cluster/aws/, .lintr. So a push of only docs or
   #     workflows right after an image build is not tested twice, and any
   #     change to the pipeline's code is tested once.
@@ -146,7 +146,7 @@ jobs:
             --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
           echo "$image was smoke-tested on commit $tested"
           if git cat-file -e "$tested^{commit}" 2>/dev/null &&
-            git diff --quiet "$tested" HEAD -- . ':!docs' ':!*.md' ':!.github' \
+            git diff --quiet "$tested" HEAD -- . ':!project_*/docs' ':!*.md' ':!.github' \
               ':!cluster/aws' ':!.lintr'; then
             echo "Same code here: the smoke test has run"
             echo "tested=true" >> "$GITHUB_OUTPUT"
@@ -158,4 +158,4 @@ jobs:
           docker run --rm -v "$PWD":/project \
             -e VALIDATION_SMOKE=1 -e R_PARALLELLY_AVAILABLECORES_SYSTEM=16 \
             "$IMAGE:$(cluster/image_tag.sh)" \
-            Rscript run_all.R
+            Rscript run_all.R project_1_validation
