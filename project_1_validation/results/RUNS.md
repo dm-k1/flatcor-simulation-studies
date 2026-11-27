@@ -19,7 +19,7 @@ Every file here comes from one run, **v2-real-2** (commit 2460f64, flatcor
 | `per_dataset/` (one or more files per study, see its README; the `_variables` and `_chains` files are attached to the release of tag `v2-results`) | the pipeline, as each study's last step before its metrics |
 
 The figures drawn from these files at the end of that run are in
-a separate private repository (a private repository)
+a separate private repository
 (`figures/`), which shows the results; this repository ends at the results
 files.
 
