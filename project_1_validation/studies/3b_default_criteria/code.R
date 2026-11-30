@@ -101,7 +101,7 @@ rate_bayes_factor_3b <- function(cell, replication) {
 ## as joint_partial_r (a = k / 2): near zero the prior has a flat density on
 ## the k partial correlations (a box), so its mass within a small R grows like
 ## R^k, as for Beta(k / 2, 1).
-## PENDING: local check in checks/2026-11-27_independent-rate
+## Checked before the full run: prechecks/independent_rate/ (slopes within one SE of q / 2).
 expected_rate_3b <- function(prior, q) {
   if (prior == "independent_partial_r") q / 2 else prior_shape(prior, q)
 }
