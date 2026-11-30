@@ -13,6 +13,7 @@ The design, what is expected and why: [study 3b in `validation_tests.md`](../../
 - `design.R`: the checks 3b.1 to 3b.9: the formula checks, the rates, the prior's draws, and k growing with n.
 - `steps.R`: the pipeline steps: the formula checks, the rates, the growing-k datasets, the intrinsic draws, and the results file.
 - `code.R`: one Bayes factor per check, the slopes and medians for each criterion, and the intrinsic draws.
+- `prechecks/independent_rate/`: the check, run before the full run, that independent flat partial r's 3b.5 rate is *q*/2 (not part of the pipeline; result and rerun in its README).
 
 ## Run it
 
