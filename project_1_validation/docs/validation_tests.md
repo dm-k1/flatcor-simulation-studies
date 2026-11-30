@@ -169,7 +169,7 @@ The criteria of Bayarri, Berger, Forte and García-Donato (2012); invariance is 
 
 Also shown: Stan's divergent transitions.
 
-**Independent flat partial r in 3b.** It runs 3b.1 to 3b.4 and 3b.6 to 3b.9 with the same tests and rules as the other priors. It has no Beta(*a*, 1) shape, so 3b.5 needs its own expected rate: *q*/2, the same local shape as joint flat partial r (near zero its prior is flat on the *q* partial correlations, so its mass within a small *R* grows like *R*^*q*, as for Beta(*q*/2, 1)). **This value is pending a local check** (`checks/2026-11-27_independent-rate`) and is confirmed there before the run.
+**Independent flat partial r in 3b.** It runs 3b.1 to 3b.4 and 3b.6 to 3b.9 with the same tests and rules as the other priors. It has no Beta(*a*, 1) shape, so 3b.5 needs its own expected rate: *q*/2, the same local shape as joint flat partial r (near zero its prior is flat on the *q* partial correlations, so its mass within a small *R* grows like *R*^*q*, as for Beta(*q*/2, 1)). A pre-check confirmed this value before the full run: at *q* = 1, 2, 3, 5 independent's slope lies within one Monte Carlo SE of *q*/2 and nearly equals joint's (`studies/3b_default_criteria/prechecks/independent_rate/`).
 
 **Choices.** *n* from 50 to 5,000 for the rates: a slope against log *n* needs a wide range. *k* at most 90 for growing *k*: a model has *k* + 3 parameters, and bridge sampling has been shown to work up to 96 (Gronau et al., 2017). Not included: whether information consistency starts exactly at *n* = *k* + 3 (it needs *R*² within 10⁻⁸ of 1, beyond what a sampler resolves).
 
