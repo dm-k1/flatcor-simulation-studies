@@ -1,5 +1,6 @@
 # Checks the code on every push, on any branch: five independent jobs that
-# start at the same time, written from the quickest to the slowest.
+# start at the same time, written from the quickest to the slowest, and
+# ci-ok after them.
 #
 #   lint        lintr, in the style of .lintr (seconds)
 #   static      the static check (engine/tests/static_check.R), for every
@@ -22,6 +23,10 @@
 #               missing file, an empty table, or NA/NaN/Inf. It runs
 #               with 3 workers (16 cores pretended: (16 - 1) %/% 4), as a
 #               real run has several: clashes between workers only show then
+#   ci-ok       passes only when the five jobs passed and, when an image build
+#               smoke-tests this commit instead of the smoke job, that build
+#               passed too (it waits for it). It is the one check the "Protect
+#               main" ruleset requires before a pull request can merge.
 #
 # On a public repository the runners are free.
 name: Check
@@ -187,3 +192,33 @@ jobs:
               -e VALIDATION_SMOKE=1 -e R_PARALLELLY_AVAILABLECORES_SYSTEM=16 \
               "$image" Rscript run_all.R "$project" $studies < /dev/null
           done < "$RUNNER_TEMP/selection"
+
+  ci-ok:
+    needs: [lint, static, links, workflows, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 330   # an image build can take up to 300 minutes
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Every check passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A check failed or was cancelled: see the jobs above"
+          exit 1
+      # the smoke job leaves the test to the image build of this commit, if
+      # there is one (step 1 above): its result counts here
+      - name: The image build of this commit passed, if there is one
+        run: |
+          build=$(gh run list -R "$GITHUB_REPOSITORY" --workflow image.yml \
+            --commit "$GITHUB_SHA" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+          if [ -z "$build" ]; then
+            echo "No image build for this commit: the smoke job tested it"
+            exit 0
+          fi
+          echo "Waiting for the image build of this commit, which smoke-tests it"
+          gh run watch "$build" -R "$GITHUB_REPOSITORY" --exit-status --interval 60 > /dev/null || {
+            echo "::error::The image build of this commit failed: run $build of the Validation image workflow"
+            exit 1
+          }
+          echo "The image build passed"

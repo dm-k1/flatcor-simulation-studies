@@ -8,7 +8,8 @@ are in [flatcor-paper](https://github.com/dm-k1/flatcor-paper).
 
 > The results in `results/` are those of the full v2 run (tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
-> the results reported in the paper are at tag
+> the earlier v1 results, which the documents in
+> [flatcor-paper](https://github.com/dm-k1/flatcor-paper) cite, are at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
 
 ## The four priors

@@ -8,7 +8,8 @@ paper are in [flatcor-paper](https://github.com/dm-k1/flatcor-paper).
 > **`main`.** The validation's results here are those of the full v2 run
 > (`project_1_validation/results/`; as first published at tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results)).
-> The results reported in the paper are at tag
+> The earlier v1 results, which the documents in
+> [flatcor-paper](https://github.com/dm-k1/flatcor-paper) cite, are at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
 > Project 2 has not run yet.
 
