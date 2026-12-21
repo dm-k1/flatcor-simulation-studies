@@ -32,8 +32,7 @@
 ##
 ##  At most 12 new machines. Regions: BUCKET_REGION (the bucket's) and
 ##  MACHINE_REGION (where the fleet launches), both by default
-##  AWS_DEFAULT_REGION; AWS_PROFILE as usual. checks/AWS_RUNBOOK.md (local)
-##  has the rest.
+##  AWS_DEFAULT_REGION; AWS_PROFILE as usual.
 ## =====================================================================
 bucket=$1; run=$2; id=$3; fleet=$4
 if [ -z "$bucket" ] || [ -z "$run" ] || [ -z "$id" ] || [ ! -f "$fleet" ]; then
