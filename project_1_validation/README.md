@@ -65,9 +65,6 @@ means in these documents.
 | 1 | [`docs/validation_tests.md`](docs/validation_tests.md) | **What the validation tests**: per study its design, what is tested, what is expected and why, with what Monte Carlo error and how many datasets, and the data sets |
 | 2 | a separate private repository | **The results**, shown: per study its question, its estimates against what is expected, and figures (a separate repository that reads this one's results files) |
 
-Working notes: [`docs/notes/`](docs/notes/) (the plan of the redesign, the
-run-time estimate).
-
 ## Names used
 
 | Name used | Means | Also appears as |
@@ -131,4 +128,4 @@ repository's engine, next to it.
 | `shared/` | What the studies share: flatcor's Stan model (`flatcor_models.R`), the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
 | `studies/` | The six studies, one folder each: a `README.md` (the question, how to run it, where its results go), `design.R` (the design, and what the study declares), `code.R` and `steps.R` (its pipeline steps). A new study is a new folder; no other file changes. Each study: [1a](studies/1a_prior_sampling/README.md), [1b](studies/1b_invariance/README.md), [2a](studies/2a_posterior/README.md), [2b](studies/2b_estimation/README.md), [3a](studies/3a_bayes_factors/README.md), [3b](studies/3b_default_criteria/README.md) |
 | `results/` | Each study's metrics and setup, `studies/study_<study>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns); the record of runs, `RUNS.md` |
-| `docs/` | What the validation tests (`validation_tests.md`), and notes (`notes/`: the plan of the redesign, the run-time estimate) |
+| `docs/` | What the validation tests (`validation_tests.md`) |
