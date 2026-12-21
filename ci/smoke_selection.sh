@@ -15,12 +15,13 @@
 ##    any file outside project_*/      every project (engine/, _targets.R,
 ##                                     run_all.R, renv.lock, ci/, cluster/, ...)
 ##  Never: each project's docs/, every .md file, .github/, cluster/aws/,
-##  .lintr (the files the pipeline never reads). No passed Check run on the
+##  .lintr (the files the pipeline never reads), and an .R file in which only
+##  comments or layout changed (ci/changed_code.R). No passed Check run on the
 ##  branch, or its commit not in this clone: every project.
 ##
 ##  ci/smoke_selection.sh              compare with the last passed Check run
-##  ci/smoke_selection.sh <commit>     compare with that commit (to try it out)
-##  Needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_REF_NAME (set in Actions),
+##  ci/smoke_selection.sh <commit>     compare with that commit
+##  Needs R, and GH_TOKEN, GITHUB_REPOSITORY and GITHUB_REF_NAME (set in Actions),
 ##  unless a commit is given.
 ## =====================================================================
 set -e
@@ -40,7 +41,7 @@ if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   every_project
   exit 0
 fi
-echo "Compared with $base, the last commit that passed the Check workflow" >&2
+echo "Compared with $base" >&2
 
 # what a changed file sets off: "shared", "<project>" or "<project>/<study code>"
 kind_of_change() {
@@ -61,9 +62,14 @@ kind_of_change() {
   esac
 }
 
+# files the pipeline never reads do not count
+files=$(git diff --name-only --no-renames "$base" HEAD -- . ':!*.R' ':!project_*/docs/*' \
+  ':!*.md' ':!.github' ':!cluster/aws' ':!.lintr')
+# of the .R files, only those with changed code
+r_files=$(Rscript ci/changed_code.R "$base" . ':!project_*/docs/*' ':!.github' ':!cluster/aws')
+r_files=$(printf '%s\n' "$r_files" | sed -n "s/^code$(printf '\t')//p")
 changes=$(
-  git diff --name-only "$base" HEAD -- . ':!project_*/docs' ':!*.md' ':!.github' \
-    ':!cluster/aws' ':!.lintr' |
+  printf '%s\n' "$files" "$r_files" | sed '/^$/d' |
     while read -r file; do kind_of_change "$file"; done | sort -u
 )
 
