@@ -2,14 +2,13 @@
 
 Simulation studies of [flatcor](https://github.com/dm-k1/flatcor), an R
 package for objective Bayes factors and estimation in linear regression.
-The argument for its priors, the priors and their derivations, and the
-paper are in [flatcor-paper](https://github.com/dm-k1/flatcor-paper).
+A paper with the argument for its priors and their derivations is in
+preparation.
 
 > **`main`.** The validation's results here are those of the full v2 run
 > (`project_1_validation/results/`; as first published at tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results)).
-> The earlier v1 results, which the documents in
-> [flatcor-paper](https://github.com/dm-k1/flatcor-paper) cite, are at tag
+> The earlier v1 results are at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
 > Project 2 has not run yet.
 

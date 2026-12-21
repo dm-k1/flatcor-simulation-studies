@@ -3,13 +3,12 @@
 The validation of [flatcor](https://github.com/dm-k1/flatcor), an R package
 for objective Bayes factors and estimation in linear regression: whether each
 of its four priors works correctly within the Bayesian framework.
-The argument for the priors, the priors and their derivations, and the paper
-are in [flatcor-paper](https://github.com/dm-k1/flatcor-paper).
+A paper with the argument for the priors and their derivations is in
+preparation.
 
 > The results in `results/` are those of the full v2 run (tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
-> the earlier v1 results, which the documents in
-> [flatcor-paper](https://github.com/dm-k1/flatcor-paper) cite, are at tag
+> the earlier v1 results are at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
 
 ## The four priors
@@ -36,7 +35,7 @@ flatcor does everything with one Stan model, the same for the four priors:
 it draws the prior, gives the posterior, and gives the Bayes factor between
 any two linear models, from each model's marginal likelihood estimated by
 bridge sampling. Why these four, and why the default is joint flat partial r: the
-paper's repository.
+paper, in preparation.
 
 ## The validation
 
@@ -57,22 +56,14 @@ Carlo errors; nothing is judged pass or fail per row.
 
 ## Reading order
 
-Background, in [flatcor-paper](https://github.com/dm-k1/flatcor-paper):
-[the four priors](https://github.com/dm-k1/flatcor-paper/blob/main/docs/2_the_four_priors.md)
-(part 2: the family $R^2 \sim$ Beta($a$, 1), what each keeps flat and
-expects, how the total is divided, what the package computes) and
-[their derivations](https://github.com/dm-k1/flatcor-paper/blob/main/docs/appendix/A_derivations.md)
-(appendix A: the density factor by factor, the Stan model, the Bayes factors
-and the g-prior forms behind them, the default-prior criteria). The table
-above is enough to follow the validation. In this repository:
+The table of the four priors above is enough to follow the validation. The
+derivations will be in the paper's appendix A, which is what "appendix A"
+means in these documents.
 
 | | Document | What it is |
 |---|---|---|
 | 1 | [`docs/validation_tests.md`](docs/validation_tests.md) | **What the validation tests**: per study its design, what is tested, what is expected and why, with what Monte Carlo error and how many datasets, and the data sets |
 | 2 | a separate private repository | **The results**, shown: per study its question, its estimates against what is expected, and figures (a separate repository that reads this one's results files) |
-
-Working notes: [`docs/notes/`](docs/notes/) (the plan of the redesign, the
-run-time estimate).
 
 ## Names used
 
@@ -88,8 +79,8 @@ run-time estimate).
 ## Using the priors: what to watch out for
 
 - **Choosing the prior.** Without `prior =`, flatcor uses joint flat partial r and
-  says so once per session. What each prior assumes:
-  [`2_the_four_priors.md`](https://github.com/dm-k1/flatcor-paper/blob/main/docs/2_the_four_priors.md) (in flatcor-paper).
+  says so once per session. What each prior assumes is in
+  [the table of the four priors](#the-four-priors).
 - **Shrinkage at small $n$.** With several predictors and a small sample, the
   prior pulls estimates towards zero (study 2b shows how much).
 - **Leaving the null model.** Against the intercept-only model, evidence for
@@ -137,4 +128,4 @@ repository's engine, next to it.
 | `shared/` | What the studies share: flatcor's Stan model (`flatcor_models.R`), the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
 | `studies/` | The six studies, one folder each: a `README.md` (the question, how to run it, where its results go), `design.R` (the design, and what the study declares), `code.R` and `steps.R` (its pipeline steps). A new study is a new folder; no other file changes. Each study: [1a](studies/1a_prior_sampling/README.md), [1b](studies/1b_invariance/README.md), [2a](studies/2a_posterior/README.md), [2b](studies/2b_estimation/README.md), [3a](studies/3a_bayes_factors/README.md), [3b](studies/3b_default_criteria/README.md) |
 | `results/` | Each study's metrics and setup, `studies/study_<study>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns); the record of runs, `RUNS.md` |
-| `docs/` | What the validation tests (`validation_tests.md`), and notes (`notes/`: the plan of the redesign, the run-time estimate) |
+| `docs/` | What the validation tests (`validation_tests.md`) |

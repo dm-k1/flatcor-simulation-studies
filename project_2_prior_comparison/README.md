@@ -68,6 +68,20 @@ Every dataset goes to every method (common random numbers):
 The Bayes factor is always for x₁: the model with all k predictors against
 the model without x₁ ([`shared/comparison_methods.R`](shared/comparison_methods.R)).
 
+### The priors on the intercept and sigma
+
+Flat on the intercept and 1/sigma on sigma, for every prior in the comparison,
+not the brms defaults. **Only the slopes' prior may differ between the methods**:
+Zellner–Siow and JZS (BayesFactor) have these two priors built in, so with the
+same two for the four flatcor priors, a difference between any two of the six
+methods comes from the slopes' prior. The priors are improper, which is allowed
+because both models of a Bayes factor have the same ones and their arbitrary
+constants cancel.
+
+The pinned flatcor already does this. Users of flatcor's brms plug-in get the
+brms defaults unless they set these priors themselves, so at small n their Bayes
+factors will be a bit lower than the ones here.
+
 ### What is kept per dataset (layer 1)
 
 `results/per_dataset/study_1a_stage1.csv.gz`, one row per dataset and
