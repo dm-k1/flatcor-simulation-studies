@@ -147,6 +147,7 @@ same branch that passed it
 | any other file in `project_X/` (`shared/`, `settings/`, ...) | all of project X |
 | any file outside `project_*/` (`engine/`, `_targets.R`, `run_all.R`, `renv.lock`, `ci/`, `cluster/`) | every project |
 | only docs: `project_*/docs/`, `*.md`, `.github/`, `cluster/aws/`, `.lintr` | nothing |
+| only comments or layout in `.R` files ([`ci/changed_code.R`](ci/changed_code.R)) | nothing |
 | a branch with no passed check yet | every project |
 
 The image build always smoke-tests every project. By hand, a project's
