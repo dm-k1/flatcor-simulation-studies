@@ -16,7 +16,7 @@ the run-time estimate, and how to run it on a cluster.
 2.40.0. GitHub Actions ([`.github/workflows/image.yml`](../.github/workflows/image.yml))
 builds it whenever the environment changes, runs the whole pipeline in smoke
 mode inside it, and only then publishes it as
-`ghcr.io/dm-k1/flatcor-validation:env-<fingerprint>`. The fingerprint is a
+`ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>`. The fingerprint is a
 hash of the three files the image is built from (the Dockerfile, its ignore
 file and `renv.lock`); [`image_tag.sh`](image_tag.sh) prints it for the
 checkout you are in, so every commit finds the image of its own environment,
@@ -25,13 +25,14 @@ push (`check.yml` skips its own when an image build tested the same code),
 and whatever runs inside the image in CI first waits for an image build still
 running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)).
 
-The image name `ghcr.io/dm-k1/flatcor-validation` is historical (from this repository's old name) and stays as it is.
+Older images, among them the one of the v2 run, are under this repository's
+old name: `ghcr.io/dm-k1/flatcor-validation`.
 
 To run the
 validation in it, from the project folder:
 
 ```bash
-docker run --rm -v "$PWD":/project "ghcr.io/dm-k1/flatcor-validation:$(cluster/image_tag.sh)"
+docker run --rm -v "$PWD":/project "ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
 ```
 
 Without the image, `renv::restore()` installs the same packages; CmdStan comes
@@ -89,7 +90,7 @@ Apptainer (formerly Singularity) runs the same image. Pull it once; the
 `.sif` file is then fixed for the whole run:
 
 ```bash
-apptainer pull flatcor-validation.sif "docker://ghcr.io/dm-k1/flatcor-validation:$(cluster/image_tag.sh)"
+apptainer pull flatcor-simulation-studies.sif "docker://ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
 ```
 
 **3. A job script**, here for SLURM (`run_validation.sbatch`, next to the
@@ -97,7 +98,7 @@ project; adjust the partition, cores, memory and time to the cluster):
 
 ```bash
 #!/bin/bash
-#SBATCH --job-name=flatcor-validation
+#SBATCH --job-name=flatcor-simulation-studies
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=33
@@ -106,7 +107,7 @@ project; adjust the partition, cores, memory and time to the cluster):
 #SBATCH --output=cache/logs/slurm-%j.log
 
 cd "$SLURM_SUBMIT_DIR"
-apptainer exec --bind "$PWD":/project --pwd /project flatcor-validation.sif \
+apptainer exec --bind "$PWD":/project --pwd /project flatcor-simulation-studies.sif \
   Rscript run_all.R project_1_validation
 ```
 

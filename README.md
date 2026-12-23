@@ -33,7 +33,7 @@ studies only.
 Restore the environment with `renv::restore()` (it installs flatcor at the
 pinned version, with targets, crew and the other packages), or use the
 container image of `cluster/Dockerfile`, published by GitHub Actions as
-`ghcr.io/dm-k1/flatcor-validation`. Then, naming the project (a project
+`ghcr.io/dm-k1/flatcor-simulation-studies`. Then, naming the project (a project
 folder; it may be left out while there is only one, or set as
 `PROJECT=<project>`):
 
