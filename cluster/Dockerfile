@@ -44,8 +44,8 @@ RUN mkdir -p /opt/cmdstan \
 ENV CMDSTAN=/opt/cmdstan/cmdstan-${CMDSTAN_VERSION}
 
 # BridgeStan's sources, the version of the bridgestan R package in renv.lock:
-# flatcor builds its log density for the Bayes factors with them
-# (flatcor_density()). A tiny model is compiled once here, so that BridgeStan's
+# the Bayes factors get their log density from it (bridgestan_density(), dmk's
+# standalone file). A tiny model is compiled once here, so that BridgeStan's
 # own first build (its stanc and bridge code) is in the image and a run needs
 # no network for it.
 ENV BRIDGESTAN_VERSION=2.9.0

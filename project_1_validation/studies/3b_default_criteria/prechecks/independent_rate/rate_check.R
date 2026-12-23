@@ -14,7 +14,7 @@ load_code()
 
 # the two priors compared here (names are flatcor's labels)
 project_priors <- c("joint_partial_r", "independent_partial_r")
-contenders <- stats::setNames(project_priors, flatcor::prior_labels()[project_priors])
+contenders <- contenders[contenders %in% project_priors]
 
 compile_flatcor_models()  # once, before forking
 out_dir <- "project_1_validation/studies/3b_default_criteria/prechecks/independent_rate"

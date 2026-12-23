@@ -35,8 +35,9 @@ part_sizes <- list(
 prepare_models <- function() compile_flatcor_models()
 
 ## What a batch gets as `model` (batch_work(), engine/workers/batches.R):
-## flatcor's Stan model. The dry run gives a stand-in.
-batch_model <- function() flatcor_stan_model()
+## what flatcor's models were built with, so the steps rerun when that changes.
+## The fits find the models themselves. The dry run gives a stand-in.
+batch_model <- function() compile_flatcor_models()
 
 ## What a results file records about the run besides the engine's own
 ## fields (engine/results/results_files.R)
@@ -48,8 +49,8 @@ project_setup <- function() {
 }
 
 ## Functions of the project that may read or write files (the static check,
-## engine/tests/static_check.R, rule b): the compile lock, the copy of CmdStan's TBB library
-project_file_functions <- c("compile_flatcor_models", "prepare_workers")
+## engine/tests/static_check.R, rule b): the copy of CmdStan's TBB library
+project_file_functions <- "prepare_workers"
 
 ## Before any worker starts: what every worker should inherit (called by
 ## engine/workers/worker_setup.R). Here: on Linux, every Stan model loads CmdStan's TBB

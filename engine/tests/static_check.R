@@ -27,7 +27,7 @@ note <- function(...) found$problems <- unique(c(found$problems, sprintf(...)))
 source(file.path("engine", "run_mode.R"))
 r_files <- c(
   "_targets.R", "run_all.R",
-  list.files(c("engine", project), pattern = "[.]R$", recursive = TRUE, full.names = TRUE)
+  list.files(c("engine", "shared", project), pattern = "[.]R$", recursive = TRUE, full.names = TRUE)
 )
 for (file in r_files) {
   parsed <- tryCatch(parse(file), error = function(e) e)
@@ -162,7 +162,7 @@ file_calls <- c(
 )
 allowed_file_use <- c(
   "save_study_results_file", "read_plan", "write_plan", "project_folders",
-  "run_batch", "read_batch", "run_parts", "as_read_back", "code_files", "full_run",
+  "run_batch", "read_batch", "run_parts", "as_read_back", "code_files", "shared_files", "full_run",
   "check_results_file", "check_results", "write_per_dataset", "read_per_dataset",
   project_file_functions # the project's own (<project>/settings/settings.R)
 )
@@ -181,9 +181,8 @@ for (skipped in names(overlay$skipped_in_dry_run)) {
     )
   }
 }
-# a function of the package under test may be replaced by name (flatcor's
-# fit): called as fit_regression(), never as flatcor::fit_regression(),
-# which would pass the replacement by
+# a function of the package under test may be replaced by name: called as
+# f(), never as package::f(), which would pass the replacement by
 package_seams <- intersect(seams, getNamespaceExports(tested_package))
 for (seam in setdiff(seams, package_seams)) {
   if (!exists(seam, envir = code, mode = "function")) {
@@ -216,7 +215,11 @@ calls_with_context <- function(expression) {
   found
 }
 
-for (name in functions) {
+# not the functions in the top-level shared/, which do the fitting: the rules
+# are for the code that calls them (expensive_calls names them)
+shared_code <- new.env()
+for (file in shared_files()) sys.source(file, envir = shared_code)
+for (name in setdiff(functions, ls(shared_code))) {
   calls <- calls_with_context(code[[name]])
   for (call in calls) {
     called <- call[["name"]]
