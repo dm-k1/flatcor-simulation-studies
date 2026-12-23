@@ -7,10 +7,10 @@
 
 ## ---- Simulation-based calibration of one batch -------------------------------------
 
-## One SBC dataset: the true values of R-squared, b[1] and sigma, drawn from
+## One SBC dataset: the true values of the slopes and sigma, drawn from
 ## the prior (shared/data/from_the_prior.R: the predictors,
-## noise, intercept and sigma shared by the three priors), and the data for the
-## Stan model
+## noise, intercept and sigma shared by the priors), and the data for the
+## Stan model, as brms makes them
 sbc_dataset_2a <- function(setting, replication) {
   data <- data_from_prior(
     setting$prior, setting$k, setting$n,
@@ -19,26 +19,28 @@ sbc_dataset_2a <- function(setting, replication) {
     replication = replication,
     location_scale = "drawn"
   )
-  truth <- list(
-    R_squared = data$r_squared,
-    `b[1]` = data$coefficients[1],
-    sigma = data$noise_sd
-  )
-  stan_data <- c(list(
-    N = setting$n,
-    K = setting$k,
-    X = data$predictors,
-    y = data$outcome,
-    prior_only = 0L,
-    proper_stand_ins = 1L,
-    per_observation = 0L    # no log_lik or y_rep: not needed here
-  ), stan_prior_data(setting$prior, setting$k))
+  truth <- list(b = data$coefficients, sigma = data$noise_sd)
+  columns <- sprintf("x%d", seq_len(setting$k))
+  colnames(data$predictors) <- columns
+  stan_data <- stan_parts_of(
+    reformulate(columns, response = "y"), data.frame(y = data$outcome, data$predictors),
+    setting$prior, proper_priors()
+  )$data
 
-  true_values <- posterior::as_draws_rvars(lapply(truth, posterior::rvar))
+  true_values <- posterior::as_draws_rvars(lapply(truth, function(value) {
+    posterior::rvar(array(value, dim = c(1, length(value))))
+  }))
   SBC::SBC_datasets(
     variables = posterior::as_draws_matrix(true_values),
     generated = list(stan_data)
   )
+}
+
+## R-squared for one draw, or for the true values: SBC calls this per draw, with
+## plain numbers. `design`: brms's, with the intercept's column
+sbc_r_squared_2a <- function(b, sigma, design) {
+  predictors <- scale(design[, -1, drop = FALSE], scale = FALSE)
+  r_squared_of(matrix(b, nrow = 1), sigma, crossprod(predictors) / nrow(predictors))
 }
 
 ## Each fit: the posterior from flatcor's Stan model, and the rank of each
@@ -49,6 +51,10 @@ sbc_batch_2a <- function(setting, replications, model) {
   datasets <- do.call(SBC::bind_datasets, lapply(replications, function(r) {
     sbc_dataset_2a(setting, r)
   }))
+
+  model <- stan_model_of(stan_parts_of(
+    y ~ x1, data.frame(y = c(1, 2, 4), x1 = c(1, 3, 2)), setting$prior, proper_priors()
+  )$code)
 
   # SBC seeds each fit from the batch's seed
   seed_name <- name_of("2a", setting$prior, setting$k, replications[1])
@@ -65,6 +71,10 @@ sbc_batch_2a <- function(setting, replications, model) {
   result <- SBC::compute_SBC(
     datasets, backend,
     keep_fits = FALSE,
+    dquants = SBC::derived_quantities(
+      R_squared = sbc_r_squared_2a(b, sigma, X),
+      .globals = c("sbc_r_squared_2a", "r_squared_of")
+    ),
     thin_ranks = iterations_2a[["sampling"]] / 100
   )
 
@@ -81,7 +91,8 @@ sbc_batch_2a <- function(setting, replications, model) {
     )
   }
   list(
-    stats = per_fit(result$stats),
+    # the other slopes were only there for R-squared
+    stats = filter(per_fit(result$stats), variable %in% c("R_squared", "b[1]", "sigma")),
     diagnostics = per_fit(merge(
       as.data.frame(result$backend_diagnostics), as.data.frame(result$default_diagnostics),
       by = "sim_id", all = TRUE

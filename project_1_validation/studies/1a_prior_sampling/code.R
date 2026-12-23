@@ -14,7 +14,7 @@ covariance_of <- function(predictors) {
 
 ## The draws of one coefficient, or of sigma, as an iterations x chains matrix
 coefficient_draws <- function(draws, j) {
-  as.matrix(posterior::extract_variable_array(draws, sprintf("b[%d]", j))[, , 1])
+  as.matrix(posterior::extract_variable_array(draws, sprintf("b_x%d", j))[, , 1])
 }
 sigma_draws <- function(draws) {
   as.matrix(posterior::extract_variable_array(draws, "sigma")[, , 1])
@@ -27,12 +27,12 @@ quantities_1a <- function(draws, covariance) {
   k <- ncol(covariance)
   chains <- ncol(sigma_draws(draws))
 
-  # R-squared = f^2 / (1 + f^2), with f^2 = b' Sigma b / sigma^2
   coefficients <- sapply(seq_len(k), function(j) as.vector(coefficient_draws(draws, j)))
   coefficients <- matrix(coefficients, ncol = k)
-  f_squared <- rowSums((coefficients %*% covariance) * coefficients) /
-    as.vector(sigma_draws(draws))^2
-  r_squared <- matrix(f_squared / (1 + f_squared), ncol = chains)
+  r_squared <- matrix(
+    r_squared_of(coefficients, as.vector(sigma_draws(draws)), covariance),
+    ncol = chains
+  )
 
   if (k == 1) {
     return(list(`r^2` = r_squared))
@@ -56,21 +56,14 @@ quantities_1a <- function(draws, covariance) {
 
 ## ---- The prior draws of one setting ------------------------------------------------
 
-## flatcor's Stan model with the data switched off (prior_only = 1, with
-## proper stand-ins for the intercept and the noise), lengthened until every
+## flatcor's brms model with the data switched off (sample_prior = "only", with
+## proper priors on the intercept and the noise), lengthened until every
 ## percentile of every quantity has a Monte Carlo SE of at most Δ / 1.96,
 ## Δ = delta_share_1a x the quantity's SD (docs/validation_tests.md)
 sample_setting_1a <- function(setting, predictors, model) {
   covariance <- covariance_of(predictors)
-  stan_data <- c(list(
-    N = nrow(predictors),
-    K = ncol(predictors),
-    X = predictors,
-    y = data_prior_only_outcome(setting$design, nrow(predictors)),
-    prior_only = 1L,
-    proper_stand_ins = 1L,
-    per_observation = 0L    # no log_lik or y_rep: not needed here
-  ), stan_prior_data(setting$prior, ncol(predictors)))
+  colnames(predictors) <- sprintf("x%d", seq_len(ncol(predictors)))
+  data <- data.frame(y = data_prior_only_outcome(setting$design, nrow(predictors)), predictors)
   name <- name_of("1a", setting$prior, setting$design)
   seed <- seed_of(name)
   started <- Sys.time()
@@ -91,17 +84,15 @@ sample_setting_1a <- function(setting, predictors, model) {
   # lengthen the chains until every percentile reaches its target
   iterations <- ceiling(start_draws_1a / 4)
   for (attempt in 1:6) {
-    fit <- model$sample(
-      data = stan_data,
-      chains = 4,
-      parallel_chains = 4,
-      iter_warmup = 1000,
-      iter_sampling = iterations,
+    fit <- fit_flatcor(
+      reformulate(colnames(predictors), response = "y"), data, setting$prior,
       seed = seed,
-      refresh = 0,
-      show_messages = FALSE
+      iterations = iterations,
+      adapt_delta = 0.8,
+      other_priors = proper_priors(),
+      sample_prior = "only"
     )
-    draws <- fit$draws(c("b", "sigma"))
+    draws <- posterior::as_draws_array(fit)
     quantities <- quantities_1a(draws, covariance)
     smallest_ess <- min(vapply(quantities, posterior::ess_bulk, numeric(1)))
     share <- share_of_target(quantities)
@@ -109,17 +100,9 @@ sample_setting_1a <- function(setting, predictors, model) {
     iterations <- ceiling(iterations * 1.2 * share^2)
   }
 
-  # the sampler per chain (CmdStan's diagnostics and times)
-  diagnostics <- fit$diagnostic_summary(quiet = TRUE)
-  times <- fit$time()$chains
-  chains <- data.frame(
-    chain = seq_along(diagnostics$num_divergent),
-    divergent = diagnostics$num_divergent,
-    max_treedepth_hits = diagnostics$num_max_treedepth,
-    ebfmi = diagnostics$ebfmi,
-    warmup_seconds = times$warmup,
-    sampling_seconds = times$sampling
-  )
+  chains <- sampler_by_chain(fit)[c(
+    "chain", "divergent", "max_treedepth_hits", "ebfmi", "warmup_seconds", "sampling_seconds"
+  )]
 
   list(
     setting = setting,

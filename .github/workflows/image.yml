@@ -1,7 +1,7 @@
 # Builds the validation's container image (cluster/Dockerfile: R, the packages
 # of renv.lock and CmdStan), runs the whole pipeline in smoke mode inside it, and only
 # then publishes it to the GitHub container registry as
-#   ghcr.io/dm-k1/flatcor-validation:env-<fingerprint>   (cluster/image_tag.sh)
+#   ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>   (cluster/image_tag.sh)
 # and :sha-<commit>, whatever the branch, so that any machine can run the
 # validation in the same environment (cluster/README.md). Runs pull the env- tag
 # of their own checkout: the image built for exactly their Dockerfile and renv.lock.
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest   # x86_64, the architecture of most clusters
     timeout-minutes: 300     # the first build compiles every package and CmdStan
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/flatcor-validation
+      IMAGE: ghcr.io/${{ github.repository_owner }}/flatcor-simulation-studies
     steps:
       - uses: actions/checkout@v4
 
@@ -61,7 +61,7 @@ jobs:
           context: .
           file: cluster/Dockerfile
           load: true
-          tags: flatcor-validation:test
+          tags: flatcor-simulation-studies:test
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -76,7 +76,7 @@ jobs:
           for project in project_*/; do
             docker run --rm -v "$PWD":/project -e VALIDATION_SMOKE=1 \
               -e R_PARALLELLY_AVAILABLECORES_SYSTEM=16 \
-              flatcor-validation:test Rscript run_all.R "${project%/}"
+              flatcor-simulation-studies:test Rscript run_all.R "${project%/}"
           done
 
       - name: Keep the smoke test's results

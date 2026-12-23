@@ -12,7 +12,7 @@
 ##  pull instead of running in the wrong one.
 ##
 ##  cluster/image_tag.sh  prints  env-<12 hex>  (from any folder)
-##  Image: ghcr.io/dm-k1/flatcor-validation:$(cluster/image_tag.sh)
+##  Image: ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)
 ## =====================================================================
 set -e
 cd "$(dirname "$0")/.."

@@ -15,13 +15,14 @@ source(file.path(project, "settings", "settings.R"))
 source(file.path("engine", "workers", "worker_setup.R"))
 
 ## The code, in the order it is sourced:
-##   1. the engine
+##   1. the engine, then what every project shares (shared/, top level)
 ##   2. the project: its settings and stopping rule (<project>/settings/),
 ##      what its studies share (<project>/shared/) and the data generators
 ##      (its data/)
 ##   3. every study: the folders of <project>/studies/, each design.R, then each code.R
 ##   4. only to record or replay the expensive calls: the dry run's file,
 ##      which replaces a few of the functions before it (engine/tests/dry_run.R)
+shared_files <- function() list.files("shared", pattern = "[.]R$", full.names = TRUE)
 code_files <- function() {
   engine <- file.path("engine", c(
     "run_mode.R", "seeds.R", "study_form.R",
@@ -38,6 +39,7 @@ code_files <- function() {
   studies <- sort(list.dirs(file.path(project, "studies"), recursive = FALSE))
   c(
     engine,
+    shared_files(),
     settings,
     r_files_in("shared"), r_files_in("shared", "data"),
     file.path(studies, "design.R"),

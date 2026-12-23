@@ -9,15 +9,14 @@
 ## The expensive calls: every call of one of these must be inside a seam
 ## (the static check, engine/tests/static_check.R, rule a)
 expensive_calls <- c(
-  "bayes_factor_models", "fit_regression", "compute_SBC", "bridge_sampler",
-  "cmdstan_model", "sample" # sample: model$sample(), a CmdStan fit
+  "flatcor_brm", "fit_flatcor", "bayes_factor_of", "compute_SBC", "bridge_sampler",
+  "cmdstan_model", "stan_model_of", "sample" # sample: model$sample(), a CmdStan fit
 )
 
-## The seams. fit_regression is flatcor's, called by the studies without
-## flatcor::, so a function of that name here comes first.
+## The seams
 replayed_functions <- c(
   "log_bayes_factor_between", # comparison_methods.R: flatcor's Bayes factors (1b, 3a, 3b)
-  "fit_regression",           # flatcor's fit (2b)
+  "posterior_2b",             # 2b: flatcor's fit
   "sample_setting_1a",        # 1a: the prior draws of one setting
   "sbc_batch_2a"              # 2a: the SBC fits of one batch
 )
@@ -27,8 +26,7 @@ replayed_functions <- c(
 ## The static check fails when one of these no longer exists, so a rename never
 ## silently brings compiling back into the dry run.
 skipped_in_dry_run <- list(
-  compile_flatcor_models = function() invisible(TRUE),
-  flatcor_stan_model = function() "dry run: no model"
+  compile_flatcor_models = function() "dry run: no model"
 )
 
 
@@ -75,20 +73,14 @@ replace_function("sbc_batch_2a", function(original) {
   }
 })
 
-## flatcor's fit (2b). What is kept of the fit: everything but the CmdStan
-## fit object itself (its draws, divergences, sampler per chain, seconds,
-## seed).
-if (exists("estimates_2b", envir = overlay_env, inherits = FALSE)) {
-  fit_regression <- function(formula, data, prior, ..., seed) {
+## 2b: one of flatcor's fits
+replace_function("posterior_2b", function(original) {
+  function(formula, frame, prior, seed) {
     replayable(
-      "fit_regression",
+      "posterior_2b",
       shape = list(prior = prior, k = length(all.vars(formula)) - 1),
-      inputs = list(deparse(formula), data, prior, list(...), seed),
-      {
-        fit <- flatcor::fit_regression(formula, data, prior = prior, ..., seed = seed)
-        fit[c("draws", "divergent", "sampler", "seconds", "seed")]
-      }
+      inputs = list(deparse(formula), frame, prior, stan_draws_2b, seed),
+      original(formula, frame, prior, seed)
     )
   }
-  attr(fit_regression, "replayed") <- TRUE
-}
+})

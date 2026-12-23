@@ -58,7 +58,7 @@ shutdown -h "+$((MAX_HOURS * 60))"
 
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
-  cd /opt/flatcor-validation 2>/dev/null || true
+  cd /opt/flatcor-simulation-studies 2>/dev/null || true
   results="$PROJECT/results"
   [ "$SMOKE" = "1" ] && results="cache/$PROJECT/smoke_results"
   [ "$SMOKE" = "1" ] || backup_store
@@ -79,15 +79,15 @@ backup_store() {
 ## Docker, git and the code, from where the launch says, at the version it says
 dnf install -y docker git
 systemctl start docker
-git clone "$REPOSITORY" /opt/flatcor-validation || { echo "Cannot download the code from $REPOSITORY"; exit 1; }
-cd /opt/flatcor-validation || exit 1
+git clone "$REPOSITORY" /opt/flatcor-simulation-studies || { echo "Cannot download the code from $REPOSITORY"; exit 1; }
+cd /opt/flatcor-simulation-studies || exit 1
 git checkout --quiet "$CHECKOUT" || { echo "No such commit or branch: $CHECKOUT"; exit 1; }
 git log --oneline -1
 [ -d "$PROJECT" ] || { echo "No project folder $PROJECT at $CHECKOUT"; exit 1; }
 
 ## the image built for this checkout's environment (cluster/image_tag.sh); a
 ## commit whose environment has no published image stops here
-IMAGE="ghcr.io/dm-k1/flatcor-validation:$(cluster/image_tag.sh)"
+IMAGE="ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
 docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; }
 
 ## a real run: first what an earlier instance of this run left, then a copy

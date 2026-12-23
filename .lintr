@@ -8,7 +8,10 @@ linters: linters_with_defaults(
     commented_code_linter = NULL,
     object_usage_linter = NULL
   )
-exclusions: list("cache", "renv")
+exclusions: list(
+    "cache", "renv",
+    "shared/standalone-bayes-factor.R" # a copy from dmk
+  )
 encoding: "UTF-8"
 # object_usage_linter is off: the pipeline (_targets.R) sources the files
 # together, so a function in one file uses objects defined in another, and
