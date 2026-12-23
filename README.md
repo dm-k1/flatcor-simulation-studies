@@ -24,14 +24,16 @@ folder of its own:
 
 The engine ([`engine/`](engine/), its README) names no study and no
 package; a project tells it everything it needs (`<project>/settings/`).
-A new project is a new folder next to the others.
+A new project is a new folder next to the others. Code that every project
+needs is in [`shared/`](shared/); `project_x/shared/` is for that project's
+studies only.
 
 ## Running a project
 
 Restore the environment with `renv::restore()` (it installs flatcor at the
 pinned version, with targets, crew and the other packages), or use the
 container image of `cluster/Dockerfile`, published by GitHub Actions as
-`ghcr.io/dm-k1/flatcor-validation`. Then, naming the project (a project
+`ghcr.io/dm-k1/flatcor-simulation-studies`. Then, naming the project (a project
 folder; it may be left out while there is only one, or set as
 `PROJECT=<project>`):
 

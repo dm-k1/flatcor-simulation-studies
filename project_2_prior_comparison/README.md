@@ -61,7 +61,7 @@ Every dataset goes to every method (common random numbers):
 
 | Method | How | Cost |
 |---|---|---|
-| independent flat partial r, joint flat partial r, flat R, flat R² | flatcor: both models fitted in Stan, each marginal likelihood by bridge sampling | almost all of it |
+| independent flat partial r, joint flat partial r, flat R, flat R² | flatcor: both models fitted with its brms plug-in, each marginal likelihood by bridge sampling | almost all of it |
 | Zellner–Siow (scale 1), JZS (scale √2/4) | BayesFactor: the Bayes factor from R², n and k; the full model's posterior by `lmBF()` and `posterior()`, with the same scale | negligible (about a second per dataset) |
 | p-value of x₁'s slope | the OLS fit | none |
 
@@ -78,9 +78,9 @@ methods comes from the slopes' prior. The priors are improper, which is allowed
 because both models of a Bayes factor have the same ones and their arbitrary
 constants cancel.
 
-The pinned flatcor already does this. Users of flatcor's brms plug-in get the
-brms defaults unless they set these priors themselves, so at small n their Bayes
-factors will be a bit lower than the ones here.
+They are flatcor's default (`flatcor::reference_priors()`), set explicitly in
+[`shared/flatcor_models.R`](../shared/flatcor_models.R). With the brms defaults,
+Bayes factors at small n are a bit lower than the ones here.
 
 ### What is kept per dataset (layer 1)
 
@@ -97,7 +97,7 @@ method; "full" is the model with x₁, "reduced" the model without it.
 | `log_ml_full`, `error_full`, `log_ml_reduced`, `error_reduced` | The four priors: each model's log marginal likelihood and bridge sampling's error, so any Bayes factor can be formed afterwards |
 | `log_ml_null`, `error_null`, `seconds_null` | The four priors: the intercept-only model's log marginal likelihood (below) |
 | `log_bf_intercept_full`, `log_bf_intercept_reduced` (and their `error_`) | The references: each model's log Bayes factor against the intercept-only model |
-| `slope_x1_mean`, `_median`, `_sd`, `_q2.5`, `_q5`, `_q95`, `_q97.5`; `posterior_r_squared_` (the same) | All six priors: the full model's posterior of x₁'s slope (flatcor's `b[1]`, BayesFactor's `x1`) and of the population R², in the same columns, so the priors' estimates compare directly across the matrix. R² is flatcor's definition, b′Sb / (b′Sb + σ²) with S the predictors' covariance; for the references it is computed per draw from BayesFactor's slopes and `sig2` (`r_squared_of_draws()`) |
+| `slope_x1_mean`, `_median`, `_sd`, `_q2.5`, `_q5`, `_q95`, `_q97.5`; `posterior_r_squared_` (the same) | All six priors: the full model's posterior of x₁'s slope (brms's `b_a1`, BayesFactor's `x1`) and of the population R², in the same columns, so the priors' estimates compare directly across the matrix. R² is flatcor's definition, b′Sb / (b′Sb + σ²) with S the predictors' covariance; for the references it is computed per draw from BayesFactor's slopes and `sig2` (`r_squared_of_draws()`) |
 | `posterior_draws`, `seconds_posterior` | The references: posterior draws (one chain) and seconds of their posterior |
 | `divergent`, `divergent_full`, `divergent_reduced`, `rhat_max_*`, `ess_bulk_min_*`, `ess_tail_min_*`, `bridge_iterations_*` | Stan's and bridge sampling's diagnostics, per model |
 | `t_value`, `p_value` | The p-value row: x₁'s t statistic and its two-sided p-value |
@@ -121,7 +121,8 @@ per dataset; the first is kept. Measured on 22 Nov 2026 (an Apple M-series
 laptop, n = 800, k = 12, 10,000 draws per chain): about 7 seconds per
 dataset, against about 22 seconds for each of the three R²-Beta priors' Bayes
 factors for x₁, so about 10% more per dataset in the slowest cell (measured with
-the three R²-Beta priors, before independent flat partial r was added to the run).
+the three R²-Beta priors, before independent flat partial r was added to the run, and with
+flatcor's own Stan model, before the brms plug-in).
 
 ### Stopping
 

@@ -9,8 +9,8 @@
 ## The expensive calls: every call of one of these must be inside a seam
 ## (the static check, engine/tests/static_check.R, rule a)
 expensive_calls <- c(
-  "bayes_factor_models", "fit_regression", "bridge_sampler",
-  "cmdstan_model", "sample" # sample: model$sample(), a CmdStan fit
+  "flatcor_brm", "fit_flatcor", "bayes_factor_of", "bridge_sampler",
+  "cmdstan_model", "stan_model_of", "sample" # sample: model$sample(), a CmdStan fit
 )
 
 ## The seams
@@ -23,8 +23,7 @@ replayed_functions <- c(
 ## The static check fails when one of these no longer exists, so a rename never
 ## silently brings compiling back into the dry run.
 skipped_in_dry_run <- list(
-  compile_flatcor_models = function() invisible(TRUE),
-  flatcor_stan_model = function() "dry run: no model"
+  compile_flatcor_models = function() "dry run: no model"
 )
 
 

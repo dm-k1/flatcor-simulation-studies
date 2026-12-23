@@ -5,15 +5,15 @@
 # the container runs, so results are written straight into it.
 #
 # GitHub Actions builds, smoke-tests and publishes this image as
-# ghcr.io/dm-k1/flatcor-validation (.github/workflows/image.yml;
+# ghcr.io/dm-k1/flatcor-simulation-studies (.github/workflows/image.yml;
 # cluster/README.md). To build it yourself (20-40
 # minutes: packages and CmdStan compile from source):
-#   docker build -f cluster/Dockerfile -t flatcor-validation .
+#   docker build -f cluster/Dockerfile -t flatcor-simulation-studies .
 # (from the project folder; Docker reads cluster/Dockerfile.dockerignore
 # next to this file, which needs BuildKit, the default since Docker 23)
 # Run every study, or a selection (see run_all.R):
-#   docker run --rm -v "$PWD":/project flatcor-validation
-#   docker run --rm -v "$PWD":/project flatcor-validation Rscript run_all.R 1a
+#   docker run --rm -v "$PWD":/project flatcor-simulation-studies
+#   docker run --rm -v "$PWD":/project flatcor-simulation-studies Rscript run_all.R 1a
 
 # R version as recorded in renv.lock
 FROM rocker/r-ver:4.6.1
@@ -44,8 +44,8 @@ RUN mkdir -p /opt/cmdstan \
 ENV CMDSTAN=/opt/cmdstan/cmdstan-${CMDSTAN_VERSION}
 
 # BridgeStan's sources, the version of the bridgestan R package in renv.lock:
-# flatcor builds its log density for the Bayes factors with them
-# (flatcor_density()). A tiny model is compiled once here, so that BridgeStan's
+# the Bayes factors get their log density from it (bridgestan_density(), dmk's
+# standalone file). A tiny model is compiled once here, so that BridgeStan's
 # own first build (its stanc and bridge code) is in the image and a run needs
 # no network for it.
 ENV BRIDGESTAN_VERSION=2.9.0

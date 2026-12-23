@@ -34,7 +34,7 @@ Every dataset is made by one generator in `project_1_validation/shared/data/`, f
 **Randomness.** Every random number in the validation follows from one seed, `root_seed` in `engine/seeds.R` (it is 0), and a name. Everything random has a name that says what it is: a dataset's name is its data set, cell and replication; a Stan fit's name is its dataset's name and the prior; a bootstrap's name is what it bootstraps. The name and the root seed are hashed (`digest::digest2int`) to a seed, used in one of two ways:
 
 - R's random numbers (making data, bootstraps, BayesFactor's posterior draws) are drawn inside `with_stream_of(name, ...)`: R gets the seed, draws, and is then put back as it was, so making one dataset never changes another. A bootstrap that gives a cell's Monte Carlo SE has a stream of its own per cell, named after the cell, so a cell's SE depends only on its own datasets, not on how many the other cells have.
-- Stan and bridge sampling get the seed as `seed = seed_of(...)`. flatcor uses it for Stan (the second model of a Bayes factor gets seed + 1) and for bridge sampling's own random numbers.
+- Stan and bridge sampling get the seed as `seed = seed_of(...)`. It is used for Stan (the second model of a Bayes factor gets seed + 1) and for bridge sampling's own random numbers.
 
 targets' own seed, with which it seeds R before each step, is the root seed too, and a batch that the scheduler runs is seeded the same way, from its name and the root seed, with R's default generator, so nothing random is left outside it. The same name always gives the same numbers, on any machine, in any order, on any number of workers and however many datasets a cell gets. More datasets for a cell add new replication numbers, so new names: finished work is never drawn again, and a batch computed again gives the same result. The smoke test and the dry run use the same names for the corner of the design they run. **To run the validation again with fresh random numbers,** change `root_seed` and commit: every step then reruns, and every results file records the root seed it was made with. With 0, every number is the same as in v1 (the hash's seed was 0 there). One detail: in 2a the fits of one batch share one Stan seed (SBC takes one seed per batch), so changing 2a's batch size changes its seeds. Results can still differ in the last digits between processors with the same seeds.
 
@@ -54,7 +54,7 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 |------------------------|------------------------|------------------------|
 | Predictors | *n* × *k*, normal, correlation .3, centred | **yes** |
 | Noise | standard normal draws, times the noise SD | **yes** |
-| Intercept and noise SD | 2a: drawn from N(0, 10) and lognormal(0, 1), the Stan model's proper stand-ins (σ is a parameter whose rank is checked); 3a: 0 and 1 (the Bayes factor does not depend on them) | **yes** |
+| Intercept and noise SD | 2a: drawn from N(0, 10) and lognormal(0, 1), the proper priors the model gets there (σ is a parameter whose rank is checked); 3a: 0 and 1 (the Bayes factor does not depend on them) | **yes** |
 | Which model it comes from | 3a: odd replications from the model without *x*₁, even ones from the model with all *k* | **yes** |
 | Coefficients | **drawn afresh for every dataset from the prior being tested**: *R*² \~ Beta(*a*, 1) and a uniform direction (independent flat partial r: each partial correlation flat on its own, through `draw_coefficients_from_prior()`) | **no**: each prior gets effects from itself |
 
@@ -66,7 +66,7 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 
 ## 1a. Does the software draw the prior it claims?
 
-flatcor's Stan model with the data switched off should draw exactly the prior.
+flatcor's brms model with the data switched off (`sample_prior = "only"`) should draw exactly the prior.
 
 **Design:** prior (4) × predictor design (one, three correlated, eight) = 12 settings. Data: the prior-only designs.
 
