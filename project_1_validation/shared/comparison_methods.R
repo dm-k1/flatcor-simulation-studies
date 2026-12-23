@@ -2,7 +2,8 @@
 ##  The methods compared in the validation studies: one set, used
 ##  everywhere.
 ##
-##  The four priors of flatcor, in flatcor's order (flatcor::prior_labels()):
+##  The four priors of flatcor, (prior_labels, in the
+##  top-level shared/flatcor_models.R):
 ##    independent flat partial r   each partial correlation flat on its own
 ##                     (-1, 1); no Beta shape for R-squared
 ##  The other three are R-squared ~ Beta(a, 1) with a uniform direction:
@@ -15,17 +16,16 @@
 ##    Zellner-Siow     Cauchy prior, scale 1 (R-squared ~ Beta(k/2, 1/2))
 ##
 ##  Every Bayes factor is a comparison of two models, each with its own
-##  prior. For the four priors it is flatcor's: each model fitted with its
-##  Stan model, its marginal likelihood estimated by bridge sampling. The
-##  references appear in studies 2b and 3b.
+##  prior. For the four priors each model is fitted with flatcor's brms
+##  plug-in, its marginal likelihood estimated by bridge sampling
+##  (bayes_factor_of(), flatcor_models.R). The references appear in studies 2b and 3b.
 ## =====================================================================
 
 
 ## ---- Method names (the same in every study) ------------------------------------
 
-## The priors and their labels come from flatcor, in flatcor's order.
-project_priors <- names(flatcor::prior_labels())
-contenders <- stats::setNames(project_priors, flatcor::prior_labels()[project_priors])
+project_priors <- names(prior_labels)
+contenders <- stats::setNames(project_priors, prior_labels)
 model_methods <- c(names(contenders), "JZS default", "Zellner-Siow")
 
 ## ---- The Bayes factor between two models -------------------------------------------
@@ -34,7 +34,7 @@ model_methods <- c(names(contenders), "JZS default", "Zellner-Siow")
 ## bridgesampling authors' rule), fewer in the smoke test
 bayes_factor_draws <- if (identical(Sys.getenv("VALIDATION_SMOKE"), "1")) 1000 else 10000
 
-## The two models as formulas on one data frame, as flatcor takes them: the
+## The two models as formulas on one data frame, as brms takes them: the
 ## outcome, model A's columns a1, a2, ... and model B's b1, b2, ... (no
 ## columns: the intercept-only model)
 models_as_formulas <- function(predictors_a, predictors_b, outcome) {
@@ -63,8 +63,8 @@ models_as_formulas <- function(predictors_a, predictors_b, outcome) {
 ##   log_ml_a, error_a, ... (and _b)
 ##                   per model: the log marginal likelihood, its error,
 ##                   divergences, bridge sampling's iterations, seconds
-##   variables       per model, the summary of every Stan variable (flatcor)
-##   chains          per model, the sampler per chain (flatcor)
+##   variables       per model, the summary of every variable of the brms fit
+##   chains          per model, the sampler per chain
 ## For JZS and Zellner-Siow: BayesFactor's Bayes factor of each model against
 ## the intercept-only model and its error, no Stan.
 log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome, name) {
@@ -80,38 +80,40 @@ log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome
 
   # the four priors: flatcor
   if (method %in% names(contenders)) {
-    # once per worker, one worker at a time (shared/flatcor_models.R)
+    # once, one worker at a time (shared/flatcor_models.R)
     compile_flatcor_models()
     models <- models_as_formulas(predictors_a, predictors_b, outcome)
-    result <- suppressWarnings(flatcor::bayes_factor_models(
-      models$formula_a,
-      models$formula_b,
-      models$data,
+    result <- bayes_factor_of(
+      models$formula_a, models$formula_b, models$data,
       prior = contenders[[method]],
-      iter_sampling = bayes_factor_draws,
+      iterations = bayes_factor_draws,
       seed = seed
-    ))
+    )
     per_model <- function(part) {
       m <- result$models[[part]]
       row <- tibble(
-        log_ml = m$log_marginal_likelihood, error = m$error, divergent = m$divergent,
-        bridge_iterations = m$bridge_sampling$iterations,
-        seconds_sampling = m$seconds[["sampling"]],
-        seconds_bridge = m$seconds[["bridge_sampling"]]
+        log_ml = m$bridge$logml, error = m$error, divergent = sum(m$sampler$divergent),
+        bridge_iterations = m$bridge$niter,
+        seconds_sampling = m$seconds_sampling,
+        seconds_bridge = m$seconds_bridge
       )
       names(row) <- paste0(names(row), "_", part)
       row
     }
     long <- function(table) {
       bind_rows(lapply(c("a", "b"), function(part) {
-        cbind(model = part, as.data.frame(result$models[[part]][[table]]))
+        cbind(model = part, result$models[[part]][[table]])
       }))
     }
+    a <- per_model("a")
+    b <- per_model("b")
     return(bind_cols(
       common,
-      tibble(log_bf = result$log_bayes_factor, error = result$error,
-             divergent = sum(result$divergent)),
-      per_model("a"), per_model("b"),
+      tibble(
+        log_bf = result$log_bf, error = sqrt(a$error_a^2 + b$error_b^2),
+        divergent = a$divergent_a + b$divergent_b
+      ),
+      a, b,
       tibble(variables = list(long("summary")), chains = list(long("sampler")))
     ))
   }

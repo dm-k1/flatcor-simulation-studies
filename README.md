@@ -24,7 +24,9 @@ folder of its own:
 
 The engine ([`engine/`](engine/), its README) names no study and no
 package; a project tells it everything it needs (`<project>/settings/`).
-A new project is a new folder next to the others.
+A new project is a new folder next to the others. Code that every project
+needs is in [`shared/`](shared/); `project_x/shared/` is for that project's
+studies only.
 
 ## Running a project
 

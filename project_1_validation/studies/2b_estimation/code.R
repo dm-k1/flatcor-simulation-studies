@@ -5,6 +5,35 @@
 ## =====================================================================
 
 
+## ---- One fit ------------------------------------------------------------------------
+
+## The posterior with one of flatcor's priors: the draws of the intercept, the
+## slopes (under their own names), sigma and R-squared, and the sampler
+posterior_2b <- function(formula, frame, prior, seed) {
+  fit <- fit_flatcor(
+    formula, frame, prior,
+    seed = seed,
+    iterations = stan_draws_2b[["sampling"]],
+    warmup = stan_draws_2b[["warmup"]],
+    chains = stan_draws_2b[["chains"]]
+  )
+  columns <- all.vars(formula)[-1]
+  draws <- posterior::as_draws_df(fit)
+  slopes <- as.matrix(as.data.frame(draws)[paste0("b_", columns)])
+  colnames(slopes) <- columns
+  list(
+    draws = posterior::as_draws_df(data.frame(
+      Intercept = draws$b_Intercept, slopes, sigma = draws$sigma,
+      R_squared = r_squared_draws(fit),
+      .chain = draws$.chain, .iteration = draws$.iteration, .draw = draws$.draw
+    )),
+    sampler = sampler_by_chain(fit),
+    seconds = attr(fit, "seconds"),
+    seed = seed
+  )
+}
+
+
 ## ---- One dataset -------------------------------------------------------------------
 
 ## Dataset `replication` of a cell (shared/data/known_slopes.R),
@@ -25,16 +54,6 @@ estimates_2b <- function(cell, replication) {
   frame <- data.frame(data$predictors, y = data$outcome)
   formula <- reformulate(columns, response = "y")
   sample_r_squared <- summary(lm(formula, frame))$r.squared
-
-  # the summary of every parameter from posterior draws (the posterior package)
-  summary_of_draws <- function(draws) {
-    as.data.frame(posterior::summarise_draws(
-      posterior::as_draws(draws),
-      "mean", "median", "sd", "mad",
-      ~ posterior::quantile2(.x, probs = c(0.025, 0.05, 0.95, 0.975)),
-      "rhat", "ess_bulk", "ess_tail"
-    ))
-  }
 
   # one row per method: x1's estimate and interval, the prediction error, the rest
   row_of <- function(method, slopes, lower, upper, name, seed = NA, divergent = NA,
@@ -67,21 +86,14 @@ estimates_2b <- function(cell, replication) {
     )
   }
 
-  # the three priors: flatcor's Stan model
+  # the four priors: flatcor
   priors <- lapply(names(contenders), function(method) {
     name <- name_of(dataset_id, method)
-    fit <- suppressWarnings(fit_regression(
-      formula, frame,
-      prior = contenders[[method]],
-      chains = stan_draws_2b[["chains"]],
-      iter_warmup = stan_draws_2b[["warmup"]],
-      iter_sampling = stan_draws_2b[["sampling"]],
-      seed = seed_of(name)
-    ))
+    fit <- posterior_2b(formula, frame, contenders[[method]], seed = seed_of(name))
     from_draws(
       method, fit$draws, name,
-      seed = fit$seed, divergent = fit$divergent, chains = fit$sampler,
-      seconds = sum(unlist(fit$seconds))
+      seed = fit$seed, divergent = sum(fit$sampler$divergent), chains = fit$sampler,
+      seconds = fit$seconds
     )
   })
 
@@ -132,10 +144,10 @@ estimates_2b <- function(cell, replication) {
   bind_rows(c(priors, references, list(ols_row)))
 }
 
-## One batch of datasets of one cell. `model`: flatcor's Stan model, compiled
-## before, so that parallel workers find it instead of compiling it at once.
+## One batch of datasets of one cell. `model`: not used (the
+## fits find their built model, shared/flatcor_models.R).
 estimates_batch_2b <- function(cell, replications, model) {
-  # once per worker, one worker at a time (shared/flatcor_models.R)
+  # once, one worker at a time (shared/flatcor_models.R)
   compile_flatcor_models()
   bind_rows(lapply(replications, function(r) estimates_2b(cell, r)))
 }

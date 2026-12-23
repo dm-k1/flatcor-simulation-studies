@@ -31,10 +31,12 @@ P(beta) = P(total) x P(this combination | total) x unit conversion
           R^2 ~ Beta(a, 1)     every split equally likely   noise units -> data units
 ```
 
-flatcor does everything with one Stan model, the same for the four priors:
-it draws the prior, gives the posterior, and gives the Bayes factor between
-any two linear models, from each model's marginal likelihood estimated by
-bridge sampling. Why these four, and why the default is joint flat partial r: the
+flatcor is a plug-in for [brms](https://paulbuerkner.com/brms/): it adds the
+prior to brms's Stan model, which draws the prior and gives the posterior. The
+Bayes factor between two linear models comes from each model's marginal
+likelihood, estimated by bridge sampling. The intercept is flat and σ has
+1/σ, not the brms defaults, so that only the slopes' prior differs between the
+methods (JZS and Zellner–Siow have the same two built in). Why these four, and why the default is joint flat partial r: the
 paper, in preparation.
 
 ## The validation
@@ -70,7 +72,7 @@ means in these documents.
 | Name used | Means | Also appears as |
 |---|---|---|
 | **total** | the explained variance $R^2$ of the whole model (flat R keeps its square root $R$ flat) | "shared total" |
-| **shape** $a$ | the first parameter of $R^2 \sim$ Beta($a$, 1): $k/2$, ½ or 1 | `r_squared_shape` (Stan), `prior_shape()` |
+| **shape** $a$ | the first parameter of $R^2 \sim$ Beta($a$, 1): $k/2$, ½ or 1 | `shape` (Stan), `prior_shape()` |
 | **share** | the fraction of the total that one predictor gets; Beta(½, (k−1)/2) for every $a$ | $c^2$ (squared alignment, appendix A section 7), $B$ (appendix A section 8) |
 | **noise units**, $f$ | an effect divided by the noise SD $\sigma$; $f^2$ is Cohen's $f^2$ | |
 | **Bayes factor for a term** | the model with the term against the model without it, each with its own prior | |
@@ -78,8 +80,7 @@ means in these documents.
 
 ## Using the priors: what to watch out for
 
-- **Choosing the prior.** Without `prior =`, flatcor uses joint flat partial r and
-  says so once per session. What each prior assumes is in
+- **Choosing the prior.** Without `prior =`, flatcor uses joint flat partial r. What each prior assumes is in
   [the table of the four priors](#the-four-priors).
 - **Shrinkage at small $n$.** With several predictors and a small sample, the
   prior pulls estimates towards zero (study 2b shows how much).
@@ -125,7 +126,7 @@ repository's engine, next to it.
 | Path | What it is |
 |---|---|
 | `settings/` | This project's answers to the engine: its settings (the package under test, the packages every step loads, the cores a batch keeps busy), the stopping rule, and the dry run's seams |
-| `shared/` | What the studies share: flatcor's Stan model (`flatcor_models.R`), the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
+| `shared/` | What the studies share: the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
 | `studies/` | The six studies, one folder each: a `README.md` (the question, how to run it, where its results go), `design.R` (the design, and what the study declares), `code.R` and `steps.R` (its pipeline steps). A new study is a new folder; no other file changes. Each study: [1a](studies/1a_prior_sampling/README.md), [1b](studies/1b_invariance/README.md), [2a](studies/2a_posterior/README.md), [2b](studies/2b_estimation/README.md), [3a](studies/3a_bayes_factors/README.md), [3b](studies/3b_default_criteria/README.md) |
 | `results/` | Each study's metrics and setup, `studies/study_<study>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns); the record of runs, `RUNS.md` |
 | `docs/` | What the validation tests (`validation_tests.md`) |
