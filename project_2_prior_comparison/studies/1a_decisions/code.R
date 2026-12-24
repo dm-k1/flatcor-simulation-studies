@@ -20,6 +20,13 @@ dataset_name_1a <- function(cell, replication) {
   )
 }
 
+## The two-sided p-value of the first predictor's slope (x1) in the ordinary
+## least squares fit of the outcome on all predictors, with its t statistic
+p_value_of_first <- function(predictors, outcome) {
+  coefficients <- summary(lm(outcome ~ predictors))$coefficients
+  c(t = coefficients[2, "t value"], p = coefficients[2, "Pr(>|t|)"])
+}
+
 ## One dataset of a cell, and its rows: one per method (the six Bayes
 ## factors, then the p-value). Every row starts with the dataset's name,
 ## the cell, its truth and both models' sample R-squared; "full" is the
@@ -39,11 +46,13 @@ dataset_1a <- function(cell, replication) {
     value
   }
 
-  # the six Bayes factors for x1 (shared/comparison_methods.R), each seeded
+  # the six Bayes factors for x1 (the top-level
+  # shared/log_bayes_factor.R), with their posteriors for estimation, each seeded
   # from the dataset's name and the method
   bayes_factors <- bind_rows(lapply(model_methods, function(method) {
     timed(log_bayes_factor_between(
-      method, full, reduced, data$outcome, name = name_of(dataset, method)
+      method, full, reduced, data$outcome,
+      name = name_of(dataset, method), posterior = TRUE
     ))
   }))
 
@@ -53,7 +62,7 @@ dataset_1a <- function(cell, replication) {
   # the first is kept)
   intercept_only <- timed(log_bayes_factor_between(
     names(contenders)[1], full[, 0], full[, 0], data$outcome,
-    name = name_of(dataset, "intercept-only")
+    name = name_of(dataset, "intercept-only"), posterior = TRUE
   ))
   bayes_factors <- bayes_factors |>
     mutate(
