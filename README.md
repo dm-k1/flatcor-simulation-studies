@@ -50,7 +50,8 @@ Each project has its own store (`_targets/<project>/`), its own results
 (`<project>/results/`) and its own folder in `cache/` for its smoke test,
 dry run and recordings, so projects never mix.
 
-A run has a budget of 2,500 core hours (`VALIDATION_BUDGET_CORE_HOURS`).
+A run has a budget in core hours, set per project (`run_budget` in its
+`settings/settings.R`; `VALIDATION_BUDGET_CORE_HOURS` overrides it for one run).
 It estimates as it goes what is left: every dataset asked for and not yet
 done, times what a dataset of its part has cost so far. When what it has
 spent plus that estimate is more than the budget, it stops and reports what
