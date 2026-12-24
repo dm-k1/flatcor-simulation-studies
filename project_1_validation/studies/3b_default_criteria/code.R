@@ -12,7 +12,7 @@ method_of <- function(prior) names(contenders)[contenders == prior]
 
 ## One Bayes factor as the row of its dataset: the design columns `design`
 ## (a one-row data frame), then everything computed
-## (shared/log_bayes_factor.R), then the seconds it took and the machine
+## (shared/compared_methods.R), then the seconds it took and the machine
 bayes_factor_row <- function(design, method, predictors_a, predictors_b, outcome, name) {
   started <- Sys.time()
   result <- log_bayes_factor_between(method, predictors_a, predictors_b, outcome, name)

@@ -47,7 +47,7 @@ dataset_1a <- function(cell, replication) {
   }
 
   # the six Bayes factors for x1 (the top-level
-  # shared/log_bayes_factor.R), with their posteriors for estimation, each seeded
+  # shared/compared_methods.R), with their posteriors for estimation, each seeded
   # from the dataset's name and the method
   bayes_factors <- bind_rows(lapply(model_methods, function(method) {
     timed(log_bayes_factor_between(

@@ -2,7 +2,7 @@
 ##  The methods, and the log Bayes factor between two models under each:
 ##  one function, log_bayes_factor_between(), which every study calls
 ##
-##  The four priors of flatcor (prior_labels, flatcor_models.R):
+##  The four priors of flatcor:
 ##    independent flat partial r   each partial correlation flat on its own
 ##                     (-1, 1); no closed form for R-squared when k > 1
 ##  The other three are R-squared ~ Beta(a, 1) with a uniform direction:
@@ -15,17 +15,22 @@
 ##    Zellner-Siow     Cauchy prior, scale 1 (R-squared ~ Beta(k/2, 1/2))
 ##
 ##  For the four priors each model is fitted with flatcor's brms plug-in, its
-##  marginal likelihood estimated by bridge sampling (bayes_factor_of(),
-##  flatcor_models.R). For the references the Bayes factor is BayesFactor's,
-##  from R-squared, n and k.
-##
-##  The engine loads this folder's files in alphabetical order: this one uses
-##  prior_labels, so it comes after flatcor_models.R.
+##  marginal likelihood estimated by bridge sampling (fit_and_bridge(),
+##  flatcor_models.R), and the Bayes factor is bayes_factor()'s of the two
+##  (standalone-bayes-factor.R). The references need no Stan: their Bayes
+##  factor is the BayesFactor package's, from R-squared, n and k.
 ## =====================================================================
 
 
 ## ---- Method names --------------------------------------------------------------------
 
+## The four priors of flatcor_prior() and the names the results use for them
+prior_labels <- c(
+  independent_partial_r = "independent flat partial r",
+  joint_partial_r = "joint flat partial r",
+  flat_r = "flat R",
+  flat_r_squared = "flat R-squared"
+)
 project_priors <- names(prior_labels)
 contenders <- stats::setNames(project_priors, prior_labels)
 model_methods <- c(names(contenders), "JZS default", "Zellner-Siow")
@@ -85,17 +90,6 @@ estimates_of <- function(summary, slope_variable) {
   bind_cols(one(slope_variable, "slope_x1"), one("R_squared", "posterior_r_squared"))
 }
 
-## The population R-squared of each posterior draw of a regression, as
-## flatcor defines it: b' S b / (b' S b + sigma^2), with S the predictors'
-## covariance (divided by n). `slopes`: a draw per row; `noise_variance`:
-## sigma^2 per draw.
-r_squared_of_draws <- function(slopes, noise_variance, predictors) {
-  centred <- scale(predictors, scale = FALSE)
-  covariance <- crossprod(centred) / nrow(predictors)
-  explained <- rowSums((slopes %*% covariance) * slopes)
-  explained / (explained + noise_variance)
-}
-
 ## The sample R-squared of the outcome on some predictors (0 for none)
 sample_r_squared <- function(predictors, outcome) {
   if (ncol(predictors) == 0) 0 else summary(lm(outcome ~ predictors))$r.squared
@@ -116,9 +110,10 @@ reference_posterior <- function(predictors, outcome, scale, name) {
     BayesFactor::posterior(model, iterations = posterior_draws, progress = FALSE)
   })
   draws <- unclass(as.matrix(draws))
-  draws <- cbind(draws, R_squared = r_squared_of_draws(
-    draws[, names(data)[-1], drop = FALSE], draws[, "sig2"], predictors
-  ))
+  centred <- scale(predictors, scale = FALSE)
+  covariance <- crossprod(centred) / nrow(centred)
+  slopes <- draws[, names(data)[-1], drop = FALSE]
+  draws <- cbind(draws, R_squared = r_squared_of(slopes, sqrt(draws[, "sig2"]), covariance))
   summary <- summary_of_draws(posterior::as_draws_matrix(draws))
   bind_cols(
     estimates_of(summary, "x1"),
@@ -159,85 +154,76 @@ reference_posterior <- function(predictors, outcome, scale, name) {
 ##                   the references from reference_posterior()
 log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome, name,
                                      posterior = FALSE) {
-  seed <- seed_of(name)
   common <- tibble(
-    id = name, seed = seed, method = method, n = length(outcome),
+    id = name, seed = seed_of(name), method = method, n = length(outcome),
     k_a = ncol(predictors_a), k_b = ncol(predictors_b),
     r_squared_a = sample_r_squared(predictors_a, outcome),
     r_squared_b = sample_r_squared(predictors_b, outcome)
   )
+  between <- if (method %in% names(contenders)) flatcor_between else reference_between
+  bind_cols(common, between(method, predictors_a, predictors_b, outcome, name, posterior))
+}
 
-  # the four priors: flatcor
-  if (method %in% names(contenders)) {
-    # once, one worker at a time
-    compile_flatcor_models()
-    models <- models_as_formulas(predictors_a, predictors_b, outcome)
-    result <- bayes_factor_of(
-      models$formula_a, models$formula_b, models$data,
-      prior = contenders[[method]],
-      iterations = bayes_factor_draws,
-      seed = seed
-    )
-    per_model <- function(part) {
-      m <- result$models[[part]]
-      row <- tibble(
-        log_ml = m$bridge$logml, error = m$error, divergent = sum(m$sampler$divergent),
-        bridge_iterations = m$bridge$niter,
-        seconds_sampling = m$seconds_sampling,
-        seconds_bridge = m$seconds_bridge
-      )
-      if (posterior) row <- bind_cols(row, convergence_of(m$summary))
-      names(row) <- paste0(names(row), "_", part)
-      row
-    }
-    long <- function(table) {
-      bind_rows(lapply(c("a", "b"), function(part) {
-        cbind(model = part, result$models[[part]][[table]])
-      }))
-    }
-    a <- per_model("a")
-    b <- per_model("b")
-    return(bind_cols(
-      common,
-      tibble(
-        log_bf = result$log_bf, error = sqrt(a$error_a^2 + b$error_b^2),
-        divergent = a$divergent_a + b$divergent_b
-      ),
-      a, b,
-      if (posterior && ncol(predictors_a) > 0) estimates_of(result$models$a$summary, "b_a1"),
-      tibble(variables = list(long("summary")), chains = list(long("sampler")))
-    ))
+## The four priors: flatcor
+flatcor_between <- function(method, predictors_a, predictors_b, outcome, name, posterior) {
+  # once, one worker at a time
+  compile_flatcor_models()
+  models <- models_as_formulas(predictors_a, predictors_b, outcome)
+  fitted <- function(formula, seed) {
+    fit_and_bridge(formula, models$data, contenders[[method]], bayes_factor_draws, seed)
   }
+  a <- fitted(models$formula_a, seed_of(name))
+  b <- fitted(models$formula_b, seed_of(name) + 1)
 
-  # the references: BayesFactor's regression Bayes factor of each model
-  # against the intercept-only model, from R-squared, n and k
+  columns_of <- function(model, suffix) {
+    row <- tibble(
+      log_ml = model$bridge$logml, error = model$error, divergent = sum(model$sampler$divergent),
+      bridge_iterations = model$bridge$niter,
+      seconds_sampling = model$seconds_sampling, seconds_bridge = model$seconds_bridge
+    )
+    if (posterior) row <- bind_cols(row, convergence_of(model$summary))
+    rename_with(row, function(column) paste0(column, suffix))
+  }
+  both <- function(table) {
+    bind_rows(cbind(model = "a", a[[table]]), cbind(model = "b", b[[table]]))
+  }
+  bind_cols(
+    tibble(
+      log_bf = bayes_factor(a$bridge, b$bridge, log = TRUE)$bf,
+      error = sqrt(a$error^2 + b$error^2),
+      divergent = sum(a$sampler$divergent) + sum(b$sampler$divergent)
+    ),
+    columns_of(a, "_a"), columns_of(b, "_b"),
+    if (posterior && ncol(predictors_a) > 0) estimates_of(a$summary, "b_a1"),
+    tibble(variables = list(both("summary")), chains = list(both("sampler")))
+  )
+}
+
+## The references: BayesFactor's regression Bayes factor of each model
+## against the intercept-only model, from R-squared, n and k
+reference_between <- function(method, predictors_a, predictors_b, outcome, name, posterior) {
   scale <- switch(method,
     `JZS default` = sqrt(2) / 4,
     `Zellner-Siow` = 1,
     stop("Unknown method: ", method)
   )
-  log_bf_against_intercept <- function(predictors) {
+  against_intercept <- function(predictors) {
     if (ncol(predictors) == 0) {
-      return(c(bf = 0, error = 0))
+      return(list(bf = 0, properror = 0))
     }
-    bf <- BayesFactor::linearReg.R2stat(
+    BayesFactor::linearReg.R2stat(
       length(outcome), ncol(predictors), sample_r_squared(predictors, outcome),
       rscale = scale,
       simple = FALSE
     )
-    c(bf = bf$bf, error = bf$properror)
   }
-  a <- log_bf_against_intercept(predictors_a)
-  b <- log_bf_against_intercept(predictors_b)
-
+  a <- against_intercept(predictors_a)
+  b <- against_intercept(predictors_b)
   bind_cols(
-    common,
     tibble(
-      log_bf = a[["bf"]] - b[["bf"]],
-      error = sqrt(a[["error"]]^2 + b[["error"]]^2),
-      divergent = 0,
-      log_bf_intercept_a = a[["bf"]], error_intercept_a = a[["error"]],
-      log_bf_intercept_b = b[["bf"]], error_intercept_b = b[["error"]]
+      log_bf = a$bf - b$bf, error = sqrt(a$properror^2 + b$properror^2), divergent = 0,
+      log_bf_intercept_a = a$bf, error_intercept_a = a$properror,
+      log_bf_intercept_b = b$bf, error_intercept_b = b$properror
     ),
     if (posterior) reference_posterior(predictors_a, outcome, scale, name)
   )

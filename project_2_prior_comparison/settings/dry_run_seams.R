@@ -9,13 +9,13 @@
 ## The expensive calls: every call of one of these must be inside a seam
 ## (the static check, engine/tests/static_check.R, rule a)
 expensive_calls <- c(
-  "flatcor_brm", "fit_flatcor", "bayes_factor_of", "bridge_sampler",
+  "flatcor_brm", "fit_flatcor", "fit_and_bridge", "bridge_sampler",
   "cmdstan_model", "stan_model_of", "sample" # sample: model$sample(), a CmdStan fit
 )
 
 ## The seams
 replayed_functions <- c(
-  "log_bayes_factor_between" # shared/log_bayes_factor.R: flatcor's Bayes factors
+  "log_bayes_factor_between" # shared/compared_methods.R: flatcor's Bayes factors
 )
 
 ## Skipped in the dry run, which samples nothing: compiling flatcor's
