@@ -9,6 +9,8 @@
 ##  The datasets the group still lacks join the end of the queue, and once they
 ##  are back it is measured again. No group waits for another.
 ##
+##    seed              the master seed: every other seed is made from it. Another one
+##                      repeats the whole simulation with fresh random numbers
 ##    workers           batches at the same time; 0: in this process
 ##    budget            core hours. The run stops when what it has spent and still
 ##                      expects is more; what is running is finished and saved
@@ -20,13 +22,18 @@
 ##    retry_failed      run the datasets that failed in earlier runs again
 ##    first_round_only  measure every group once, and report what is still needed
 ##
-##  A run that stopped goes on where it was. Returns the progress table.
+##  A run that stopped goes on where it was. A study whose tasks are all done gets
+##  its final table (save_results()). Returns the progress table.
 ## =====================================================================
-run_plans <- function(..., workers, budget, cores_per_batch = 1,
+run_plans <- function(..., seed = 0, workers, budget, cores_per_batch = 1,
                       datasets_needed = by_square_root, extra = NULL, max_failed = 5,
                       max_lost = 3, retry_failed = FALSE, first_round_only = FALSE) {
+  if (!is.numeric(seed) || length(seed) != 1 || !(seed %% 1 == 0) %in% TRUE) {
+    stop("`seed` must be one whole number", call. = FALSE)
+  }
   run <- new.env()
-  run$studies <- lapply(c(...), open_study, retry_failed = retry_failed)
+  run$seed <- seed
+  run$studies <- lapply(c(...), open_study, seed = seed, retry_failed = retry_failed)
   names(run$studies) <- vapply(run$studies, `[[`, "", "folder")
   run$tasks <- do.call(c, unname(lapply(run$studies, `[[`, "tasks")))
   run$groups <- split(names(run$tasks), factor(
@@ -43,20 +50,23 @@ run_plans <- function(..., workers, budget, cores_per_batch = 1,
   )
 
   check_code(run, extra)
+  for (study in run$studies) save_asked_for(run, study$folder)
   for (group in names(run$groups)) next_step(run, group)
   if (length(run$queue) > 0) work(run, workers, budget)
   write_progress(run)
   report(run)
-  invisible(progress_of(run))
+  progress <- progress_of(run)
+  for (study in run$studies) {
+    if (all(progress$status[progress$study == study$name] == "done")) {
+      message(study$name, ": all results in ", save_results(study$plan_file))
+    }
+  }
+  invisible(progress)
 }
 
 work <- function(run, workers, budget) {
   # before the workers start, so they inherit it
   one_thread_each()
-  for (study in run$studies) {
-    prepare <- study$functions$prepare
-    if (!is.null(prepare)) prepare(unname(lapply(study$tasks, `[[`, "design")))
-  }
   pool <- start_workers(workers)
   on.exit(pool$stop())
   last_report <- Sys.time()
@@ -102,7 +112,9 @@ check_code <- function(run, extra) {
   changed <- lapply(run$tasks, function(task) {
     functions <- run$studies[[dirname(task$folder)]]$functions
     tryCatch(
-      check_task(functions$run_one, task$design, task$folder, extra),
+      check_task(
+        functions[[task$design$data]], functions$analyse, task$design, task$folder, extra
+      ),
       cached_stop = function(e) e$changed %||% "task.rds cannot be read"
     )
   })
@@ -117,13 +129,14 @@ check_code <- function(run, extra) {
   )
 }
 
-## cached() reads what `run_one` calls; this block itself computes nothing
-check_task <- function(run_one, design, folder, extra) {
+## cached() reads what the two functions call; this block itself computes nothing
+check_task <- function(make_data, analyse, design, folder, extra) {
   withr::with_preserve_seed(suppressMessages(cached::cached(
     "task",
     {
       set.seed(1) # so the random state does not count
-      run_one
+      make_data
+      analyse
       design
     },
     extra = extra, dir = folder, on_change = "stop", rerun = length(batch_files(folder)) == 0
@@ -161,7 +174,7 @@ next_step <- function(run, group) {
   )
   if (inherits(wanted, "error")) return(set_aside(run, group, rlang::cnd_message(wanted)))
   for (id in ids) run$tasks[[id]]$wanted <- wanted[[id]]
-  save_asked_for(run, tasks[[1]]$folder)
+  save_asked_for(run, dirname(tasks[[1]]$folder))
   if (run$settings$first_round_only) {
     run$status[[group]]$state <- "needs more"
   } else {
@@ -178,7 +191,7 @@ measure <- function(run, tasks) {
   name <- tasks[[1]]$row$stop
   rows <- dplyr::bind_rows(lapply(tasks, rows_of))
   now <- withr::with_seed(
-    seeds_of(study$name, tasks[[1]]$group, 0), study$functions[[name]](rows)
+    seeds_of(run$seed, study$name, tasks[[1]]$group, 0), study$functions[[name]](rows)
   )
   if (!is.data.frame(now)) {
     targets <- unlist(lapply(tasks, function(task) task$row$target))
@@ -227,11 +240,15 @@ batches_missing <- function(run, id) {
   datasets <- datasets_missing(task)
   parts <- unname(split(datasets, ceiling(seq_along(datasets) / task$batch)))
   files <- batch_file(task$folder, free_numbers(task$folder, length(parts)))
+  functions <- run$studies[[dirname(task$folder)]]$functions
   Map(function(datasets, file) {
     list(
-      id = file, task = id, group = task$group, file = file, lost = 0, design = task$design,
-      run_one = run$studies[[dirname(task$folder)]]$functions$run_one,
-      datasets = datasets, seeds = seeds_of(task$study, task$name, datasets)
+      id = file, task = id, group = task$group, file = file, lost = 0,
+      work = list(
+        make_data = functions[[task$design$data]], analyse = functions$analyse,
+        design = task$design, datasets = datasets,
+        seeds = seeds_of(run$seed, task$study, task$name, datasets)
+      )
     )
   }, parts, files, USE.NAMES = FALSE)
 }
@@ -252,7 +269,7 @@ take_back <- function(run, back) {
     return(invisible())
   }
 
-  save_batch(back$result, batch$file)
+  save_batch(c(back$result, master_seed = run$seed), batch$file)
   run$tasks[[batch$task]]$datasets <- rbind(run$tasks[[batch$task]]$datasets, back$result$datasets)
   failed <- length(failed_datasets(run$tasks[[batch$task]]))
   if (failed > run$settings$max_failed && !aside()) {
@@ -266,7 +283,6 @@ take_back <- function(run, back) {
 ## One file per study, so the tasks of a group get their datasets in one step. A
 ## run that stops halfway then knows what it had asked for.
 save_asked_for <- function(run, folder) {
-  folder <- dirname(folder)
   file <- file.path(folder, "asked_for.csv")
   tasks <- run$studies[[folder]]$tasks
   now <- data.frame(

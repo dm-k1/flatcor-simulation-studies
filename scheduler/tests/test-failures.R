@@ -1,6 +1,6 @@
 failing <- function(when) {
-  sub("run_one <- function(design, dataset) ", paste0(
-    "run_one <- function(design, dataset) if (", when, ") stop('no fit') else "
+  sub("analyse <- function(data, design, dataset) ", paste0(
+    "analyse <- function(data, design, dataset) if (", when, ") stop('no fit') else "
   ), fake_code, fixed = TRUE)
 }
 
@@ -10,7 +10,7 @@ test_that("failed datasets do not count: others take their place, and the error 
   expect_identical(progress$status, "done")
   expect_equal(progress$failed, 2)
   expect_equal(read_results(plan)$dataset, c(1, 3, 4, 5, 6, 8))
-  expect_match(read_batch(plan, "n1", 1)$datasets$error[2], "no fit")
+  expect_match(read_batch(plan, "number_n1", 1)$datasets$error[2], "no fit")
 })
 
 test_that("a task is not measured before it has its first number of successful datasets", {
@@ -48,21 +48,21 @@ test_that("failed datasets are run again only when asked", {
 })
 
 test_that("results that do not fit in one table are saved, and only their group is set aside", {
-  code <- sub("value = draw(design$n)", paste(
-    "value = if (design$n == 1 && dataset == 3) 'text' else draw(design$n)"
+  code <- sub("value = data", paste(
+    "value = if (design$n == 1 && dataset == 3) 'text' else data"
   ), fake_code, fixed = TRUE)
   plan <- fake_project(code = code)
   progress <- quiet_run(plan)
   expect_match(progress$status[1], "set aside: .*combine")
   expect_identical(progress$status[2], "done")
-  expect_length(read_batch(plan, "n1", 1)$rows, 5)
+  expect_length(read_batch(plan, "number_n1", 1)$rows, 5)
 })
 
 test_that("a study cannot use the names of the columns the scheduler adds", {
   code <- sub("data.frame(n", "data.frame(dataset = 'iris', n", fake_code, fixed = TRUE)
   plan <- fake_project(code = code)
   expect_match(quiet_run(plan)$status, "too many datasets failed")
-  expect_match(read_batch(plan, "n1", 1)$datasets$error, "the scheduler adds these")
+  expect_match(read_batch(plan, "number_n1", 1)$datasets$error, "the scheduler adds these")
   # without any result, the study can still be read
   expect_equal(nrow(suppressWarnings(read_results(plan))), 0)
 })
@@ -70,7 +70,8 @@ test_that("a study cannot use the names of the columns the scheduler adds", {
 test_that("a task whose folder was deleted starts again from its first datasets", {
   plan <- fake_project()
   quiet_run(plan)
-  unlink(file.path(project_of(plan), "batches", "fake", c("n1", "n2")), recursive = TRUE)
+  folder <- file.path(project_of(plan), "batches", "fake")
+  unlink(file.path(folder, c("number_n1", "number_n2")), recursive = TRUE)
   write_code(project_of(plan), paste(fake_code, "
     mcse <- function(rows) 0"))
   expect_equal(quiet_run(plan)$asked_for, c(10, 10))
@@ -96,10 +97,10 @@ test_that("changed code or design stops the run before anything runs or is overw
     expect_error(quiet_run(plan, ...), why)
     expect_identical(snapshot(plan), before)
   }
-  stops("fake/n1: extra", extra = "2.0")
-  # a function that run_one() calls
+  stops("fake/number_n1: extra", extra = "2.0")
+  # a function that analyse() calls
   write_code(project_of(plan), sub("sd = n", "sd = n + 1", fake_code, fixed = TRUE))
-  stops("fake/n2: draw", extra = "1.0")
+  stops("fake/number_n2: draw", extra = "1.0")
   # the measuring function, a comment and the target do not change saved batches
   write_code(project_of(plan), paste(fake_code, "# comment\nmcse <- function(rows) 0"))
   write_plan(project_of(plan), sub("0.4", "0.3", fake_plan))
@@ -117,9 +118,9 @@ test_that("a saved batch is never overwritten", {
 test_that("a batch can be read, and rerun with the same result", {
   plan <- fake_project()
   quiet_run(plan)
-  batch <- read_batch(plan, "n2", 2)
+  batch <- read_batch(plan, "number_n2", 2)
   expect_equal(batch$datasets$dataset, 6:10)
-  again <- rerun_batch(plan, "n2", 2)
+  again <- rerun_batch(plan, "number_n2", 2)
   expect_identical(again$rows, batch$rows)
   expect_identical(again$datasets$seed, batch$datasets$seed)
 })

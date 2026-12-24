@@ -10,21 +10,18 @@ test_that("every slope has its own group, over all its n", {
     expect_gt(nrow(group), 2)
     expect_false(anyDuplicated(group$n) > 0)
     # growing k: the number of predictors differs with n; a rate: only n does
-    same <- setdiff(names(group), c("n", "task", if (group$part[1] == "growing k") "k_large"))
+    same <- setdiff(names(group), c("n", "task", if (group$data[1] == "growing_k") "k_large"))
     expect_true(all(vapply(group[same], function(x) length(unique(x)) == 1, NA)))
   }
 })
 
 test_that("each kind of row gives nested models on data of the plan's size", {
-  for (i in which(!duplicated(plan[c("part", "setting", "growth", "truth", "k_large")]))) {
+  for (i in which(!duplicated(plan[c("data", "setting", "growth", "truth", "k_large")]))) {
     design <- design_of(plan, i)
-    case <- switch(design$part,
-      formula = study$formula_case(design), rates = study$rates_case(design, 1),
-      `growing k` = study$growing_case(design, 1)
-    )
+    case <- study[[design$data]](design, 1)
     expect_equal(dim(case$x), c(design$n, design$k_large))
-    small <- if (design$part == "formula") case$b else case$a
-    large <- if (design$part == "formula") case$a else case$b
+    small <- if (design$data == "set_r_squared") case$b else case$a
+    large <- if (design$data == "set_r_squared") case$a else case$b
     expect_length(small, design$k_small)
     expect_true(all(small %in% large))
     expect_equal(large, colnames(case$x))

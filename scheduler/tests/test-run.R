@@ -26,7 +26,7 @@ test_that("a count task gets exactly its datasets and is not measured", {
 test_that("tasks measured together are measured on all their rows and extended together", {
   code <- paste(fake_code, "
     together <- function(rows) {
-      stopifnot(setequal(rows$n, c(1, 2)), setequal(rows$task, c('n1', 'n2')))
+      stopifnot(setequal(rows$n, c(1, 2)), setequal(rows$task, c('number_n1', 'number_n2')))
       data.frame(mcse = c(0, 10 / nrow(rows)), target = c(0.1, 0.5))
     }")
   plan <- fake_project(
@@ -42,7 +42,7 @@ test_that("rows have the columns of the plan, which are not saved with the batch
   plan <- fake_project("n,size,stop,first,batch,target\n1,big,mcse,4,2,100")
   quiet_run(plan)
   expect_identical(read_results(plan)$size, rep("big", 4))
-  expect_named(read_batch(plan, "n1_big", 1)$rows, c("n", "value", "dataset"))
+  expect_named(read_batch(plan, "number_n1_big", 1)$rows, c("n", "value", "dataset"))
 })
 
 test_that("how many more is a function that can be swapped", {
@@ -95,8 +95,8 @@ test_that("a run that is stopped halfway ends with the same results", {
 })
 
 test_that("the order in which batches come back, lost batches and stops change nothing", {
-  code <- sub("run_one <- function(design, dataset) ", paste(
-    "run_one <- function(design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
+  code <- sub("analyse <- function(data, design, dataset) ", paste(
+    "analyse <- function(data, design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
   ), fake_code, fixed = TRUE)
   rows <- "n,stop,first,batch,target,measured_together\n1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
   whole <- fake_project(rows, code)
@@ -177,4 +177,51 @@ test_that("two plans share a run, and must have different names", {
   expect_identical(progress$study, c("a", "a", "b", "b"))
   expect_true(all(progress$status == "done"))
   expect_error(quiet_run(rep(plans[1], 2)), "same name")
+})
+
+test_that("another master seed gives other numbers, in the study's own seeds too", {
+  code <- sub("draw(design$n)", "digest::digest2int('a name', seed = master_seed) + draw(design$n)",
+              fake_code, fixed = TRUE)
+  values <- function(seed) {
+    plan <- fake_project(code = code)
+    quiet_run(plan, seed = seed)
+    expect_identical(read_batch(plan, "number_n1", 1)$master_seed, seed)
+    rerun <- rerun_batch(plan, "number_n1", 1)$rows
+    expect_identical(rerun, read_batch(plan, "number_n1", 1)$rows)
+    rerun$value
+  }
+  expect_identical(values(7), values(7))
+  own <- function(seed) digest::digest2int("a name", seed = seed)
+  expect_gt(max(abs(values(7) - values(8) - (own(7L) - own(8L)))), 0) # the scheduler's differ
+  expect_gt(abs(mean(values(7)) - mean(values(8))), 1000) # and the study's
+})
+
+test_that("batches of another master seed are not mixed", {
+  plan <- fake_project()
+  quiet_run(plan, seed = 1)
+  before <- snapshot(plan)
+  expect_error(quiet_run(plan, seed = 2), "master seed 1, not 2")
+  expect_error(quiet_run(plan, seed = 1.5), "whole number")
+  expect_identical(snapshot(plan), before)
+  quiet_run(plan, seed = 1)
+  expect_identical(snapshot(plan), before)
+})
+
+test_that("one dataset can be run again, from the final table's task and dataset", {
+  plan <- fake_project()
+  quiet_run(plan, seed = 3)
+  table <- read.csv(file.path(project_of(plan), "results", "per_dataset", "fake.csv"))
+  expect_equal(table$value, read_results(plan)$value)
+  expect_named(table, c("master_seed", "task", "dataset", "data", "n", "value"))
+  row <- table[nrow(table) - 1, ]
+  one <- run_one(plan, row$task, row$dataset)
+  expect_equal(one$rows$value, row$value)
+  expect_identical(one$data, one$rows$value)
+  expect_error(run_one(plan, "no such", 1), "has no task no such")
+})
+
+test_that("there is no final table before every task is done", {
+  plan <- fake_project()
+  quiet_run(plan, first_round_only = TRUE)
+  expect_false(dir.exists(file.path(project_of(plan), "results")))
 })

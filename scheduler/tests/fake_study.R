@@ -2,7 +2,8 @@
 ## random number, so the MCSE is the SD of the numbers / sqrt(datasets).
 fake_code <- "
 draw <- function(n) rnorm(1, sd = n)
-run_one <- function(design, dataset) data.frame(n = design$n, value = draw(design$n))
+number <- function(design, dataset) draw(design$n)
+analyse <- function(data, design, dataset) data.frame(n = design$n, value = data)
 mcse <- function(rows) sd(rows$value) / sqrt(nrow(rows))
 summarise_study <- function(rows) aggregate(value ~ n, rows, mean)
 "
@@ -20,9 +21,14 @@ write_code <- function(folder, code, name = "fake") {
   writeLines(code, file.path(folder, "studies", paste0(name, ".R")))
 }
 
+## Every row's data are made by number(), unless the plan says otherwise
 write_plan <- function(folder, plan, name = "fake") {
   file <- file.path(folder, "plan", paste0(name, ".csv"))
-  writeLines(plan, file)
+  lines <- strsplit(plan, "\n")[[1]]
+  if (!grepl("^[^\n]*data,", plan)) {
+    lines <- paste0(c("data,", rep("number,", length(lines) - 1)), lines)
+  }
+  writeLines(lines, file)
   file
 }
 

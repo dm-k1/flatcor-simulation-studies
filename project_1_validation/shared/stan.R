@@ -3,13 +3,22 @@
 ##  kept of a fit. The fits themselves are in the studies.
 ## =====================================================================
 
+## For the intercept and sigma, where the prior itself is drawn from (1a, 2a):
+## flatcor's own, flat and 1/sigma, cannot be
+proper_priors <- function() {
+  brms::set_prior("normal(0, 10)", class = "Intercept") +
+    brms::set_prior("lognormal(0, 1)", class = "sigma")
+}
+
 ## CmdStan's programs and BridgeStan's libraries, named after their Stan code
+## (models/compile.R makes them)
 models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 
 ## Runs a fit with the compiled models above, and deletes the files CmdStan
 ## leaves, which would fill a worker's disk. Without the warning about divergent
 ## transitions: result_row() counts them.
 clean_fit <- function(fit) {
+  dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
   dir.create(output)
   data_files <- function() list.files(tempdir(), "^standata-.*[.]json$", full.names = TRUE)
@@ -19,23 +28,6 @@ clean_fit <- function(fit) {
     list(cmdstanr_write_stan_file_dir = models_folder(), cmdstanr_output_dir = output),
     suppressWarnings(fit)
   )
-}
-
-## Before the workers start: compiling can make CmdStan rebuild files that all
-## models share, so two compiles at once break each other. A short fit compiles
-## the program, its density BridgeStan's library. `fit_model(formula, data,
-## prior, seed)`: the study's own. The Stan code depends on the prior and on
-## whether there are predictors, not on their number or the data.
-compile_models <- function(fit_model, priors) {
-  if (length(priors) == 0) return(invisible())
-  use_own_tbb()
-  dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
-  data <- with_stream_of("compile", data.frame(y = rnorm(30), x1 = rnorm(30), x2 = rnorm(30)))
-  build <- function(formula, prior) {
-    bridgestan_density(fit_model(formula, data, prior, seed = 1), dir = models_folder())
-  }
-  build(y ~ 1, priors[1])
-  for (prior in unique(priors)) build(y ~ x1 + x2, prior)
 }
 
 ## On Linux every model loads CmdStan's TBB library when it starts, and a compile
