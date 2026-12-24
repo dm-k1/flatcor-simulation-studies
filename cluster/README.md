@@ -64,17 +64,10 @@ and keeps every finished batch in `_targets/<project>/`. On a cluster that is
 one job on one node, resubmitted until the pipeline is done. (Several nodes
 would need crew's cluster controllers instead; not set up.)
 
-The workers stay busy until the end. Every batch goes through the
-scheduler ([`engine/workers/scheduler.R`](../engine/workers/scheduler.R)):
-each cell is judged as soon as its own batch is done and, if it needs more
-datasets, its next batch goes out at once, without waiting for the other
-cells. When what the run has spent plus what it still expects to cost is
-more than its budget, it stops and reports what is left (as the first
-round does, above; `Rscript engine/run_time/remaining_time.R` shows the same
-from outside, at any moment). The
-parts that run once (1a, 2a, 3b.1 and 3b.2) go out first and run
-alongside. Then the pipeline runs once, in minutes: every study's results,
-from the finished batches.
+No worker waits for the slowest cell: the scheduler hands out batches one by
+one until every cell is done ([`engine/README.md`](../engine/README.md), "How
+a full run goes"). Then the pipeline makes every study's results from them, in
+minutes.
 
 **1. The project, at the commit to run.** Clone it onto storage that survives
 between jobs (your home or project space, not a node's local scratch):
