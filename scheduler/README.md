@@ -1,0 +1,57 @@
+# The scheduler
+
+Runs simulation studies batch by batch, on several workers, until every task has
+enough datasets. It knows nothing about what a study computes.
+
+| File | What it does |
+|---|---|
+| `run_plans.R` | `run_plans()`: the queue, judging, the budget, progress |
+| `plan.R` | Reads a plan (CSV) and its study (R file) |
+| `batches.R` | Runs, saves and reads batches; which datasets a task still lacks |
+| `workers.R` | The workers (crew) |
+
+A **task** is one row of a plan, a **batch** some of its datasets, and a **group**
+the tasks that are judged together, most often one.
+
+## A plan
+
+The columns before `stop` are the design. `stop` and the columns after it say how much
+to run, so changing a target leaves saved batches valid.
+
+| Column | Meaning |
+|---|---|
+| `stop` | `mcse`: until the target is met. `count`: exactly `first` datasets. `inside`: one dataset, and the study decides itself when it has enough |
+| `first`, `batch` | Datasets before the first judgement, and per batch |
+| `judged_together` | Tasks with the same text here are judged as one group |
+| others | For the study's `judge()`, such as the target |
+
+## A study
+
+`studies/<name>.R` belongs to `plan/<name>.csv` and has:
+
+- `run_one(design, dataset)`: a data frame with the results of one dataset
+- `judge(rows, plan)`: a row per quantity, with its `mcse` and `target`
+- `prepare(designs)`, if needed: runs once, before the workers start
+- `summarise_study(rows)`: the results tables, for `summarise_plan()`
+
+## Looking at results
+
+```r
+read_batch("1b_invariance", "flat_r_k3_n60", 2)    # one saved batch
+rerun_batch("1b_invariance", "flat_r_k3_n60", 2)   # the same datasets and seeds again
+read_results("1b_invariance")                      # every result so far
+```
+
+`progress/<name>.csv` shows how far each task is.
+
+## When the code changes
+
+Before anything runs, `cached` compares the code, design and package versions with those
+the saved batches were made with. If they differ the run stops, says what changed, and
+leaves the batches alone.
+
+## Tests
+
+```bash
+Rscript scheduler/tests/run_tests.R
+```
