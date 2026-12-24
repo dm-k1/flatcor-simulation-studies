@@ -3,7 +3,7 @@
 ##  workers = 0 this process, for tests and for finding an error
 ##
 ##    size           how many batches can run at once
-##    start(batch)   starts a batch: list(id, run_one, design, datasets, seeds)
+##    start(batch)   starts a batch: list(id, work), `work` run_batch()'s arguments
 ##    next_back()    waits for a batch: list(id, result), or list(id, lost) with
 ##                   the reason when its worker stopped
 ##    stop()         ends the workers
@@ -14,8 +14,7 @@ start_workers <- function(workers, logs = file.path("cache", "logs", "workers"))
     return(list(
       size = 1,
       start = function(batch) {
-        result <- run_datasets(batch$run_one, batch$design, batch$datasets, batch$seeds)
-        back <<- list(id = batch$id, result = result)
+        back <<- list(id = batch$id, result = do.call(run_batch, batch$work))
       },
       next_back = function() back,
       stop = function() invisible()
@@ -29,14 +28,14 @@ start_workers <- function(workers, logs = file.path("cache", "logs", "workers"))
   )
   controller$start()
   # the code goes along with each batch, as it was checked: nothing is read again
-  environment(run_datasets) <- globalenv()
+  code <- list(run_batch = run_batch, run_dataset = run_dataset)
+  code <- lapply(code, `environment<-`, globalenv())
   attached <- rev(setdiff(.packages(), c("base", getOption("defaultPackages"))))
   list(
     size = workers,
     start = function(batch) {
       controller$push(
-        command = run_datasets(run_one, design, datasets, seeds),
-        data = c(batch[c("run_one", "design", "datasets", "seeds")], run_datasets = run_datasets),
+        command = do.call(run_batch, work), data = list(work = batch$work), globals = code,
         packages = attached, name = batch$id
       )
     },

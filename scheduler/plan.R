@@ -4,10 +4,11 @@
 ##  <project>/plan/<study>.csv      one row per task. The columns before
 ##                                  `stop` are the design; `stop` and what
 ##                                  follows say how much to run
-##  <project>/studies/<study>.R     its functions: run_one(design, dataset),
-##                                  the measuring functions named in `stop`, and
-##                                  if needed prepare(designs) and
-##                                  summarise_study(rows)
+##  <project>/studies/<study>.R     its functions, in the order they are used:
+##                                    the one named in `data`(design, dataset)
+##                                    analyse(data, design, dataset)
+##                                    the one named in `stop`(rows)
+##                                    summarise_study(rows)
 ## =====================================================================
 
 ## A plan as a table. Text stays text (a column of only "true" too) and numbers
@@ -30,12 +31,13 @@ read_plan <- function(file) {
 
 check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
-  if (!all(c("stop", "first", "batch") %in% names(plan))) {
-    wrong("needs the columns `stop`, `first` and `batch`")
+  if (!all(c("data", "stop", "first", "batch") %in% names(plan))) {
+    wrong("needs the columns `data`, `stop`, `first` and `batch`")
   }
+  if (match("data", names(plan)) > match("stop", names(plan))) wrong("`data` must be before `stop`")
   if (nrow(plan) == 0) wrong("has no rows")
   if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
-  if (anyNA(plan$stop)) wrong("`stop` is blank in some rows")
+  if (anyNA(plan[c("data", "stop")])) wrong("`data` or `stop` is blank in some rows")
   whole <- vapply(plan[c("first", "batch")], function(x) {
     is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
   }, NA)
@@ -59,14 +61,17 @@ task_name <- function(design) {
   gsub("[^A-Za-z0-9._-]+", "-", paste(parts, collapse = "_"))
 }
 
-## A study's functions, in an environment of their own
-load_study <- function(plan_file) {
+## A study's functions, in an environment of their own. They find the scheduler's
+## master seed there as `master_seed`, to make the seeds they set themselves.
+load_study <- function(plan_file, seed = 0) {
   file <- file.path(dirname(dirname(plan_file)), "studies", sub("csv$", "R", basename(plan_file)))
   functions <- new.env(parent = globalenv())
+  functions$master_seed <- as.integer(seed)
   sys.source(file, functions, keep.source = FALSE)
-  for (name in setdiff(read_plan(plan_file)$stop, "count")) {
+  plan <- read_plan(plan_file)
+  for (name in c("analyse", unique(plan$data), setdiff(plan$stop, "count"))) {
     if (!is.function(functions[[name]])) {
-      stop(plan_file, ": `stop` names ", name, ", which is no function in ", file, call. = FALSE)
+      stop(file, " needs a function ", name, "(), for ", plan_file, call. = FALSE)
     }
   }
   functions

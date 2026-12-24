@@ -1,0 +1,9 @@
+data,prior,k,n,stop,first,batch
+from_prior,independent_partial_r,8,60,count,131,10
+from_prior,joint_partial_r,8,60,count,131,10
+from_prior,flat_r,8,60,count,131,10
+from_prior,flat_r_squared,8,60,count,131,10
+from_prior,independent_partial_r,3,50,count,131,10
+from_prior,joint_partial_r,3,50,count,131,10
+from_prior,flat_r,3,50,count,131,10
+from_prior,flat_r_squared,3,50,count,131,10

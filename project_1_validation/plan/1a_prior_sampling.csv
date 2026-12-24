@@ -1,0 +1,13 @@
+data,predictors,prior,k,n,correlation,stop,target,first,batch
+prior_only,one,independent_partial_r,1,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,one,joint_partial_r,1,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,one,flat_r,1,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,one,flat_r_squared,1,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,three_correlated,independent_partial_r,3,60,0.4,mcse_of_percentiles,0.051,1,1
+prior_only,three_correlated,joint_partial_r,3,60,0.4,mcse_of_percentiles,0.051,1,1
+prior_only,three_correlated,flat_r,3,60,0.4,mcse_of_percentiles,0.051,1,1
+prior_only,three_correlated,flat_r_squared,3,60,0.4,mcse_of_percentiles,0.051,1,1
+prior_only,eight,independent_partial_r,8,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,eight,joint_partial_r,8,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,eight,flat_r,8,60,0,mcse_of_percentiles,0.051,1,1
+prior_only,eight,flat_r_squared,8,60,0,mcse_of_percentiles,0.051,1,1

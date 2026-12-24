@@ -2,10 +2,10 @@
 ##  Study 3b: do the Bayes factors meet the criteria for default priors?
 ##  What is expected and why: docs/validation_tests.md, study 3b
 ##
-##  The plan (plan/3b_default_criteria.csv) has three parts:
-##    formula     3b.1, 3b.2         a set sample R-squared, one dataset each
-##    rates       3b.3 to 3b.6       the log Bayes factor as n grows
-##    growing k   3b.8, 3b.9         the same, with more predictors as n grows
+##  The plan (plan/3b_default_criteria.csv) names the data of each row:
+##    set_r_squared   3b.1, 3b.2      a set sample R-squared, one dataset each
+##    nested_models   3b.3 to 3b.6    the log Bayes factor as n grows
+##    growing_k       3b.8, 3b.9      the same, with more predictors as n grows
 ##  In the last two, the rows with the same prior and other n give one slope of
 ##  the median log Bayes factor against log n (`measured_together`). 3b.7 fits
 ##  no models and has no rows: summarise_study() makes it.
@@ -31,40 +31,20 @@ labels <- c(
 priors <- names(labels)[1:4]
 
 
-## ---- One dataset ------------------------------------------------------------------------
+## ---- The data (`data` in the plan) ------------------------------------------------------
 
-## The log Bayes factor of model a against model b: the whole model against the
-## intercept (formula), or the smaller model against the larger one
-run_one <- function(design, dataset) {
-  case <- switch(design$part,
-    formula = formula_case(design),
-    rates = rates_case(design, dataset),
-    `growing k` = growing_case(design, dataset)
-  )
-  data <- data.frame(y = case$y, case$x)
-  model_a <- formula_of(case$a)
-  model_b <- formula_of(case$b)
-  seed <- seed_of(case$id)
+## Each gives the data (x, y), the predictors of the two models that are compared
+## (a against b), and the name of the comparison, which its seed is made from
 
-  result <- if (design$method %in% priors) {
-    bayes_factor_of(model_a, model_b, data, design$method, seed)
-  } else {
-    reference_bayes_factor(model_a, model_b, data, design$method)
-  }
-  # the evidence for the model that is true
-  sign <- if (identical(design$setting, "alternative")) -1 else 1
-  bind_cols(tibble(id = case$id, seed, log_bf_true = sign * result$log_bf), result)
-}
-
-## Per part: the data (x, y), the predictors of models a and b, and the name of
-## this comparison
-formula_case <- function(design) {
+## 3b.1, 3b.2: a set sample R-squared; the whole model against the intercept
+set_r_squared <- function(design, dataset) {
   data <- data_set_r_squared(design$n, design$k_large, design$r_squared)
   id <- paste("3b-formula", design$method, design$k_large, design$r_squared)
   list(x = data$x, y = data$y, a = colnames(data$x), b = character(), id = id)
 }
 
-rates_case <- function(design, dataset) {
+## 3b.3 to 3b.6: the smaller model against the larger one
+nested_models <- function(design, dataset) {
   q <- design$k_large - design$k_small
   data <- data_nested_models(c(design, q = q), dataset)
   columns <- colnames(data$larger)
@@ -73,7 +53,8 @@ rates_case <- function(design, dataset) {
   list(x = data$larger, y = data$y, a = smaller, b = columns, id = id)
 }
 
-growing_case <- function(design, dataset) {
+## 3b.8, 3b.9: the same, with more predictors as n grows
+growing_k <- function(design, dataset) {
   data <- data_growing_k(design, design$truth, dataset)
   columns <- colnames(data$predictors)
   stopifnot(length(columns) == design$k_large) # the plan's k is the data's
@@ -82,6 +63,26 @@ growing_case <- function(design, dataset) {
   )
   smaller <- head(columns, design$k_small)
   list(x = data$predictors, y = data$outcome, a = smaller, b = columns, id = id)
+}
+
+
+## ---- What is done with one dataset ------------------------------------------------------
+
+## The log Bayes factor of model a against model b
+analyse <- function(data, design, dataset) {
+  frame <- data.frame(y = data$y, data$x)
+  model_a <- formula_of(data$a)
+  model_b <- formula_of(data$b)
+  seed <- seed_of(data$id)
+
+  result <- if (design$method %in% priors) {
+    bayes_factor_of(model_a, model_b, frame, design$method, seed)
+  } else {
+    reference_bayes_factor(model_a, model_b, frame, design$method)
+  }
+  # the evidence for the model that is true
+  sign <- if (identical(design$setting, "alternative")) -1 else 1
+  bind_cols(tibble(id = data$id, seed, log_bf_true = sign * result$log_bf), result)
 }
 
 formula_of <- function(columns) {
@@ -130,12 +131,6 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
   )
 }
 
-## Before the workers start
-prepare <- function(designs) {
-  methods <- vapply(designs, `[[`, "", "method")
-  compile_models(fit_model, intersect(priors, methods))
-}
-
 
 ## ---- The slopes -------------------------------------------------------------------------
 
@@ -164,7 +159,7 @@ slope_of_medians <- function(rows) {
 }
 
 bootstrap_name <- function(row) {
-  if (row$part == "growing k") {
+  if (row$data == "growing_k") {
     return(paste("3b-bootstrap-growing", row$truth, row$growth, match(row$method, names(labels))))
   }
   label <- if (row$item == "3b.6") "alternative-slope" else "rates"
@@ -177,9 +172,12 @@ bootstrap_name <- function(row) {
 ## ---- The results tables -----------------------------------------------------------------
 
 ## 3b.1 and 3b.2 are about one dataset each, so their errors are bridge
-## sampling's own, which are too small (study 3a, part B)
-summarise_study <- function(rows) {
-  formula <- filter(rows, part == "formula")
+## sampling's own, which are too small: `bridge_shortfall` is the factor that
+## study 3a finds (1: not corrected)
+summarise_study <- function(rows, bridge_shortfall = 1) {
+  formula <- rows |>
+    filter(data == "set_r_squared") |>
+    mutate(error = bridge_shortfall * error)
   matching <- formula |>
     filter(item == "3b.1") |>
     transmute(
@@ -192,12 +190,12 @@ summarise_study <- function(rows) {
     transmute(method, r_squared, log_bf, error, divergent, expected = "increases with R-squared")
 
   slopes <- rows |>
-    filter(part != "formula") |>
+    filter(data != "set_r_squared") |>
     mutate(q = k_large - k_small) |>
-    group_by(part, item, setting, growth, truth, method, measured_together) |>
+    group_by(data, item, setting, growth, truth, method, measured_together) |>
     group_modify(function(group, key) {
       # q is one number for a rate; for growing k it differs with n
-      q <- if (key$part == "rates") group$q[1] else NA
+      q <- if (key$data == "nested_models") group$q[1] else NA
       bind_cols(q = q, slope_of_medians(bind_cols(key[rep(1, nrow(group)), ], group)))
     }) |>
     ungroup() |>
@@ -220,7 +218,7 @@ summarise_study <- function(rows) {
       mutate(expected = "positive"),
     alternative = alternative_medians(rows),
     growing_medians = rows |>
-      filter(part == "growing k") |>
+      filter(data == "growing_k") |>
       group_by(truth, growth, n, method) |>
       summarise(median_log_bf = median(log_bf_true), .groups = "drop"),
     intrinsic_consistency = intrinsic_consistency(),

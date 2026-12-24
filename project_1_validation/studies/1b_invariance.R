@@ -18,21 +18,44 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 draws <- 10000 # per chain: for bridge sampling ten times those for estimation
 
 
-## ---- One dataset ------------------------------------------------------------------------
+## ---- The data (`data` in the plan) ------------------------------------------------------
 
-run_one <- function(design, dataset) {
+## One dataset, in three versions
+ordinary_regression <- function(design, dataset) {
   stopifnot(design$n == 60, design$k == 3) # these data have one size
   original <- data_ordinary_regression(dataset)
-  versions <- list(
-    original = original, rescaled = rescaled(original), recoded = recoded(original)
-  )
+  list(original = original, rescaled = rescaled(original), recoded = recoded(original))
+}
 
+## Other units: x1 -> 100 x1 + 7, x2 -> -0.01 x2, x3 -> x3 - 50, y -> 1000 y - 3
+rescaled <- function(data) {
+  list(
+    x = cbind(x1 = 100 * data$x[, 1] + 7, x2 = -0.01 * data$x[, 2], x3 = data$x[, 3] - 50),
+    y = 1000 * data$y - 3
+  )
+}
+
+## Other coding of the same model space: x1, x2 -> x1 + x2, x1 - x2
+recoded <- function(data) {
+  list(
+    x = cbind(
+      x1 = data$x[, 1] + data$x[, 2], x2 = data$x[, 1] - data$x[, 2], x3 = data$x[, 3]
+    ),
+    y = data$y
+  )
+}
+
+
+## ---- What is done with one dataset ------------------------------------------------------
+
+## Five Bayes factors
+analyse <- function(data, design, dataset) {
   log_bf <- function(version, against, comparison, label) {
-    data <- data.frame(y = versions[[version]]$y, versions[[version]]$x)
+    frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
     id <- paste("1b", design$prior, dataset, label, version)
     bind_cols(
       tibble(prior = design$prior, bayes_factor = comparison, version, id, seed = seed_of(id)),
-      bayes_factor_of(y ~ x1 + x2 + x3, against, data, design$prior, seed_of(id))
+      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$prior, seed_of(id))
     )
   }
 
@@ -67,36 +90,13 @@ fit_model <- function(formula, data, prior, seed) {
   ))
 }
 
-## Other units: x1 -> 100 x1 + 7, x2 -> -0.01 x2, x3 -> x3 - 50, y -> 1000 y - 3
-rescaled <- function(data) {
-  list(
-    x = cbind(x1 = 100 * data$x[, 1] + 7, x2 = -0.01 * data$x[, 2], x3 = data$x[, 3] - 50),
-    y = 1000 * data$y - 3
-  )
-}
-
-## Other coding of the same model space: x1, x2 -> x1 + x2, x1 - x2
-recoded <- function(data) {
-  list(
-    x = cbind(
-      x1 = data$x[, 1] + data$x[, 2], x2 = data$x[, 1] - data$x[, 2], x3 = data$x[, 3]
-    ),
-    y = data$y
-  )
-}
-
-## Before the workers start
-prepare <- function(designs) {
-  compile_models(fit_model, vapply(designs, `[[`, "", "prior"))
-}
-
 
 ## ---- Over the datasets ------------------------------------------------------------------
 
 ## Per dataset: the log Bayes factor after rescaling or recoding, minus the
-## original one. `mcse`: from bridge sampling's own errors, which are too small
-## (study 3a, part B).
-changes_of <- function(rows) {
+## original one. `mcse`: from bridge sampling's own errors, which are too small:
+## `bridge_shortfall` is the factor that study 3a finds (1: not corrected).
+changes_of <- function(rows, bridge_shortfall = 1) {
   key <- c("prior", "dataset", "bayes_factor")
   original <- rows[rows$version == "original", c(key, "log_bf", "error")]
   rows |>
@@ -105,7 +105,8 @@ changes_of <- function(rows) {
     transmute(
       prior, dataset, bayes_factor,
       quantity = paste("change in log BF,", version), expected = 0,
-      estimate = log_bf - log_bf_original, mcse = sqrt(error^2 + error_original^2),
+      estimate = log_bf - log_bf_original,
+      mcse = bridge_shortfall * sqrt(error^2 + error_original^2),
       distance_in_mcse = (estimate - expected) / mcse
     ) |>
     arrange(prior, dataset, bayes_factor, quantity)
@@ -126,8 +127,8 @@ mean_changes <- function(changes) {
 ## How precise is each mean change now? (`stop` in the plan)
 mcse <- function(rows) mean_changes(changes_of(rows))$mcse
 
-summarise_study <- function(rows) {
-  changes <- changes_of(rows)
+summarise_study <- function(rows, bridge_shortfall = 1) {
+  changes <- changes_of(rows, bridge_shortfall)
   list(
     mean_changes = mean_changes(changes), changes = changes,
     beyond_reference = beyond_reference(changes)
