@@ -17,9 +17,9 @@ read_plan <- function(file) {
     file, colClasses = "character", na.strings = "", strip.white = TRUE, check.names = FALSE
   )
   plan[] <- lapply(plan, function(column) {
+    if (all(is.na(column))) return(NA) # fits with text and with numbers
     number <- suppressWarnings(as.numeric(column))
-    is_text <- all(is.na(column)) || any(is.na(number) & !is.na(column))
-    if (is_text) column else number
+    if (any(is.na(number) & !is.na(column))) column else number
   })
   check_plan(plan, file)
   plan$task <- vapply(seq_len(nrow(plan)), function(i) task_name(design_of(plan, i)), "")

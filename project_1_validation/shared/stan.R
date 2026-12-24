@@ -27,6 +27,7 @@ clean_fit <- function(fit) {
 ## prior, seed)`: the study's own. The Stan code depends on the prior and on
 ## whether there are predictors, not on their number or the data.
 compile_models <- function(fit_model, priors) {
+  if (length(priors) == 0) return(invisible())
   use_own_tbb()
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   data <- with_stream_of("compile", data.frame(y = rnorm(30), x1 = rnorm(30), x2 = rnorm(30)))

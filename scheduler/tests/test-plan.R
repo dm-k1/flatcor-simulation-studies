@@ -9,6 +9,12 @@ test_that("text stays text, numbers are doubles, and blank cells are left out of
   expect_identical(plan$task, c("a-b_true_n100000", "c_true_n50_q0.5"))
 })
 
+test_that("a blank column fits with the numbers another plan has there", {
+  blank <- read_plan(fake_project("n,x,stop,first,batch\n1,,count,1,1"))
+  filled <- read_plan(fake_project("n,x,stop,first,batch\n1,2,count,1,1"))
+  expect_identical(dplyr::bind_rows(blank, filled)$x, c(NA, 2))
+})
+
 test_that("a plan with a mistake is refused", {
   refused <- function(plan, why) expect_error(read_plan(fake_project(plan)), why)
   refused("name,stop,first,batch\na,count,1,1\nA,count,1,1", "same design")
