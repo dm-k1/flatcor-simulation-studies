@@ -84,10 +84,13 @@ full_run <- function(requested = character(0)) {
   for (name in names(until_target)) until_target[[name]]$name <- name
   run_once <- lapply(Filter(function(part) !is.null(part$batches), parts), `[[`, "batches")
 
-  ## The budget: raising it is a decision written in the log:
-  ## VALIDATION_BUDGET_CORE_HOURS=3000. The run stops when what it has
-  ## spent plus what it still expects to cost is more (engine/workers/scheduler.R).
-  budget_core_hours <- as.numeric(Sys.getenv("VALIDATION_BUDGET_CORE_HOURS", "2500"))
+  ## The budget: the project's (run_budget, <project>/settings/settings.R),
+  ## or for one run VALIDATION_BUDGET_CORE_HOURS=3000; the log says which. The
+  ## run stops when what it has spent plus what it still expects to cost is
+  ## more (engine/workers/scheduler.R).
+  budget_core_hours <- as.numeric(
+    Sys.getenv("VALIDATION_BUDGET_CORE_HOURS", as.character(run_budget))
+  )
 
   ## the core hours the pipeline's own steps have cost so far (a run that
   ## continues): every step's seconds, times the cores a batch keeps busy
@@ -108,8 +111,8 @@ full_run <- function(requested = character(0)) {
   if (!all_done) {
     stop(
       "Stopped: what the run still expects to cost does not fit the budget. Every finished ",
-      "batch is saved. To go on, raise the budget (VALIDATION_BUDGET_CORE_HOURS) or change a ",
-      "target (<project>/settings/stopping_rule.R, or a study's deltas), and start ",
+      "batch is saved. To go on, raise the budget (run_budget, <project>/settings/settings.R) ",
+      "or change a target (<project>/settings/stopping_rule.R, or a study's deltas), and start ",
       "again: the run continues where it was. The study results are made only when every ",
       "cell is done.",
       call. = FALSE
