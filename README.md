@@ -71,13 +71,14 @@ which only reads those files; nothing here knows of it.
 
 ### Faster checks while working on the code
 
-Two cheaper checks come before the smoke test, for the mistakes that do
-not need Stan to show up: a renamed function, a column a later step
-expects but an earlier one no longer writes, a results file that is not
-made.
+Three cheaper checks come before the smoke test, for the mistakes that do
+not need Stan to show up: a renamed function, a stopping rule that asks for
+the wrong number of datasets, a column a later step expects but an earlier
+one no longer writes, a results file that is not made.
 
 ```bash
 Rscript engine/tests/static_check.R                   # seconds: parses, the pipeline is valid, every function called exists, the rules below
+PROJECT=project_1_validation Rscript engine/tests/unit_tests.R   # seconds: the logic (testthat)
 VALIDATION_SMOKE=1 VALIDATION_RECORD=1 Rscript run_all.R project_1_validation # once: the smoke test, recording what Stan and bridge sampling returned
 VALIDATION_DRY=1 Rscript run_all.R project_1_validation # then, after every change: the dry run
 ```
@@ -99,8 +100,8 @@ recording, the dry run replays recordings of the same shape (prior, numbers
 of predictors) and says so; when there is none, it stops and says to record
 again.
 
-Both rest on three rules for the pipeline's code, which the static check
-enforces (it fails, saying which rule and where):
+The static check and the dry run rest on three rules for the pipeline's code,
+which the static check enforces (it fails, saying which rule and where):
 
 1. Every expensive call (Stan, bridge sampling, SBC) is inside one of the
    seams the project lists in `<project>/settings/dry_run_seams.R`,
@@ -118,8 +119,8 @@ Every run ends with a check of its outputs
 ([`engine/tests/check_results.R`](engine/tests/check_results.R)): a results file
 for every study run, all with the run's flatcor; no empty table, no NaN,
 Inf or NA in any table, except blanks that are there by design (each study
-declares its own, with its reason, in its `design.R`). The smoke test, and so every push,
-fails when the check finds a problem; a real run reports it
+declares its own, with its reason, in its `design.R`). The smoke test and the dry run
+fail when the check finds a problem; a real run reports it
 in its log.
 
 A stopped run continues where it was. It refuses to
@@ -133,26 +134,25 @@ job, resubmitting until it is done).
 
 Every push, to any branch, is checked automatically
 ([`.github/workflows/check.yml`](.github/workflows/check.yml)): lintr, the
-links, the workflow files, for every project folder the static check, and
-the smoke test inside the published image (once per change: a push that
-builds a new image is smoke-tested by that build, and the check then skips
-it). A push that changes the environment (the Dockerfile, `renv.lock`)
-builds and publishes its image first (`image.yml`), on any branch too.
+links, the workflow files and, for every project folder, inside the published
+image, the static check, the unit tests, and the dry run or the smoke test. A
+push that changes the environment (the Dockerfile, `renv.lock`) builds and
+publishes its image first (`image.yml`).
 
-The check's smoke test runs only what changed since the last commit on the
-same branch that passed it
-([`ci/smoke_selection.sh`](ci/smoke_selection.sh)):
+Real fits run only when something that makes them changed. Every smoke test
+keeps what its fits returned, and
+[`ci/what_to_test.sh`](ci/what_to_test.sh) looks at what changed since the
+last one in the commit's history, on whichever branch it ran:
 
-| Changed | Smoke-tested |
+| Changed | Tested with |
 |---|---|
-| a study's folder, `project_X/studies/<code>_*/` | that study, the parts it needs, and the studies that use its parts ([`ci/smoke_studies.R`](ci/smoke_studies.R)) |
-| any other file in `project_X/` (`shared/`, `settings/`, ...) | all of project X |
-| any file outside `project_*/` (`engine/`, `_targets.R`, `run_all.R`, `renv.lock`, `ci/`, `cluster/`) | every project |
-| only docs: `project_*/docs/`, `*.md`, `.github/`, `cluster/aws/`, `.lintr` | nothing |
-| only comments or layout in `.R` files ([`ci/changed_code.R`](ci/changed_code.R)) | nothing |
-| a branch with no passed check yet | every project |
+| what fits the models or runs them: `shared/`, `project_X/shared/`, `engine/workers/`, the dry run's own files, `renv.lock`, the Dockerfile | the smoke test, all of the project |
+| a study's folder, `project_X/studies/<code>_*/` | the smoke test of that study and of the studies that use its parts ([`ci/smoke_studies.R`](ci/smoke_studies.R)) |
+| any other code (`engine/`, `settings/`, `run_all.R`, ...) | the dry run on the recorded fits; the smoke test when a fit it needs was never recorded |
+| docs, workflows, unit tests, another project, or only comments ([`ci/changed_code.R`](ci/changed_code.R)) | neither |
 
-The image build always smoke-tests every project. By hand, a project's
+**Before a real run**, start every smoke test in full by hand: Actions >
+Check > Run workflow, on the commit's branch. By hand here, a project's
 studies run alone as `Rscript run_all.R <project> 1b 3b`.
 
 The smoke test is meant to run the way a real run does, because a bug can
@@ -169,7 +169,7 @@ corner of each design.
 |---|---|
 | `run_all.R` | Runs a project (only the simulation): every study's batches through the scheduler, each cell until it has enough datasets, then the pipeline for the results (`engine/full_run.R`) |
 | `_targets.R` | The pipeline: collects the chosen project's steps |
-| `engine/` | The engine, with no study or package named in it, meant to carry over to another project unchanged: the scheduler and its workers, the pipeline steps, the results files, the four tests and the run-time estimate. Its README explains the words it uses, how a run goes, and what a project and a study provide |
+| `engine/` | The engine, with no study or package named in it, meant to carry over to another project unchanged: the scheduler and its workers, the pipeline steps, the results files, the tests and the run-time estimate. Its README explains the words it uses, how a run goes, and what a project and a study provide |
 | `project_1_validation/` | Project 1, the validation of flatcor's four priors: its settings, studies, results and docs (its README) |
 | `cluster/` | The container image, how long a run takes, and how to run a project on a cluster or AWS |
 | `ci/` | Helpers for the checks |

@@ -7,8 +7,8 @@
 ##  their parts (`needs`, engine/study_form.R), and so on: a change to a
 ##  part another study uses can break that study's results. The parts the
 ##  changed studies need themselves run anyway (engine/full_run.R).
-##  The smoke job (check.yml) runs Rscript run_all.R <project> with these
-##  studies; ci/smoke_selection.sh says which studies changed.
+##  ci/run_tests.sh runs Rscript run_all.R <project> with these
+##  studies; ci/what_to_test.sh says which studies changed.
 ## =====================================================================
 arguments <- commandArgs(trailingOnly = TRUE)
 Sys.setenv(PROJECT = arguments[1])
