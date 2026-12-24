@@ -1,0 +1,5 @@
+prior,k,n,stop,target,first,batch
+independent_partial_r,3,60,mcse,0.0486,50,5
+joint_partial_r,3,60,mcse,0.0486,50,5
+flat_r,3,60,mcse,0.0486,50,5
+flat_r_squared,3,60,mcse,0.0486,50,5

@@ -1,0 +1,285 @@
+## =====================================================================
+##  Study 3b: do the Bayes factors meet the criteria for default priors?
+##  What is expected and why: docs/validation_tests.md, study 3b
+##
+##  The plan (plan/3b_default_criteria.csv) has three parts:
+##    formula     3b.1, 3b.2         a set sample R-squared, one dataset each
+##    rates       3b.3 to 3b.6       the log Bayes factor as n grows
+##    growing k   3b.8, 3b.9         the same, with more predictors as n grows
+##  In the last two, the rows with the same prior and other n give one slope of
+##  the median log Bayes factor against log n (`measured_together`). 3b.7 fits
+##  no models and has no rows: summarise_study() makes it.
+## =====================================================================
+library(flatcor)
+library(bridgesampling)
+library(dplyr)
+
+source("project_1_validation/shared/seeds.R", local = TRUE)
+source("project_1_validation/shared/data.R", local = TRUE)
+source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/summaries.R", local = TRUE)
+source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
+
+draws <- 10000 # per chain: for bridge sampling ten times those for estimation
+
+## The names the seeds are made from
+labels <- c(
+  independent_partial_r = "independent flat partial r", joint_partial_r = "joint flat partial r",
+  flat_r = "flat R", flat_r_squared = "flat R-squared",
+  `JZS default` = "JZS default", `Zellner-Siow` = "Zellner-Siow"
+)
+priors <- names(labels)[1:4]
+
+
+## ---- One dataset ------------------------------------------------------------------------
+
+## The log Bayes factor of model a against model b: the whole model against the
+## intercept (formula), or the smaller model against the larger one
+run_one <- function(design, dataset) {
+  case <- switch(design$part,
+    formula = formula_case(design),
+    rates = rates_case(design, dataset),
+    `growing k` = growing_case(design, dataset)
+  )
+  data <- data.frame(y = case$y, case$x)
+  model_a <- formula_of(case$a)
+  model_b <- formula_of(case$b)
+  seed <- seed_of(case$id)
+
+  result <- if (design$method %in% priors) {
+    bayes_factor_of(model_a, model_b, data, design$method, seed)
+  } else {
+    reference_bayes_factor(model_a, model_b, data, design$method)
+  }
+  # the evidence for the model that is true
+  sign <- if (identical(design$setting, "alternative")) -1 else 1
+  bind_cols(tibble(id = case$id, seed, log_bf_true = sign * result$log_bf), result)
+}
+
+## Per part: the data (x, y), the predictors of models a and b, and the name of
+## this comparison
+formula_case <- function(design) {
+  data <- data_set_r_squared(design$n, design$k_large, design$r_squared)
+  id <- paste("3b-formula", design$method, design$k_large, design$r_squared)
+  list(x = data$x, y = data$y, a = colnames(data$x), b = character(), id = id)
+}
+
+rates_case <- function(design, dataset) {
+  q <- design$k_large - design$k_small
+  data <- data_nested_models(c(design, q = q), dataset)
+  columns <- colnames(data$larger)
+  smaller <- if (design$setting == "alternative") columns[2:3] else head(columns, design$k_small)
+  id <- paste("3b-rate", design$setting, q, design$n, dataset, design$method)
+  list(x = data$larger, y = data$y, a = smaller, b = columns, id = id)
+}
+
+growing_case <- function(design, dataset) {
+  data <- data_growing_k(design, design$truth, dataset)
+  columns <- colnames(data$predictors)
+  stopifnot(length(columns) == design$k_large) # the plan's k is the data's
+  id <- paste(
+    "3b-growing", design$growth, design$n, design$truth, dataset, labels[[design$method]]
+  )
+  smaller <- head(columns, design$k_small)
+  list(x = data$predictors, y = data$outcome, a = smaller, b = columns, id = id)
+}
+
+formula_of <- function(columns) {
+  reformulate(if (length(columns) == 0) "1" else columns, response = "y")
+}
+
+## flatcor's priors: fit both models, get both marginal likelihoods, divide them
+bayes_factor_of <- function(model_a, model_b, data, prior, seed) {
+  fit_a <- fit_model(model_a, data, prior, seed)
+  fit_b <- fit_model(model_b, data, prior, seed + 1)
+  bridge_a <- bridge_sampler(bridgestan_density(fit_a, dir = models_folder()), seed = seed)
+  bridge_b <- bridge_sampler(bridgestan_density(fit_b, dir = models_folder()), seed = seed + 1)
+  log_bf <- bayes_factor(bridge_a, bridge_b, log = TRUE)$bf
+  result_row(fit_a, fit_b, bridge_a, bridge_b, log_bf)
+}
+
+fit_model <- function(formula, data, prior, seed) {
+  clean_fit(flatcor_brm(
+    formula, data,
+    prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
+    backend = "cmdstanr", chains = 4, cores = 4, warmup = 1000, iter = 1000 + draws,
+    control = list(adapt_delta = 0.95), seed = seed, refresh = 0, silent = 2,
+    sig_figs = 18 # with fewer digits a draw near R = 1 is rounded to the bound
+  ))
+}
+
+## The two defaults to compare with: no Stan, but the BayesFactor package's
+## formula, of each model against the intercept
+reference_bayes_factor <- function(model_a, model_b, data, method) {
+  scale <- c(`JZS default` = sqrt(2) / 4, `Zellner-Siow` = 1)[[method]]
+  against_intercept <- function(model) {
+    k <- length(attr(terms(model), "term.labels"))
+    if (k == 0) return(tibble(k, r_squared = 0, log_bf_intercept = 0, error = 0))
+    r_squared <- summary(lm(model, data))$r.squared
+    bf <- BayesFactor::linearReg.R2stat(nrow(data), k, r_squared, rscale = scale, simple = FALSE)
+    tibble(k, r_squared, log_bf_intercept = bf$bf, error = bf$properror)
+  }
+  a <- against_intercept(model_a)
+  b <- against_intercept(model_b)
+  bind_cols(
+    tibble(
+      log_bf = a$log_bf_intercept - b$log_bf_intercept,
+      error = sqrt(a$error^2 + b$error^2), divergent = 0
+    ),
+    rename_with(a, ~ paste0(.x, "_a")), rename_with(b, ~ paste0(.x, "_b"))
+  )
+}
+
+## Before the workers start
+prepare <- function(designs) {
+  methods <- vapply(designs, `[[`, "", "method")
+  compile_models(fit_model, intersect(priors, methods))
+}
+
+
+## ---- The slopes -------------------------------------------------------------------------
+
+## How precise is the slope of one group now? (`stop` in the plan.) A direction's
+## target is a share of the slope itself (`share_of_slope`), at least `target`.
+mcse_of_slope <- function(rows) {
+  slope <- slope_of_medians(rows)
+  target <- max(rows$target[1], rows$share_of_slope[1] * abs(slope$estimate), na.rm = TRUE)
+  data.frame(mcse = slope$mcse, target)
+}
+
+## Slope of the median log BF against log n, with a bootstrap MCSE from resampling
+## the datasets within each n. Every group has its own random stream, so its MCSE
+## does not depend on the other groups.
+slope_of_medians <- function(rows) {
+  by_n <- split(rows$log_bf_true, rows$n)
+  sizes <- as.numeric(names(by_n))
+  slope <- function(medians) coef(lm(medians ~ log(sizes)))[[2]]
+
+  with_stream_of(bootstrap_name(rows[1, ]), {
+    bootstrap <- replicate(1000, {
+      slope(vapply(by_n, function(v) median(sample(v, replace = TRUE)), numeric(1)))
+    })
+    tibble(estimate = slope(vapply(by_n, median, numeric(1))), mcse = sd(bootstrap))
+  })
+}
+
+bootstrap_name <- function(row) {
+  if (row$part == "growing k") {
+    return(paste("3b-bootstrap-growing", row$truth, row$growth, match(row$method, names(labels))))
+  }
+  label <- if (row$item == "3b.6") "alternative-slope" else "rates"
+  paste0("3b-bootstrap-", label, " ", paste(
+    row$item, row$setting, row$k_large - row$k_small, row$method
+  ))
+}
+
+
+## ---- The results tables -----------------------------------------------------------------
+
+## 3b.1 and 3b.2 are about one dataset each, so their errors are bridge
+## sampling's own, which are too small (study 3a, part B)
+summarise_study <- function(rows) {
+  formula <- filter(rows, part == "formula")
+  matching <- formula |>
+    filter(item == "3b.1") |>
+    transmute(
+      method, k = k_large, n, divergent, quantity = "3b.1 log BF at n = k + 1",
+      expected = 0, estimate = log_bf, mcse = error,
+      distance_in_mcse = (estimate - expected) / mcse
+    )
+  information <- formula |>
+    filter(item == "3b.2") |>
+    transmute(method, r_squared, log_bf, error, divergent, expected = "increases with R-squared")
+
+  slopes <- rows |>
+    filter(part != "formula") |>
+    mutate(q = k_large - k_small) |>
+    group_by(part, item, setting, growth, truth, method, measured_together) |>
+    group_modify(function(group, key) {
+      # q is one number for a rate; for growing k it differs with n
+      q <- if (key$part == "rates") group$q[1] else NA
+      bind_cols(q = q, slope_of_medians(bind_cols(key[rep(1, nrow(group)), ], group)))
+    }) |>
+    ungroup() |>
+    select(-measured_together)
+  rates <- slopes |>
+    filter(item %in% c("3b.3", "3b.4", "3b.5")) |>
+    mutate(
+      quantity = "slope of median log BF against log n",
+      expected = ifelse(item == "3b.5", mapply(expected_rate, method, q), q / 2),
+      distance_in_mcse = (estimate - expected) / mcse
+    )
+
+  list(
+    predictive_matching = matching,
+    information_consistency = information,
+    rates = rates,
+    beyond_reference = rbind(beyond_reference(matching), beyond_reference(rates)),
+    directions = slopes |> # 3b.6, 3b.8, 3b.9
+      filter(item %in% c("3b.6", "3b.8", "3b.9")) |>
+      mutate(expected = "positive"),
+    alternative = alternative_medians(rows),
+    growing_medians = rows |>
+      filter(part == "growing k") |>
+      group_by(truth, growth, n, method) |>
+      summarise(median_log_bf = median(log_bf_true), .groups = "drop"),
+    intrinsic_consistency = intrinsic_consistency(),
+    divergences = rows |>
+      filter(method %in% priors) |>
+      group_by(method) |>
+      summarise(
+        bayes_factors = n(), with_divergences = sum(divergent > 0),
+        divergent_transitions = sum(divergent)
+      )
+  )
+}
+
+## The rate against the intercept-only model, per log n: the shape a of
+## R-squared ~ Beta(a, 1) for q predictors. independent_partial_r is no Beta, but
+## near zero it is flat on the q partial correlations, so its mass within a small
+## R grows like R^q, as for a = q / 2.
+expected_rate <- function(prior, q) {
+  switch(prior,
+    independent_partial_r = q / 2, joint_partial_r = q / 2, flat_r = 1 / 2, flat_r_squared = 1
+  )
+}
+
+## 3b.6: the median per n, which should increase with n
+alternative_medians <- function(rows) {
+  with_stream_of("3b-bootstrap-alternative", {
+    rows |>
+      filter(item == "3b.6") |>
+      group_by(method, n) |>
+      summarise(
+        median_log_bf = median(log_bf_true),
+        mcse = sd(replicate(1000, median(sample(log_bf_true, replace = TRUE)))),
+        .groups = "drop"
+      ) |>
+      mutate(expected = "increases with n")
+  })
+}
+
+## 3b.7: x1's coefficient drawn from the prior with a sample's covariance, against
+## the population's (three predictors, correlation .5). Their KS distance should
+## fall below its critical value as n grows.
+intrinsic_consistency <- function(n_draws = 26569, sizes = c(30, 300, 100000)) {
+  population <- matrix(0.5, 3, 3)
+  diag(population) <- 1
+  first_coefficient <- function(covariance, prior) {
+    draw_coefficients_from_prior(n_draws, covariance, prior = prior)[, 1]
+  }
+  one_prior <- function(prior) {
+    limit <- with_stream_of(paste0("I5-", prior, "-limit"), first_coefficient(population, prior))
+    bind_rows(lapply(sizes, function(n) {
+      with_stream_of(sprintf("I5-%s-n%d", prior, n), {
+        x <- matrix(rnorm(n * 3), n) %*% chol(population)
+        values <- first_coefficient(crossprod(scale(x, scale = FALSE)) / n, prior)
+        tibble(
+          prior, n, ks_distance = suppressWarnings(unname(ks.test(values, limit)$statistic)),
+          critical_at_01 = 1.63 * sqrt(2 / n_draws)
+        )
+      })
+    }))
+  }
+  bind_rows(lapply(priors, one_prior))
+}

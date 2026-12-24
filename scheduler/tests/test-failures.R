@@ -13,11 +13,11 @@ test_that("failed datasets do not count: others take their place, and the error 
   expect_match(read_batch(plan, "n1", 1)$datasets$error[2], "no fit")
 })
 
-test_that("a task is not judged before it has its first number of successful datasets", {
+test_that("a task is not measured before it has its first number of successful datasets", {
   code <- paste(failing("dataset <= 2"), "
-    judge <- function(rows, plan) {
+    mcse <- function(rows) {
       stopifnot(nrow(rows) >= 10)
-      data.frame(mcse = 0, target = 1)
+      0
     }")
   progress <- quiet_run(fake_project(code = code))
   expect_identical(progress$status, c("done", "done"))
@@ -47,15 +47,45 @@ test_that("failed datasets are run again only when asked", {
   expect_equal(quiet_run(plan)$failed, 0)
 })
 
-test_that("a judge() that fails or gives no MCSE never counts as done", {
-  judge_is <- function(body) {
-    code <- paste(fake_code, "\njudge <- function(rows, plan)", body)
-    quiet_run(fake_project(code = code))$status[1]
+test_that("results that do not fit in one table are saved, and only their group is set aside", {
+  code <- sub("value = draw(design$n)", paste(
+    "value = if (design$n == 1 && dataset == 3) 'text' else draw(design$n)"
+  ), fake_code, fixed = TRUE)
+  plan <- fake_project(code = code)
+  progress <- quiet_run(plan)
+  expect_match(progress$status[1], "set aside: .*combine")
+  expect_identical(progress$status[2], "done")
+  expect_length(read_batch(plan, "n1", 1)$rows, 5)
+})
+
+test_that("a study cannot use the names of the columns the scheduler adds", {
+  code <- sub("data.frame(n", "data.frame(dataset = 'iris', n", fake_code, fixed = TRUE)
+  plan <- fake_project(code = code)
+  expect_match(quiet_run(plan)$status, "too many datasets failed")
+  expect_match(read_batch(plan, "n1", 1)$datasets$error, "the scheduler adds these")
+  # without any result, the study can still be read
+  expect_equal(nrow(suppressWarnings(read_results(plan))), 0)
+})
+
+test_that("a task whose folder was deleted starts again from its first datasets", {
+  plan <- fake_project()
+  quiet_run(plan)
+  unlink(file.path(project_of(plan), "batches", "fake", c("n1", "n2")), recursive = TRUE)
+  write_code(project_of(plan), paste(fake_code, "
+    mcse <- function(rows) 0"))
+  expect_equal(quiet_run(plan)$asked_for, c(10, 10))
+})
+
+test_that("a measuring function that fails or gives no MCSE never counts as done", {
+  status_with <- function(body, plan = fake_plan) {
+    quiet_run(fake_project(plan, paste(fake_code, "\nmcse <- function(rows)", body)))$status[1]
   }
-  expect_match(judge_is("stop('oops')"), "judge.. failed: oops")
-  expect_match(judge_is("data.frame(mcse = NA_real_, target = 1)"), "no usable")
-  expect_match(judge_is("data.frame(mcse = 1)"), "no usable")
-  expect_match(judge_is("data.frame(mcse = numeric(), target = numeric())"), "no usable")
+  expect_match(status_with("stop('oops')"), "set aside: oops")
+  expect_match(status_with("NA_real_"), "no usable MCSE")
+  expect_match(status_with("'0.1'"), "no usable MCSE")
+  expect_match(status_with("NULL"), "no usable MCSE")
+  expect_match(status_with("data.frame(mcse = 1)"), "no usable MCSE")
+  expect_match(status_with("0.1", "n,stop,first,batch\n1,mcse,2,2"), "there is no target")
 })
 
 test_that("changed code or design stops the run before anything runs or is overwritten", {
@@ -70,17 +100,11 @@ test_that("changed code or design stops the run before anything runs or is overw
   # a function that run_one() calls
   write_code(project_of(plan), sub("sd = n", "sd = n + 1", fake_code, fixed = TRUE))
   stops("fake/n2: draw", extra = "1.0")
-  # judge(), a comment and the target do not change saved batches
-  write_code(project_of(plan), paste(fake_code, "# comment\njudge <- function(rows, plan)
-    data.frame(mcse = 0, target = 1)"))
+  # the measuring function, a comment and the target do not change saved batches
+  write_code(project_of(plan), paste(fake_code, "# comment\nmcse <- function(rows) 0"))
   write_plan(project_of(plan), sub("0.4", "0.3", fake_plan))
   expect_identical(quiet_run(plan, extra = "1.0")$status, c("done", "done"))
   expect_identical(snapshot(plan), before)
-  # the target of a task that stops itself does
-  inside <- fake_project("n,stop,first,max_mcse\n1,inside,10,0.1")
-  quiet_run(inside)
-  write_plan(project_of(inside), "n,stop,first,max_mcse\n1,inside,10,0.2")
-  expect_error(quiet_run(inside), "fake/n1: design")
 })
 
 test_that("a saved batch is never overwritten", {
