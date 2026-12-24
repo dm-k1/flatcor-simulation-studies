@@ -30,6 +30,12 @@ part_sizes <- list(
   smoke = list(first_datasets = 2, batch_size = 2)
 )
 
+## The run's budget, in core hours: it stops when what it has spent plus what
+## it still expects to cost is more (engine/workers/scheduler.R).
+## VALIDATION_BUDGET_CORE_HOURS overrides it for one run.
+## Expected: about 550.
+run_budget <- 2500
+
 ## Before any worker starts, once: build what the workers share, flatcor's
 ## models (shared/flatcor_models.R). The dry run skips it.
 prepare_models <- function() compile_flatcor_models()
