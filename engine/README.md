@@ -60,13 +60,12 @@ alone or with any other studies, on any number of workers.
 | `pipeline/pipeline_setup.R` | The targets settings: packages, root seed, workers |
 | `pipeline/pipeline_steps.R` | Turns a study's parts into targets steps, and collects every study's `steps.R` |
 | `workers/worker_setup.R` | How many workers, and what each inherits |
-| `workers/scheduler.R` | Hands out batches, asks the stopping rule, keeps the budget |
+| `workers/scheduler.R` | Hands out batches, asks the stopping rule, keeps the budget; the run-time estimate (`VALIDATION_FIRST_ROUND=1`) |
 | `workers/batches.R` | A cell's plan and batches; runs one batch, saves it, reads it back |
 | `results/estimates_vs_expectations.R` | Each estimate against what is expected, in Monte Carlo SEs |
 | `results/results_files.R` | Writing a study's results file (layer 2) |
 | `results/per_dataset_files.R` | Writing and reading every dataset's rows (layer 1) |
 | `tests/` | The five tests (`tests/README.md`) |
-| `run_time/` | During a run, beside it: the time left, per part, per study and in all (`remaining_time.R`). The estimate before a run is a real run's first round (`VALIDATION_FIRST_ROUND=1`, `workers/scheduler.R`) |
 
 ## What the project provides
 
