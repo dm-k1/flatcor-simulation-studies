@@ -172,6 +172,11 @@ VALIDATION_DRY=1 Rscript run_all.R project_2_prior_comparison               # th
 
 ### The run-time estimate
 
+Expected, from a few datasets per setting timed on GitHub Actions (24 December
+2026): about 2,100 core hours for the first round, and at most about 4,200,
+with every cell at its cap. The budget is 5,000 (`run_budget`,
+[`settings/settings.R`](settings/settings.R)).
+
 The estimate is the real run's first round: every cell's first 50 datasets,
 judged by the stopping rule, which then plans what each cell lacks (at most
 100 per cell, the cap) and reports what that is expected to cost, and stops
