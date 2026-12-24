@@ -5,8 +5,9 @@
 ##                                  `stop` are the design; `stop` and what
 ##                                  follows say how much to run
 ##  <project>/studies/<study>.R     its functions: run_one(design, dataset),
-##                                  judge(rows, plan), and if needed
-##                                  prepare(designs) and summarise_study(rows)
+##                                  the measuring functions named in `stop`, and
+##                                  if needed prepare(designs) and
+##                                  summarise_study(rows)
 ## =====================================================================
 
 ## A plan as a table. Text stays text (a column of only "true" too) and numbers
@@ -29,28 +30,24 @@ read_plan <- function(file) {
 
 check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
-  if (!all(c("stop", "first") %in% names(plan))) wrong("needs the columns `stop` and `first`")
+  if (!all(c("stop", "first", "batch") %in% names(plan))) {
+    wrong("needs the columns `stop`, `first` and `batch`")
+  }
   if (nrow(plan) == 0) wrong("has no rows")
   if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
-  if (!all(plan$stop %in% c("mcse", "count", "inside"))) {
-    wrong("`stop` must be mcse, count or inside")
-  }
-  sizes <- plan[plan$stop != "inside", intersect(c("first", "batch"), names(plan)), drop = FALSE]
-  whole <- vapply(sizes, function(x) is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE, NA)
-  if (nrow(sizes) > 0 && (length(sizes) < 2 || !all(whole))) {
-    wrong("`first` and `batch` must be whole numbers, 1 or more")
-  }
-  stops <- tapply(plan$stop, plan[["judged_together"]] %||% plan$stop, unique, simplify = FALSE)
-  if (any(lengths(stops) > 1)) wrong("tasks judged together need the same `stop`")
+  if (anyNA(plan$stop)) wrong("`stop` is blank in some rows")
+  whole <- vapply(plan[c("first", "batch")], function(x) {
+    is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
+  }, NA)
+  if (!all(whole)) wrong("`first` and `batch` must be whole numbers, 1 or more")
+  stops <- tapply(plan$stop, plan[["measured_together"]] %||% plan$stop, unique, simplify = FALSE)
+  if (any(lengths(stops) > 1)) wrong("tasks measured together need the same `stop`")
 }
 
 ## The design of a row, without its blank cells, so a new column for other rows
-## leaves this one as it was. A task that stops itself (`inside`) also gets the
-## columns after `stop`: there they change the result.
-design_of <- function(plan, i, all_columns = FALSE) {
-  before_stop <- names(plan)[seq_len(match("stop", names(plan)) - 1)]
-  columns <- if (all_columns) setdiff(names(plan), "task") else before_stop
-  design <- as.list(plan[i, columns, drop = FALSE])
+## leaves this one as it was
+design_of <- function(plan, i) {
+  design <- as.list(plan[i, seq_len(match("stop", names(plan)) - 1), drop = FALSE])
   Filter(Negate(is.na), design)
 }
 
@@ -67,6 +64,11 @@ load_study <- function(plan_file) {
   file <- file.path(dirname(dirname(plan_file)), "studies", sub("csv$", "R", basename(plan_file)))
   functions <- new.env(parent = globalenv())
   sys.source(file, functions, keep.source = FALSE)
+  for (name in setdiff(read_plan(plan_file)$stop, "count")) {
+    if (!is.function(functions[[name]])) {
+      stop(plan_file, ": `stop` names ", name, ", which is no function in ", file, call. = FALSE)
+    }
+  }
   functions
 }
 

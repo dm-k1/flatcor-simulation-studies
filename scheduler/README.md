@@ -11,7 +11,7 @@ enough datasets. It knows nothing about what a study computes.
 | `workers.R` | The workers (crew) |
 
 A **task** is one row of a plan, a **batch** some of its datasets, and a **group**
-the tasks that are judged together, most often one.
+the tasks that are measured together, most often one.
 
 ## A plan
 
@@ -20,19 +20,35 @@ to run, so changing a target leaves saved batches valid.
 
 | Column | Meaning |
 |---|---|
-| `stop` | `mcse`: until the target is met. `count`: exactly `first` datasets. `inside`: one dataset, and the study decides itself when it has enough |
-| `first`, `batch` | Datasets before the first judgement, and per batch |
-| `judged_together` | Tasks with the same text here are judged as one group |
-| others | For the study's `judge()`, such as the target |
+| `stop` | The study's function that measures how precise the results are, such as `mcse`. `count`: exactly `first` datasets, nothing is measured |
+| `target` | The largest MCSE that is precise enough |
+| `first`, `batch` | Datasets before the first measurement, and per batch |
+| `measured_together` | Tasks with the same text here are measured as one group |
 
 ## A study
 
 `studies/<name>.R` belongs to `plan/<name>.csv` and has:
 
 - `run_one(design, dataset)`: a data frame with the results of one dataset
-- `judge(rows, plan)`: a row per quantity, with its `mcse` and `target`
+- the function named in `stop`, such as `mcse(rows)`: the MCSE of each quantity now. For a
+  target that depends on the results: a data frame with columns `mcse` and `target`
 - `prepare(designs)`, if needed: runs once, before the workers start
 - `summarise_study(rows)`: the results tables, for `summarise_plan()`
+
+`rows` holds the results of all datasets so far, with `dataset`, `task` and the columns
+of the plan.
+
+## When is it enough?
+
+A batch comes back, the study's function says how precise the results are now, and
+`datasets_needed(mcse, target, datasets)` how many datasets would reach the target. The
+default is `datasets * (mcse / target)^2`: an MCSE is SD / √datasets, so half the MCSE
+takes four times the datasets. The SD is only an estimate, so the group is measured again
+when the new batches are back. For another rule, give `run_plans()` your own function:
+
+```r
+run_plans(..., datasets_needed = function(mcse, target, datasets) datasets + 10)
+```
 
 ## Looking at results
 

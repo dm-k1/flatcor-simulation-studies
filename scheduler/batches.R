@@ -42,7 +42,7 @@ run_datasets <- function(run_one, design, datasets, seeds) {
   results <- Map(run_dataset, datasets, seeds)
   rows <- lapply(results, `[[`, "rows")
   list(
-    # results that do not fit in one table are saved as they are: judging reports it
+    # results that do not fit in one table are saved as they are: measuring reports it
     rows = tryCatch(dplyr::bind_rows(rows), error = function(e) rows),
     datasets = dplyr::bind_rows(lapply(results, `[[`, "info"))
   )
@@ -94,16 +94,15 @@ open_study <- function(plan_file, retry_failed = FALSE) {
 
   tasks <- lapply(seq_len(nrow(plan)), function(i) {
     row <- plan[i, ]
-    inside <- row$stop == "inside"
     started <- length(batch_files(file.path(folder, row$task))) > 0
-    before <- if (row$stop == "mcse" && started) asked$datasets[match(row$task, asked$task)]
-    together <- row[["judged_together"]]
+    before <- if (row$stop != "count" && started) asked$datasets[match(row$task, asked$task)]
+    together <- row[["measured_together"]]
     task <- list(
       name = row$task, study = name, folder = file.path(folder, row$task), row = row,
-      design = design_of(plan, i, all_columns = inside),
+      design = design_of(plan, i),
       group = paste0(name, "/", if (length(together) && !is.na(together)) together else row$task),
-      batch = if (inside) 1 else row$batch,
-      wanted = if (inside) 1 else max(row$first, before, na.rm = TRUE)
+      batch = row$batch,
+      wanted = max(row$first, before, na.rm = TRUE)
     )
     task$datasets <- datasets_so_far(task$folder, retry_failed)
     task
@@ -137,13 +136,14 @@ datasets_used <- function(task) {
 
 datasets_missing <- function(task) setdiff(datasets_used(task), task$datasets$dataset)
 
+## A task's results: the rows of its datasets, with the columns of its plan row
 rows_of <- function(task) {
   rows <- dplyr::bind_rows(lapply(batch_files(task$folder), function(file) readRDS(file)$rows))
   if (nrow(rows) == 0) return(NULL)
   rows <- rows[rows$dataset %in% datasets_used(task), ]
   rows <- rows[order(rows$dataset), ]
-  rows$task <- rep(task$name, nrow(rows))
-  rows
+  from_plan <- task$row[setdiff(names(task$row), names(rows))]
+  cbind(rows, from_plan[rep(1, nrow(rows)), , drop = FALSE], row.names = NULL)
 }
 
 

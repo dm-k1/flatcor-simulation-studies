@@ -3,13 +3,11 @@
 fake_code <- "
 draw <- function(n) rnorm(1, sd = n)
 run_one <- function(design, dataset) data.frame(n = design$n, value = draw(design$n))
-judge <- function(rows, plan) {
-  data.frame(mcse = sd(rows$value) / sqrt(nrow(rows)), target = plan$max_mcse[1])
-}
+mcse <- function(rows) sd(rows$value) / sqrt(nrow(rows))
 summarise_study <- function(rows) aggregate(value ~ n, rows, mean)
 "
 
-fake_plan <- "n,stop,first,batch,max_mcse\n1,mcse,10,5,0.2\n2,mcse,10,5,0.4"
+fake_plan <- "n,stop,first,batch,target\n1,mcse,10,5,0.2\n2,mcse,10,5,0.4"
 
 fake_project <- function(plan = fake_plan, code = fake_code, name = "fake") {
   folder <- tempfile("project-")

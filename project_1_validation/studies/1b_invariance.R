@@ -12,6 +12,7 @@ library(dplyr)
 source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 draws <- 10000 # per chain: for bridge sampling ten times those for estimation
@@ -104,7 +105,8 @@ changes_of <- function(rows) {
     transmute(
       prior, dataset, bayes_factor,
       quantity = paste("change in log BF,", version), expected = 0,
-      estimate = log_bf - log_bf_original, mcse = sqrt(error^2 + error_original^2)
+      estimate = log_bf - log_bf_original, mcse = sqrt(error^2 + error_original^2),
+      distance_in_mcse = (estimate - expected) / mcse
     ) |>
     arrange(prior, dataset, bayes_factor, quantity)
 }
@@ -121,13 +123,13 @@ mean_changes <- function(changes) {
     mutate(distance_in_mcse = (estimate - expected) / mcse)
 }
 
-## For the scheduler: every quantity with its MCSE and target
-judge <- function(rows, plan) {
-  mean_changes(changes_of(rows)) |>
-    mutate(target = plan$max_mcse_change_in_log_bf)
-}
+## How precise is each mean change now? (`stop` in the plan)
+mcse <- function(rows) mean_changes(changes_of(rows))$mcse
 
 summarise_study <- function(rows) {
   changes <- changes_of(rows)
-  list(mean_changes = mean_changes(changes), changes = changes)
+  list(
+    mean_changes = mean_changes(changes), changes = changes,
+    beyond_reference = beyond_reference(changes)
+  )
 }

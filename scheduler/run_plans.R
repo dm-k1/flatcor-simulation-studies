@@ -2,24 +2,28 @@
 ##  The scheduler: runs the tasks of one or more plans until each has enough
 ##
 ##  A task is a row of a plan, a batch some of its datasets, and a group the
-##  tasks that are judged together (most often one). When the last batch of a
-##  group is back, its study's judge() gives the Monte Carlo SE (MCSE) of each
-##  quantity and its target. If one is short, the group gets the datasets it is
-##  estimated to lack, at the end of the queue. No group waits for another.
+##  tasks that are measured together (most often one). When the last batch of a
+##  group is back, two functions are asked in turn:
+##    1. the study's function named in the plan's `stop`: how precise is it now?
+##    2. datasets_needed(): how many datasets would reach the target?
+##  The datasets the group still lacks join the end of the queue, and once they
+##  are back it is measured again. No group waits for another.
 ##
 ##    workers           batches at the same time; 0: in this process
 ##    budget            core hours. The run stops when what it has spent and still
 ##                      expects is more; what is running is finished and saved
 ##    cores_per_batch   the cores one batch keeps busy
+##    datasets_needed   function(mcse, target, datasets): how many would be enough
 ##    extra             what results also depend on, such as a program's version
 ##    max_failed        a task with more failed datasets is set aside
 ##    max_lost          times a batch may lose its worker before that
 ##    retry_failed      run the datasets that failed in earlier runs again
-##    first_round_only  judge every group once, and report what is still needed
+##    first_round_only  measure every group once, and report what is still needed
 ##
 ##  A run that stopped goes on where it was. Returns the progress table.
 ## =====================================================================
-run_plans <- function(..., workers, budget, cores_per_batch = 1, extra = NULL, max_failed = 5,
+run_plans <- function(..., workers, budget, cores_per_batch = 1,
+                      datasets_needed = by_square_root, extra = NULL, max_failed = 5,
                       max_lost = 3, retry_failed = FALSE, first_round_only = FALSE) {
   run <- new.env()
   run$studies <- lapply(c(...), open_study, retry_failed = retry_failed)
@@ -34,7 +38,8 @@ run_plans <- function(..., workers, budget, cores_per_batch = 1, extra = NULL, m
   run$running <- list() # batches at a worker
   run$cores_per_batch <- cores_per_batch
   run$settings <- list(
-    max_failed = max_failed, max_lost = max_lost, first_round_only = first_round_only
+    datasets_needed = datasets_needed, max_failed = max_failed, max_lost = max_lost,
+    first_round_only = first_round_only
   )
 
   check_code(run, extra)
@@ -129,7 +134,7 @@ check_task <- function(run_one, design, folder, extra) {
 
 ## ---- One group --------------------------------------------------------------------------
 
-## A group with no batches out: run what it lacks, or judge it
+## A group with no batches out: run what it lacks, or measure it
 next_step <- function(run, group) {
   ids <- run$groups[[group]]
   tasks <- run$tasks[ids]
@@ -143,14 +148,19 @@ next_step <- function(run, group) {
     run$queue <- c(run$queue, batches)
     return(invisible())
   }
-  if (tasks[[1]]$row$stop != "mcse") return(finish(run, group))
+  if (tasks[[1]]$row$stop == "count") return(finish(run, group))
 
-  verdict <- judge_group(run, tasks)
-  if (!is.null(verdict$problem)) return(set_aside(run, group, verdict$problem))
-  run$status[[group]][c("mcse", "target")] <- verdict[c("mcse", "target")]
-  if (verdict$mcse <= verdict$target) return(finish(run, group))
+  now <- tryCatch(measure(run, tasks), error = identity)
+  if (inherits(now, "error")) return(set_aside(run, group, rlang::cnd_message(now)))
+  run$status[[group]][c("mcse", "target")] <- now[c("mcse", "target")]
+  if (now$mcse <= now$target) return(finish(run, group))
 
-  for (id in ids) run$tasks[[id]]$wanted <- more_datasets(run$tasks[[id]], verdict)
+  wanted <- tryCatch(
+    vapply(tasks, function(task) more_datasets(task, now, run$settings$datasets_needed), 1),
+    error = identity
+  )
+  if (inherits(wanted, "error")) return(set_aside(run, group, rlang::cnd_message(wanted)))
+  for (id in ids) run$tasks[[id]]$wanted <- wanted[[id]]
   save_asked_for(run, tasks[[1]]$folder)
   if (run$settings$first_round_only) {
     run$status[[group]]$state <- "needs more"
@@ -159,35 +169,40 @@ next_step <- function(run, group) {
   }
 }
 
-## The MCSE and target of the quantity that is furthest from its target
-judge_group <- function(run, tasks) {
+## How precise a group is now: the study's function, named in the plan's `stop`,
+## gets every row so far. It returns the MCSE of each quantity, with the plan's
+## `target`, or a data frame with columns `mcse` and `target`. The quantity
+## furthest from its target counts.
+measure <- function(run, tasks) {
   study <- run$studies[[dirname(tasks[[1]]$folder)]]
-  plan <- dplyr::bind_rows(lapply(tasks, `[[`, "row"))
-  seed <- seeds_of(study$name, tasks[[1]]$group, 0)
-  table <- tryCatch(
-    {
-      rows <- dplyr::bind_rows(lapply(tasks, rows_of))
-      withr::with_seed(seed, study$functions$judge(rows, plan))
-    },
-    error = identity
+  name <- tasks[[1]]$row$stop
+  rows <- dplyr::bind_rows(lapply(tasks, rows_of))
+  now <- withr::with_seed(
+    seeds_of(study$name, tasks[[1]]$group, 0), study$functions[[name]](rows)
   )
-  if (inherits(table, "error")) {
-    return(list(problem = paste("judge() failed:", rlang::cnd_message(table))))
+  if (!is.data.frame(now)) {
+    targets <- unlist(lapply(tasks, function(task) task$row$target))
+    now <- list(mcse = now, target = if (length(targets) > 0) min(targets))
   }
-  if (!is.data.frame(table)) return(list(problem = "judge() did not return a data frame"))
-  usable <- c(table$mcse, table$target)
-  if (NROW(table) == 0 || length(usable) != 2 * nrow(table) || !all(is.finite(usable)) ||
-        any(table$target <= 0)) {
-    return(list(problem = "judge() gave no usable mcse and target"))
+  numbers <- c(now$mcse, now$target)
+  if (length(now$mcse) == 0 || length(now$target) == 0 || !is.numeric(numbers) ||
+        !all(is.finite(numbers)) || any(now$target <= 0)) {
+    stop(name, "() gave no usable MCSE, or there is no target", call. = FALSE)
   }
-  worst <- which.max(table$mcse / table$target)
-  list(mcse = table$mcse[worst], target = table$target[worst])
+  now <- data.frame(mcse = now$mcse, target = now$target)
+  now[which.max(now$mcse / now$target), ]
 }
 
-## An MCSE shrinks with the square root of the datasets, so a task needs
-## datasets x (mcse / target)^2: what it lacks, in whole batches, at least one
-more_datasets <- function(task, verdict) {
-  lacking <- task$wanted * ((verdict$mcse / verdict$target)^2 - 1)
+## An MCSE is SD / sqrt(datasets), and the SD stays about the same: half the MCSE
+## takes four times the datasets
+by_square_root <- function(mcse, target, datasets) datasets * (mcse / target)^2
+
+## What a task is asked for next: in whole batches, and at least one more
+more_datasets <- function(task, now, datasets_needed) {
+  lacking <- datasets_needed(now$mcse, now$target, task$wanted) - task$wanted
+  if (!is.numeric(lacking) || length(lacking) != 1 || !is.finite(lacking)) {
+    stop("datasets_needed() did not give one number", call. = FALSE)
+  }
   task$wanted + task$batch * max(1, ceiling(lacking / task$batch))
 }
 
@@ -288,7 +303,7 @@ progress_of <- function(run) {
   rows <- lapply(run$tasks, function(task) {
     status <- run$status[[task$group]]
     data.frame(
-      study = task$study, task = task$name, judged_as = sub("^[^/]*/", "", task$group),
+      study = task$study, task = task$name, group = sub("^[^/]*/", "", task$group),
       stop = task$row$stop, status = status$state, asked_for = task$wanted,
       still_needed = length(datasets_missing(task)), failed = length(failed_datasets(task)),
       mcse = status$mcse %||% NA, target = status$target %||% NA,

@@ -14,28 +14,50 @@ test_that("a task runs until its MCSE is at most the target, and not further", {
   expect_equal(written$asked_for, progress$asked_for)
 })
 
-test_that("a count task gets exactly its datasets and an inside task one, and neither is judged", {
-  code <- sub("judge <- .*?\n}\n", "judge <- function(...) stop('judged')\n", fake_code)
-  plan <- fake_project("n,stop,first,batch,max_mcse\n1,count,7,3,\n2,inside,1000,,0.1", code)
+test_that("a count task gets exactly its datasets and is not measured", {
+  code <- sub("mcse <- .*?\n", "mcse <- function(rows) stop('measured')\n", fake_code)
+  plan <- fake_project("n,stop,first,batch\n1,count,7,3", code)
   progress <- quiet_run(plan)
-  expect_identical(progress$status, c("done", "done"))
-  expect_equal(progress$asked_for, c(7, 1))
-  expect_length(saved_files(plan), 4)
+  expect_identical(progress$status, "done")
+  expect_equal(progress$asked_for, 7)
+  expect_length(saved_files(plan), 3)
 })
 
-test_that("tasks judged together are judged on all their rows and extended together", {
+test_that("tasks measured together are measured on all their rows and extended together", {
   code <- paste(fake_code, "
-    judge <- function(rows, plan) {
-      stopifnot(nrow(plan) == 2, setequal(rows$n, c(1, 2)), setequal(rows$task, plan$task))
-      data.frame(mcse = 10 / nrow(rows), target = 0.5)
+    together <- function(rows) {
+      stopifnot(setequal(rows$n, c(1, 2)), setequal(rows$task, c('n1', 'n2')))
+      data.frame(mcse = c(0, 10 / nrow(rows)), target = c(0.1, 0.5))
     }")
   plan <- fake_project(
-    "n,stop,first,batch,judged_together\n1,mcse,4,2,slope\n2,mcse,6,3,slope", code
+    "n,stop,first,batch,measured_together\n1,together,4,2,slope\n2,together,6,3,slope", code
   )
   progress <- quiet_run(plan)
   expect_identical(progress$status, c("done", "done"))
   # mcse 1 of 0.5: each needs 4 times its datasets
   expect_equal(progress$asked_for, c(16, 24))
+})
+
+test_that("rows have the columns of the plan, which are not saved with the batches", {
+  plan <- fake_project("n,size,stop,first,batch,target\n1,big,mcse,4,2,100")
+  quiet_run(plan)
+  expect_identical(read_results(plan)$size, rep("big", 4))
+  expect_named(read_batch(plan, "n1_big", 1)$rows, c("n", "value", "dataset"))
+})
+
+test_that("how many more is a function that can be swapped", {
+  plan <- fake_project("n,stop,first,batch,target\n1,mcse,10,5,0.2")
+  expect_equal(by_square_root(0.2, 0.1, 50), 200)
+  asked <- NULL
+  one_batch <- function(mcse, target, datasets) {
+    asked <<- c(asked, datasets)
+    datasets + 1
+  }
+  progress <- quiet_run(plan, datasets_needed = one_batch)
+  expect_identical(progress$status, "done")
+  expect_equal(asked, seq(10, progress$asked_for - 5, by = 5)) # one batch at a time
+  wrong <- quiet_run(fake_project(), datasets_needed = function(...) NA)
+  expect_match(wrong$status, "datasets_needed.. did not give one number")
 })
 
 test_that("the results do not depend on the batch size or on the other rows", {
@@ -76,7 +98,7 @@ test_that("the order in which batches come back, lost batches and stops change n
   code <- sub("run_one <- function(design, dataset) ", paste(
     "run_one <- function(design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
   ), fake_code, fixed = TRUE)
-  rows <- "n,stop,first,batch,max_mcse,judged_together\n1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
+  rows <- "n,stop,first,batch,target,measured_together\n1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
   whole <- fake_project(rows, code)
   quiet_run(whole)
 
@@ -115,14 +137,14 @@ test_that("the order in which batches come back, lost batches and stops change n
   expect_gt(halts, 8)
 })
 
-test_that("a group whose last batches come back during a budget stop is still judged", {
-  plan <- fake_project("n,stop,first,batch,max_mcse\n1,mcse,4,4,100")
+test_that("a group whose last batches come back during a budget stop is still measured", {
+  plan <- fake_project("n,stop,first,batch,target\n1,mcse,4,4,100")
   slow <- sub("rnorm(1, sd = n)", "{ Sys.sleep(0.02); rnorm(1, sd = n) }", fake_code, fixed = TRUE)
   write_code(project_of(plan), slow)
   expect_identical(quiet_run(plan, budget = 0.01 / 3600)$status, "done")
 })
 
-test_that("only the first round: judged, what it lacks is remembered, not run", {
+test_that("only the first round: measured, what it lacks is remembered, not run", {
   plan <- fake_project()
   progress <- quiet_run(plan, first_round_only = TRUE)
   expect_identical(progress$status, c("needs more", "needs more"))
