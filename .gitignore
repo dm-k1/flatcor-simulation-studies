@@ -30,3 +30,7 @@ _targets/
 # (project_1_validation/results/per_dataset/README.md)
 project_1_validation/results/per_dataset/*_variables*.csv.gz
 project_1_validation/results/per_dataset/*_chains*.csv.gz
+
+# The scheduler's batches and progress (re-created by run.R)
+project_*/batches/
+project_*/progress/
