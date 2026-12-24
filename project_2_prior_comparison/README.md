@@ -66,7 +66,7 @@ Every dataset goes to every method (common random numbers):
 | p-value of x₁'s slope | the OLS fit | none |
 
 The Bayes factor is always for x₁: the model with all k predictors against
-the model without x₁ ([`shared/comparison_methods.R`](shared/comparison_methods.R)).
+the model without x₁ ([`shared/log_bayes_factor.R`](../shared/log_bayes_factor.R)).
 
 ### The priors on the intercept and sigma
 

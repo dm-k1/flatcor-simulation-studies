@@ -15,7 +15,7 @@ expensive_calls <- c(
 
 ## The seams
 replayed_functions <- c(
-  "log_bayes_factor_between" # shared/comparison_methods.R: flatcor's Bayes factors
+  "log_bayes_factor_between" # shared/log_bayes_factor.R: flatcor's Bayes factors
 )
 
 ## Skipped in the dry run, which samples nothing: compiling flatcor's
@@ -31,17 +31,17 @@ skipped_in_dry_run <- list(
 ## intercept-only model's two fits; the references are cheap and run as
 ## they are)
 replace_function("log_bayes_factor_between", function(original) {
-  function(method, predictors_a, predictors_b, outcome, name) {
+  function(method, predictors_a, predictors_b, outcome, name, ...) {
     if (!(method %in% names(contenders))) {
-      return(original(method, predictors_a, predictors_b, outcome, name))
+      return(original(method, predictors_a, predictors_b, outcome, name, ...))
     }
     replayable(
       "bayes_factor",
       shape = list(
         prior = contenders[[method]], k_a = ncol(predictors_a), k_b = ncol(predictors_b)
       ),
-      inputs = list(method, predictors_a, predictors_b, outcome, name, bayes_factor_draws),
-      original(method, predictors_a, predictors_b, outcome, name)
+      inputs = list(method, predictors_a, predictors_b, outcome, name, bayes_factor_draws, ...),
+      original(method, predictors_a, predictors_b, outcome, name, ...)
     )
   }
 })

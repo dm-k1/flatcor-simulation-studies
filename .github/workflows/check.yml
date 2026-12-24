@@ -1,32 +1,21 @@
-# Checks the code on every push, on any branch: five independent jobs that
-# start at the same time, written from the quickest to the slowest, and
-# ci-ok after them.
+# Checks the code on every push, on any branch.
 #
 #   lint        lintr, in the style of .lintr (seconds)
-#   static      the static check (engine/tests/static_check.R), for every
-#               project folder (project_*/): the pipeline is
-#               valid, every function called exists, and the code keeps to
-#               the declared way (expensive calls replayable, files declared
-#               as steps); inside the published image, for its packages,
-#               after waiting for an image build still running
-#               (ci/wait_for_image.sh)
 #   links       every link in the README and the docs (seconds)
-#   workflows   actionlint on these workflow files (seconds)
-#   smoke       the smoke test (VALIDATION_SMOKE=1: Rscript run_all.R
-#               <project> [studies], a corner of every study from scratch) of
-#               what changed since the last passed Check run on the branch
-#               (ci/smoke_selection.sh, ci/smoke_studies.R), inside the
-#               published image, so with exactly the packages and CmdStan of
-#               the real run (15-20 minutes a project); skipped when an image build
-#               runs it, or ran it on the same code (see the smoke job). It fails
-#               when the outputs check (engine/tests/check_results.R) finds a
-#               missing file, an empty table, or NA/NaN/Inf. It runs
-#               with 3 workers (16 cores pretended: (16 - 1) %/% 4), as a
-#               real run has several: clashes between workers only show then
-#   ci-ok       passes only when the five jobs passed and, when an image build
-#               smoke-tests this commit instead of the smoke job, that build
-#               passed too (it waits for it). It is the one check the "Protect
-#               main" ruleset requires before a pull request can merge.
+#   workflows   actionlint on these workflow files, and the scripts in ci/ (seconds)
+#   test        per project folder (project_*/), inside the published image, so
+#               with exactly the packages and CmdStan of the real run:
+#               1. the static check (engine/tests/static_check.R) and the unit
+#                  tests (engine/tests/unit_tests.R), always
+#               2. the dry run or the smoke test, whichever the change needs
+#                  (ci/what_to_test.sh): real fits only when something that
+#                  fits models changed since the last smoke test in this
+#                  commit's history, on whichever branch that ran
+#   ci-ok       passes only when all of them passed. It is the one check the
+#               "Protect main" ruleset requires before a pull request can merge.
+#
+# To run every smoke test in full, as before a real run: Actions > Check >
+# Run workflow, on the branch, with "smoke" ticked.
 #
 # On a public repository the runners are free.
 name: Check
@@ -35,6 +24,11 @@ on:
   push:
     branches: ["**"]   # every branch (not tags)
   workflow_dispatch:
+    inputs:
+      smoke:
+        description: The full smoke test of every project
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -61,26 +55,6 @@ jobs:
           if (length(lints) > 0) quit(status = 1)
         shell: Rscript {0}
 
-  static:
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v4
-      # the static check reads the packages in the image (flatcor's functions,
-      # for one): when this push changed the environment, check against the
-      # new image, not the one before it
-      - name: Wait for an image build of this branch, if one is running
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ci/wait_for_image.sh
-      - name: Static check
-        run: |
-          for project in project_*/; do
-            docker run --rm -v "$PWD":/project -e PROJECT="${project%/}" \
-              "ghcr.io/${{ github.repository_owner }}/flatcor-simulation-studies:$(cluster/image_tag.sh)" \
-              Rscript engine/tests/static_check.R
-          done
-
   links:
     runs-on: ubuntu-latest
     steps:
@@ -105,125 +79,91 @@ jobs:
         with:
           args: -color
 
-  # The smoke test runs once per change: in the image build when there is
-  # one, here when there is not.
-  #  1. An image build for this very commit (the push changed the
-  #     environment, or image.yml) smoke-tests it before publishing: this job
-  #     stops at once and leaves the test, and any failure, to that build.
-  #  2. Otherwise it waits for an image build of an earlier push still
-  #     running, then reads from the image of this commit's environment the
-  #     commit that image was smoke-tested on (its label
-  #     org.opencontainers.image.revision). If the code is the same there and
-  #     here, the test has run: it stops. "The code" is everything except the
-  #     files the pipeline never reads (each project's docs/, every .md file,
-  #     .github/, cluster/aws/, .lintr) and the comments in .R files
-  #     (ci/changed_code.R).
-  #     So a push of only docs, comments or workflows right after an image
-  #     build is not tested twice, and any change to the pipeline's code is
-  #     tested once.
-  #  3. Otherwise it smoke-tests only what changed since the last commit on
-  #     this branch that passed the Check workflow (ci/smoke_selection.sh):
-  #     a changed study folder, project_X/studies/<code>_*/, runs that study
-  #     and the studies that use its parts (ci/smoke_studies.R); any other
-  #     changed file in project_X/ runs all of project X; a changed file
-  #     outside project_*/ (engine/, _targets.R, run_all.R, renv.lock, ci/,
-  #     cluster/) runs every project, and so does a branch with no passed
-  #     Check run yet. The same files as in 2 never count.
-  smoke:
+  projects:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          list=$(for project in project_*/; do echo "${project%/}"; done | jq -Rnc '[inputs]')
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 330   # it can wait for an image build, up to 300 minutes
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.projects.outputs.list) }}
     env:
       GH_TOKEN: ${{ github.token }}
       IMAGE: ghcr.io/${{ github.repository_owner }}/flatcor-simulation-studies
+      PROJECT: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # to compare with earlier commits
-
-      - name: Is an image build smoke-testing this commit?
-        id: build
-        run: |
-          sleep 60   # an image build started by the same push takes a moment to show
-          build=$(gh run list -R "$GITHUB_REPOSITORY" --workflow image.yml \
-            --commit "$GITHUB_SHA" --limit 1 --json url -q '.[0].url // empty')
-          if [ -n "$build" ]; then
-            echo "The image build for this commit smoke-tests it: $build"
-            echo "tested=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Wait for an image build of an earlier push, if one is running
-        if: steps.build.outputs.tested != 'true'
-        run: ci/wait_for_image.sh 0
-
       - uses: r-lib/actions/setup-r@v2   # for ci/changed_code.R
-        if: steps.build.outputs.tested != 'true'
-
-      - name: Was this code smoke-tested when its image was built?
-        id: image
-        if: steps.build.outputs.tested != 'true'
+      - name: What does this change need?
+        id: needs
+        env:
+          FULL: ${{ inputs.smoke }}
         run: |
-          image="$IMAGE:$(cluster/image_tag.sh)"
-          docker pull -q "$image"
-          tested=$(docker inspect "$image" \
-            --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')
-          echo "$image was smoke-tested on commit $tested"
-          # no label: any word that is no commit selects every project
-          changed=$(ci/smoke_selection.sh "${tested:-unknown}")
-          if [ -z "$changed" ]; then
-            echo "Same code here: the smoke test has run"
-            echo "tested=true" >> "$GITHUB_OUTPUT"
+          if [ "$FULL" = "true" ]; then
+            echo "test=smoke" | tee -a "$GITHUB_OUTPUT"
+          else
+            ci/what_to_test.sh "$PROJECT" | tee -a "$GITHUB_OUTPUT"
           fi
-
-      - name: What changed since the last passed Check run?
-        if: steps.build.outputs.tested != 'true' && steps.image.outputs.tested != 'true'
+      - name: The recordings of the last smoke test
+        if: steps.needs.outputs.recordings != '' && steps.needs.outputs.test != 'none'
         run: |
-          ci/smoke_selection.sh > "$RUNNER_TEMP/selection"
-          cat "$RUNNER_TEMP/selection"
-          [ -s "$RUNNER_TEMP/selection" ] || echo "Nothing the pipeline reads changed"
-
-      - name: Smoke test
-        if: steps.build.outputs.tested != 'true' && steps.image.outputs.tested != 'true'
+          gh run download ${{ steps.needs.outputs.recordings }} -R "$GITHUB_REPOSITORY" \
+            -n "recordings-$PROJECT" -D "cache/$PROJECT/dry_recordings"
+      # when this push changed the environment, test in the new image
+      - name: Wait for an image build of this branch, if one is running
+        run: ci/wait_for_image.sh
+      - name: Static check
         run: |
-          image="$IMAGE:$(cluster/image_tag.sh)"
-          while read -r project studies; do
-            if [ -n "$studies" ]; then
-              # shellcheck disable=SC2086   # one word per study
-              studies=$(docker run --rm -v "$PWD":/project "$image" \
-                Rscript ci/smoke_studies.R "$project" $studies < /dev/null | tail -n 1)
-            fi
-            echo "Smoke test of $project: ${studies:-every study}"
-            # shellcheck disable=SC2086
-            docker run --rm -v "$PWD":/project \
-              -e VALIDATION_SMOKE=1 -e R_PARALLELLY_AVAILABLECORES_SYSTEM=16 \
-              "$image" Rscript run_all.R "$project" $studies < /dev/null
-          done < "$RUNNER_TEMP/selection"
+          docker run --rm -v "$PWD":/project -e PROJECT \
+            "$IMAGE:$(cluster/image_tag.sh)" Rscript engine/tests/static_check.R
+      - name: Unit tests
+        run: |
+          docker run --rm -v "$PWD":/project -e PROJECT \
+            "$IMAGE:$(cluster/image_tag.sh)" Rscript engine/tests/unit_tests.R
+      - name: Smoke test or dry run
+        id: run
+        run: |
+          ci/run_tests.sh "$PROJECT" ${{ steps.needs.outputs.test }} "${{ steps.needs.outputs.studies }}"
+          if [ -e cache/smoke_tested ]; then echo "smoke=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Keep the recordings, for later dry runs
+        if: steps.run.outputs.smoke == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recordings-${{ matrix.project }}
+          path: cache/${{ matrix.project }}/dry_recordings/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Keep the smoke test's results
+        # to look at, also when it failed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results-${{ matrix.project }}
+          path: cache/${{ matrix.project }}/smoke_results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   ci-ok:
-    needs: [lint, static, links, workflows, smoke]
+    needs: [lint, links, workflows, projects, test]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 330   # an image build can take up to 300 minutes
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Every check passed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: |
           echo "::error::A check failed or was cancelled: see the jobs above"
           exit 1
-      # the smoke job leaves the test to the image build of this commit, if
-      # there is one (step 1 above): its result counts here
-      - name: The image build of this commit passed, if there is one
-        run: |
-          build=$(gh run list -R "$GITHUB_REPOSITORY" --workflow image.yml \
-            --commit "$GITHUB_SHA" --limit 1 --json databaseId -q '.[0].databaseId // empty')
-          if [ -z "$build" ]; then
-            echo "No image build for this commit: the smoke job tested it"
-            exit 0
-          fi
-          echo "Waiting for the image build of this commit, which smoke-tests it"
-          gh run watch "$build" -R "$GITHUB_REPOSITORY" --exit-status --interval 60 > /dev/null || {
-            echo "::error::The image build of this commit failed: run $build of the Validation image workflow"
-            exit 1
-          }
-          echo "The image build passed"

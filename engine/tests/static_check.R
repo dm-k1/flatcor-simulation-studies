@@ -162,7 +162,8 @@ file_calls <- c(
 )
 allowed_file_use <- c(
   "save_study_results_file", "read_plan", "write_plan", "project_folders",
-  "run_batch", "read_batch", "run_parts", "as_read_back", "code_files", "shared_files", "full_run",
+  "run_batch", "read_batch", "new_run", "as_read_back", "code_files", "shared_files",
+  "full_run", "keep_to_one_commit", "pipeline_core_hours", "list_results",
   "check_results_file", "check_results", "write_per_dataset", "read_per_dataset",
   project_file_functions # the project's own (<project>/settings/settings.R)
 )
