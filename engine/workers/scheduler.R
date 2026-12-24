@@ -169,31 +169,46 @@ judge_cell <- function(part, plan, rows, store, one_batch) {
 }
 
 
-## ---- The scheduler's run ----------------------------------------------------------
+## ---- The estimate and the budget ----------------------------------------------------
 
 ## A number with one decimal, for the messages
 one_decimal <- function(x) format(round(x, 1), nsmall = 1)
 
-## Runs the batches of `once` (per part that runs once, its batches), and
-## every cell of `until_target` (the parts that run until their targets
-## are reached, engine/study_form.R, each with its `name`) to its
-## targets, unless the budget stops the run. `workers`: as in
-## start_workers(). `spent_elsewhere`: core hours the pipeline's own steps
-## have cost so far (a run that continues). `one_extension`: at most one
-## extra batch per cell (the smoke test, which tests the step, not the
-## numbers). `first_round`: what the stopping rule asks for after a cell's
-## batches is planned but not run (see above). Returns TRUE when every cell
-## is done (or, with first_round, judged), FALSE when the budget stopped the
-## run.
-run_parts <- function(until_target, once, store, budget_core_hours, workers, spent_elsewhere,
-                      one_extension = FALSE, first_round = FALSE) {
-  pool <- start_workers(workers)
-  on.exit(pool$stop())
-  files <- code_files()
-  parts <- c(names(until_target), names(once))
+## A part's core hours per dataset, from its finished batches: the median, so
+## one slow batch does not throw it; unknown (NA) before two are back. Every
+## batch keeps cores_per_batch cores busy (<project>/settings/settings.R).
+hours_per_dataset <- function(seconds, datasets) {
+  per_dataset <- seconds / datasets
+  per_dataset <- per_dataset[is.finite(per_dataset)]
+  if (length(per_dataset) < 2) return(NA_real_)
+  stats::median(per_dataset) * cores_per_batch / 3600
+}
 
-  # what changes while the scheduler runs, in one place
+## What some tasks (list(part, batch, ...)) are expected to cost, in core
+## hours per part (NA: that part's hours per dataset are not known yet)
+expected_hours <- function(tasks, hours) {
+  datasets <- tapply(
+    vapply(tasks, function(task) datasets_in(task$batch), numeric(1)),
+    factor(vapply(tasks, `[[`, "", "part"), levels = names(hours)),
+    sum, default = 0
+  )
+  datasets * hours
+}
+
+
+## ---- The state of a run ----------------------------------------------------------------
+
+## What changes while the scheduler runs, in one place (an environment, so
+## the functions below change it for each other)
+new_run <- function(until_target, once, store, spent_elsewhere, one_extension, first_round) {
   run <- new.env()
+  run$until_target <- until_target
+  run$parts <- c(names(until_target), names(once))
+  run$store <- store
+  run$spent_elsewhere <- spent_elsewhere
+  run$one_extension <- one_extension
+  run$first_round <- first_round
+  run$files <- code_files()
   run$plans <- lapply(until_target, function(part) {
     read_plan(part$name, store, part$cells, part$first_datasets)
   })
@@ -201,7 +216,7 @@ run_parts <- function(until_target, once, store, budget_core_hours, workers, spe
   # before (a run that continues) and those that come back
   run$seconds <- list()
   run$datasets <- list()
-  for (name in parts) {
+  for (name in run$parts) {
     saved <- lapply(
       list.files(file.path(store, "batches", name), "[.]rds$", full.names = TRUE), readRDS
     )
@@ -216,163 +231,198 @@ run_parts <- function(until_target, once, store, budget_core_hours, workers, spe
   run$cells_done <- list()  # per part: how many of its cells are done
   run$stopped <- FALSE
   run$last_status <- Sys.time()
+  run
+}
 
-  ## ---- The estimate ----
-  # core hours: every batch keeps cores_per_batch cores busy
-  # (<project>/settings/settings.R)
-  spent <- function() spent_elsewhere + sum(unlist(run$seconds)) * cores_per_batch / 3600
-  # a part's core hours per dataset, from its finished batches: the median,
-  # so one slow batch does not throw it; unknown (NA) before two are back
-  hours_per_dataset <- function(name) {
-    per_dataset <- run$seconds[[name]] / run$datasets[[name]]
-    per_dataset <- per_dataset[is.finite(per_dataset)]
-    if (length(per_dataset) < 2) return(NA_real_)
-    stats::median(per_dataset) * cores_per_batch / 3600
-  }
-  # what every asked-for dataset not yet done is expected to cost, per part
-  # (NA for a part whose hours per dataset are not known yet): by default
-  # every batch not back yet, waiting or running
-  expected_per_part <- function(cells = run$left) {
-    tasks <- unlist(unname(cells), recursive = FALSE)
-    datasets <- tapply(
-      vapply(tasks, function(task) datasets_in(task$batch), numeric(1)),
-      factor(vapply(tasks, `[[`, "", "part"), levels = parts),
-      sum, default = 0
-    )
-    datasets * vapply(parts, hours_per_dataset, numeric(1))
-  }
-  expected <- function() sum(expected_per_part(), na.rm = TRUE)
-  status <- function() {
-    cells <- vapply(names(until_target), function(name) {
-      length(cells_of(run$plans[[name]], until_target[[name]]$by))
-    }, numeric(1))
-    done <- sum(unlist(run$cells_done))
-    total <- sum(cells)
-    n_workers <- max(1, workers)
-    spent_hours <- one_decimal(spent())
-    expected_hours <- one_decimal(expected())
-    clock_hours <- one_decimal(expected() / (n_workers * cores_per_batch))
-    unknown <- if (anyNA(expected_per_part())) "; not known yet for some parts" else ""
-    cli::cli_alert_info(paste(
-      "Status: {done} of {total} cell{?s} done; {spent_hours} core hours spent,",
-      "about {expected_hours} more expected ({clock_hours} hours on {n_workers}",
-      "worker{?s}){unknown}"
-    ))
-    run$last_status <- Sys.time()
-  }
+## The core hours spent so far
+spent_by <- function(run) {
+  run$spent_elsewhere + sum(unlist(run$seconds)) * cores_per_batch / 3600
+}
 
-  ## ---- Handing out batches ----
-  # the batches of a table not run yet
-  not_run <- function(name, batches) {
-    missing <- vapply(seq_len(nrow(batches)), function(i) {
-      is.null(read_batch(name, batch_row(batches, i), store))
-    }, logical(1))
-    vctrs::vec_slice(batches, missing)
-  }
-  # the batches of a cell's plan not run yet
-  cell_not_run <- function(name, rows) {
-    plan <- run$plans[[name]][rows, , drop = FALSE]
-    not_run(name, batches_of_plan(plan, until_target[[name]]$batch_size))
-  }
-  # into the line; `key`: the cell, NA for a part that runs once. With
-  # run_them = FALSE only planned (first_round), not run.
-  add_batches <- function(name, key, batches, run_them = TRUE) {
-    cell <- paste(name, key)
-    for (i in seq_len(nrow(batches))) {
-      task <- list(part = name, key = key, batch = batch_row(batches, i), store = store,
-                   files = files)
-      if (!run_them) {
-        run$planned[[cell]] <- c(run$planned[[cell]], list(task))
-        next
-      }
-      run$left[[cell]] <- c(run$left[[cell]], list(task))
-      run$waiting <- c(run$waiting, list(task))
-    }
-  }
-  # every free worker gets the next batch in line
-  start_waiting <- function() {
-    while (!run$stopped && run$running < pool$size && length(run$waiting) > 0) {
-      task <- run$waiting[[1]]
-      run$waiting <- run$waiting[-1]
-      run$running <- run$running + 1
-      pool$start(task)
-    }
-  }
+## What every asked-for dataset not yet done is expected to cost, per part:
+## by default every batch not back yet, waiting or running
+expected_by <- function(run, cells = run$left) {
+  hours <- vapply(run$parts, function(name) {
+    hours_per_dataset(run$seconds[[name]], run$datasets[[name]])
+  }, numeric(1))
+  expected_hours(unlist(unname(cells), recursive = FALSE), hours)
+}
 
-  # a cell with no batches left: run what its plan still lacks (a run that
-  # continues), or judge it and add the datasets it lacks
-  next_step <- function(name, key) {
-    part <- until_target[[name]]
-    cell <- paste(name, key)
-    rows <- cells_of(run$plans[[name]], part$by)[[key]]
-    missing <- cell_not_run(name, rows)
-    if (nrow(missing) > 0) return(add_batches(name, key, missing))
+report_status <- function(run, workers) {
+  cells <- vapply(names(run$until_target), function(name) {
+    length(cells_of(run$plans[[name]], run$until_target[[name]]$by))
+  }, numeric(1))
+  done <- sum(unlist(run$cells_done))
+  total <- sum(cells)
+  n_workers <- max(1, workers)
+  per_part <- expected_by(run)
+  expected <- sum(per_part, na.rm = TRUE)
+  spent_hours <- one_decimal(spent_by(run))
+  hours_left <- one_decimal(expected)
+  clock_hours <- one_decimal(expected / (n_workers * cores_per_batch))
+  unknown <- if (anyNA(per_part)) "; not known yet for some parts" else ""
+  cli::cli_alert_info(paste(
+    "Status: {done} of {total} cell{?s} done; {spent_hours} core hours spent,",
+    "about {hours_left} more expected ({clock_hours} hours on {n_workers}",
+    "worker{?s}){unknown}"
+  ))
+  run$last_status <- Sys.time()
+}
 
-    plan_next <- judge_cell(part, run$plans[[name]], rows, store, one_batch = one_extension)
-    added <- sum(plan_next$datasets[rows] - run$plans[[name]]$datasets[rows])
-    if (added == 0 || (one_extension && cell %in% run$extended)) {
-      run$cells_done[[name]] <- (run$cells_done[[name]] %||% 0) + 1
-      datasets <- sum(run$plans[[name]]$datasets[rows])
-      return(cli::cli_alert_success("{cell}: done, {datasets} dataset{?s}"))
-    }
-    cli::cli_alert_info("{cell}: {added} more dataset{?s}")
-    run$extended <- c(run$extended, cell)
-    run$plans[[name]]$datasets[rows] <- plan_next$datasets[rows]
-    write_plan(run$plans[[name]], name, store)
-    add_batches(name, key, cell_not_run(name, rows), run_them = !first_round)
+
+## ---- Handing out batches -----------------------------------------------------------
+
+## The batches of a table that have not run yet
+not_run <- function(run, name, batches) {
+  missing <- vapply(seq_len(nrow(batches)), function(i) {
+    is.null(read_batch(name, batch_row(batches, i), run$store))
+  }, logical(1))
+  vctrs::vec_slice(batches, missing)
+}
+
+## The batches of a cell's plan that have not run yet
+cell_not_run <- function(run, name, rows) {
+  plan <- run$plans[[name]][rows, , drop = FALSE]
+  not_run(run, name, batches_of_plan(plan, run$until_target[[name]]$batch_size))
+}
+
+## Batches into the line; `key`: the cell, NA for a part that runs once. With
+## run_them = FALSE only planned (first_round), not run.
+add_batches <- function(run, name, key, batches, run_them = TRUE) {
+  cell <- paste(name, key)
+  tasks <- lapply(seq_len(nrow(batches)), function(i) {
+    list(part = name, key = key, batch = batch_row(batches, i), store = run$store,
+         files = run$files)
+  })
+  if (run_them) {
+    run$left[[cell]] <- c(run$left[[cell]], tasks)
+    run$waiting <- c(run$waiting, tasks)
+  } else {
+    run$planned[[cell]] <- c(run$planned[[cell]], tasks)
   }
+}
 
-  ## ---- The run ----
+## Every free worker gets the next batch in line
+start_waiting <- function(run, pool) {
+  while (!run$stopped && run$running < pool$size && length(run$waiting) > 0) {
+    task <- run$waiting[[1]]
+    run$waiting <- run$waiting[-1]
+    run$running <- run$running + 1
+    pool$start(task)
+  }
+}
+
+## A cell with no batches left: run what its plan still lacks (a run that
+## continues), or judge it and add the datasets it lacks
+next_step <- function(run, name, key) {
+  part <- run$until_target[[name]]
+  cell <- paste(name, key)
+  rows <- cells_of(run$plans[[name]], part$by)[[key]]
+  missing <- cell_not_run(run, name, rows)
+  if (nrow(missing) > 0) return(add_batches(run, name, key, missing))
+
+  plan_next <- judge_cell(
+    part, run$plans[[name]], rows, run$store, one_batch = run$one_extension
+  )
+  added <- sum(plan_next$datasets[rows] - run$plans[[name]]$datasets[rows])
+  if (added == 0 || (run$one_extension && cell %in% run$extended)) {
+    run$cells_done[[name]] <- (run$cells_done[[name]] %||% 0) + 1
+    datasets <- sum(run$plans[[name]]$datasets[rows])
+    return(cli::cli_alert_success("{cell}: done, {datasets} dataset{?s}"))
+  }
+  cli::cli_alert_info("{cell}: {added} more dataset{?s}")
+  run$extended <- c(run$extended, cell)
+  run$plans[[name]]$datasets[rows] <- plan_next$datasets[rows]
+  write_plan(run$plans[[name]], name, run$store)
+  add_batches(run, name, key, cell_not_run(run, name, rows), run_them = !run$first_round)
+}
+
+## A batch is back: its seconds counted, and, when it was its cell's last,
+## the cell's next step
+take_back <- function(run, task) {
+  run$running <- run$running - 1
+  cell <- paste(task$part, task$key)
+  run$seconds[[task$part]] <- c(run$seconds[[task$part]], task$seconds)
+  run$datasets[[task$part]] <- c(run$datasets[[task$part]], datasets_in(task$batch))
+  back <- vapply(run$left[[cell]], function(t) batch_id(t$batch), "") == batch_id(task$batch)
+  run$left[[cell]] <- run$left[[cell]][-which(back)[1]]
+  if (length(run$left[[cell]]) > 0 || run$stopped) return(invisible())
+  if (is.na(task$key)) {
+    cli::cli_alert_success("{task$part}: done")
+  } else {
+    next_step(run, task$part, task$key)
+  }
+}
+
+## Stops the run when what it has spent plus what it expects is over the budget
+stop_over_budget <- function(run, budget_core_hours) {
+  expected <- sum(expected_by(run), na.rm = TRUE)
+  if (run$stopped || spent_by(run) + expected <= budget_core_hours) return(invisible())
+  run$stopped <- TRUE
+  spent_hours <- one_decimal(spent_by(run))
+  hours_left <- one_decimal(expected)
+  cli::cli_alert_danger(paste(
+    "Stopping: {spent_hours} core hours spent and about {hours_left} more",
+    "expected: more than the budget, {budget_core_hours}."
+  ))
+  cli::cli_text("No new batch starts; the running ones finish and are saved.")
+}
+
+
+## ---- The scheduler's run ----------------------------------------------------------
+
+## Runs every part that runs once (`once`: their batches, by part) and
+## every cell of `until_target` (the parts that run until their targets
+## are reached, engine/study_form.R, each with its `name`) to its
+## targets, unless the budget stops the run. `workers`: as in
+## start_workers(). `spent_elsewhere`: core hours the pipeline's own steps
+## have cost so far (a run that continues). `one_extension`: at most one
+## extra batch per cell (the smoke test, which tests the step, not the
+## numbers). `first_round`: what the stopping rule asks for after a cell's
+## batches is planned but not run (see above). Returns TRUE when every cell
+## is done (or, with first_round, judged), FALSE when the budget stopped the
+## run.
+run_parts <- function(until_target, once, store, budget_core_hours, workers, spent_elsewhere,
+                      one_extension = FALSE, first_round = FALSE) {
+  pool <- start_workers(workers)
+  on.exit(pool$stop())
+  run <- new_run(until_target, once, store, spent_elsewhere, one_extension, first_round)
+
   cli::cli_alert_info("Budget: {budget_core_hours} core hours")
-  for (name in names(once)) add_batches(name, NA, not_run(name, once[[name]]))
+  for (name in names(once)) add_batches(run, name, NA, not_run(run, name, once[[name]]))
   for (name in names(until_target)) {
-    for (key in names(cells_of(run$plans[[name]], until_target[[name]]$by))) next_step(name, key)
+    cells <- cells_of(run$plans[[name]], until_target[[name]]$by)
+    for (key in names(cells)) next_step(run, name, key)
   }
-  start_waiting()
+  start_waiting(run, pool)
   while (run$running > 0) {
-    task <- pool$next_done()
-    run$running <- run$running - 1
-    cell <- paste(task$part, task$key)
-    run$seconds[[task$part]] <- c(run$seconds[[task$part]], task$seconds)
-    run$datasets[[task$part]] <- c(run$datasets[[task$part]], datasets_in(task$batch))
-    back <- vapply(run$left[[cell]], function(t) batch_id(t$batch), "") == batch_id(task$batch)
-    run$left[[cell]] <- run$left[[cell]][-which(back)[1]]
-    if (length(run$left[[cell]]) == 0 && !run$stopped) {
-      if (is.na(task$key)) {
-        cli::cli_alert_success("{task$part}: done")
-      } else {
-        next_step(task$part, task$key)
-      }
-    }
-    if (!run$stopped && spent() + expected() > budget_core_hours) {
-      run$stopped <- TRUE
-      spent_hours <- one_decimal(spent())
-      expected_hours <- one_decimal(expected())
-      cli::cli_alert_danger(paste(
-        "Stopping: {spent_hours} core hours spent and about {expected_hours} more",
-        "expected: more than the budget, {budget_core_hours}."
-      ))
-      cli::cli_text("No new batch starts; the running ones finish and are saved.")
-    }
-    if (difftime(Sys.time(), run$last_status, units = "mins") > 10) status()
-    start_waiting()
+    take_back(run, pool$next_done())
+    stop_over_budget(run, budget_core_hours)
+    if (difftime(Sys.time(), run$last_status, units = "mins") > 10) report_status(run, workers)
+    start_waiting(run, pool)
   }
 
-  status()
-  if (!run$stopped && first_round) {
-    report_first_round(expected_per_part(run$planned), until_target, workers)
-    return(invisible(TRUE))
-  }
-  if (!run$stopped) {
+  report_status(run, workers)
+  if (run$stopped) {
+    report_left(expected_by(run))
+  } else if (first_round) {
+    report_first_round(expected_by(run, run$planned), until_target, workers)
+  } else {
     cli::cli_alert_success("Every cell is done.")
-    return(invisible(TRUE))
   }
-  left <- expected_per_part()
-  left <- left[is.na(left) | left > 0]
-  cli::cli_text("What is left, per part (core hours, NA: not known yet):")
-  lines <- sprintf("%-14s %.1f", names(left), left)
+  invisible(!run$stopped)
+}
+
+## Core hours, a bullet per part or study
+hours_bullets <- function(hours) {
+  lines <- sprintf("%-14s %.1f", names(hours), hours)
   cli::cli_bullets(stats::setNames(lines, rep("*", length(lines))))
-  invisible(FALSE)
+}
+
+## After the budget stopped the run: what is left, per part
+report_left <- function(left) {
+  cli::cli_text("What is left, per part (core hours, NA: not known yet):")
+  hours_bullets(left[is.na(left) | left > 0])
 }
 
 ## After the first round only: what the stopping rule has asked for and is
@@ -392,11 +442,9 @@ report_first_round <- function(planned, until_target, workers) {
   n_workers <- max(1, workers)
   cli::cli_alert_success("First round done: every cell has been judged.")
   cli::cli_text("What the stopping rule asks for next, per part (core hours, NA: not known):")
-  lines <- sprintf("%-14s %.1f", names(planned), planned)
-  cli::cli_bullets(stats::setNames(lines, rep("*", length(lines))))
+  hours_bullets(planned)
   cli::cli_text("Per study:")
-  lines <- sprintf("%-14s %.1f", names(per_study), per_study)
-  cli::cli_bullets(stats::setNames(lines, rep("*", length(lines))))
+  hours_bullets(per_study)
   total_hours <- one_decimal(total)
   clock_hours <- one_decimal(total / (n_workers * cores_per_batch))
   cli::cli_alert_info(paste(

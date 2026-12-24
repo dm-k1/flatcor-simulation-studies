@@ -69,3 +69,19 @@ test_that("a cell is the rows that share the columns it is judged over", {
   slopes <- data.frame(prior = c("a", "b", "a"), n = c(50, 50, 100))
   expect_equal(cells_of(slopes, "prior"), list(a = c(1L, 3L), b = 2L))
 })
+
+test_that("the cost per dataset is a median, unknown before two batches are back", {
+  expect_identical(hours_per_dataset(10, 1), NA_real_)
+  per_hour <- cores_per_batch / 3600
+  expect_equal(hours_per_dataset(c(10, 20, 9000), c(1, 1, 1)), 20 * per_hour)
+  expect_equal(hours_per_dataset(c(100, 200), c(10, 10)), 15 * per_hour)
+})
+
+test_that("what is expected is counted per part, unknown where the cost is", {
+  task <- function(part, to) list(part = part, batch = data.frame(from = 1, to = to))
+  tasks <- list(task("a", 10), task("a", 5), task("b", 10))
+  expect_equal(
+    c(expected_hours(tasks, c(a = 2, b = NA, c = 1))), c(a = 30, b = NA, c = 0),
+    ignore_attr = TRUE
+  )
+})
