@@ -1,26 +1,26 @@
 ## =====================================================================
-##  The methods compared: every dataset goes to every one of them (common
-##  random numbers). Project 1's set (project_1_validation/shared/
-##  comparison_methods.R), with the p-value added.
+##  The methods, and the log Bayes factor between two models under each:
+##  one function, log_bayes_factor_between(), which every study calls
 ##
-##  The four priors of flatcor, in flatcor's order. One gives each
-##  predictor's partial correlation its own flat prior:
-##    independent flat partial r   R-squared has no closed form for k > 1
-##  and three are R-squared ~ Beta(a, 1) with a uniform direction:
-##    joint flat partial r   a = k/2
-##    flat R                 a = 1/2
-##    flat R-squared         a = 1
+##  The four priors of flatcor (prior_labels, flatcor_models.R):
+##    independent flat partial r   each partial correlation flat on its own
+##                     (-1, 1); no closed form for R-squared when k > 1
+##  The other three are R-squared ~ Beta(a, 1) with a uniform direction:
+##    joint flat partial r   a = k/2: every correlation matrix of (y, x1 ... xk)
+##                     equally likely; rstanarm stan_lm's prior with eta = 1
+##    flat R           a = 1/2: R flat for every k
+##    flat R-squared   a = 1:   R-squared flat for every k
 ##  Two references, the standard defaults (BayesFactor / JASP; Liang et al., 2008):
 ##    JZS default      Cauchy prior, scale sqrt(2)/4 ("medium")
 ##    Zellner-Siow     Cauchy prior, scale 1 (R-squared ~ Beta(k/2, 1/2))
-##  And the p-value of x1's slope in the ordinary least squares fit.
 ##
-##  For the four priors each model is fitted with flatcor's brms plug-in,
-##  its marginal likelihood estimated by bridge sampling (bayes_factor_of(),
-##  in the top-level shared/flatcor_models.R). For the references it is
-##  BayesFactor's, from R-squared, n and k, and their posterior, for
-##  estimation, is BayesFactor's too (lmBF() and posterior() with the same
-##  scale).
+##  For the four priors each model is fitted with flatcor's brms plug-in, its
+##  marginal likelihood estimated by bridge sampling (bayes_factor_of(),
+##  flatcor_models.R). For the references the Bayes factor is BayesFactor's,
+##  from R-squared, n and k.
+##
+##  The engine loads this folder's files in alphabetical order: this one uses
+##  prior_labels, so it comes after flatcor_models.R.
 ## =====================================================================
 
 
@@ -57,6 +57,20 @@ models_as_formulas <- function(predictors_a, predictors_b, outcome) {
 ## smoke test
 posterior_draws <- bayes_factor_draws
 
+## The worst convergence over a fit's variables (one that never changes, such
+## as lprior, has no R-hat or ESS)
+convergence_of <- function(summary) {
+  worst <- function(column, of) {
+    values <- summary[[column]]
+    if (all(is.na(values))) NA_real_ else of(values, na.rm = TRUE)
+  }
+  tibble(
+    rhat_max = worst("rhat", max),
+    ess_bulk_min = worst("ess_bulk", min),
+    ess_tail_min = worst("ess_tail", min)
+  )
+}
+
 ## The estimates every Bayes factor method gives, from the full model's
 ## summary, as one row in the same columns for all six: x1's slope
 ## (b_a1 in the brms fit, BayesFactor's x1) as slope_x1_*, and the population
@@ -87,6 +101,35 @@ sample_r_squared <- function(predictors, outcome) {
   if (ncol(predictors) == 0) 0 else summary(lm(outcome ~ predictors))$r.squared
 }
 
+## A reference's posterior of one model (BayesFactor's lmBF() and posterior(),
+## `scale` as in its Bayes factor), drawn in the stream of its own name
+## (engine/seeds.R), with R_squared added per draw as flatcor defines it: the
+## same estimates as the four priors, posterior_draws, seconds_posterior and
+## the summary of every variable (`variables`, model "a"). The columns are
+## x1 ... xk, so x1 is the first predictor; also mu, sig2 and g.
+reference_posterior <- function(predictors, outcome, scale, name) {
+  started <- Sys.time()
+  data <- data.frame(outcome = outcome, predictors)
+  names(data) <- c("outcome", paste0("x", seq_len(ncol(predictors))))
+  draws <- with_stream_of(name_of(name, "posterior"), {
+    model <- BayesFactor::lmBF(outcome ~ ., data = data, rscaleCont = scale, progress = FALSE)
+    BayesFactor::posterior(model, iterations = posterior_draws, progress = FALSE)
+  })
+  draws <- unclass(as.matrix(draws))
+  draws <- cbind(draws, R_squared = r_squared_of_draws(
+    draws[, names(data)[-1], drop = FALSE], draws[, "sig2"], predictors
+  ))
+  summary <- summary_of_draws(posterior::as_draws_matrix(draws))
+  bind_cols(
+    estimates_of(summary, "x1"),
+    tibble(
+      posterior_draws = posterior_draws,
+      seconds_posterior = as.numeric(difftime(Sys.time(), started, units = "secs")),
+      variables = list(cbind(model = "a", summary))
+    )
+  )
+}
+
 ## The log BF of model A (columns predictors_a) against model B
 ## (predictors_b), for one method, with everything computed on the way, as
 ## one row (a tibble) for the per-dataset files (engine/results/per_dataset_files.R):
@@ -99,22 +142,23 @@ sample_r_squared <- function(predictors, outcome) {
 ##                   their sample R-squared
 ##   log_ml_a, error_a, ... (and _b)
 ##                   per model: the log marginal likelihood, its error,
-##                   divergences, bridge sampling's iterations, seconds, and
-##                   the largest R-hat and smallest bulk and tail ESS over
-##                   its Stan variables
-##   slope_x1_mean, slope_x1_median, slope_x1_sd, slope_x1_q2.5, ... q97.5,
-##   posterior_r_squared_mean, ... _q97.5
-##                   model A's posterior of x1's slope (its first column)
-##                   and of the population R-squared (estimates_of())
+##                   divergences, bridge sampling's iterations, seconds
 ##   variables       per model, the summary of every variable of the brms fit
 ##   chains          per model, the sampler per chain
 ## For JZS and Zellner-Siow: BayesFactor's Bayes factor of each model against
-## the intercept-only model and its error, no Stan; and model A's posterior
-## under the same prior (BayesFactor's posterior()), with R_squared added per
-## draw as flatcor defines it: the same estimates as the four priors, the
-## summary of every variable (`variables`, model "a", in the same columns),
-## posterior_draws and seconds_posterior.
-log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome, name) {
+## the intercept-only model and its error, no Stan.
+##
+## With `posterior = TRUE` also what estimation needs:
+##   rhat_max_a, ess_bulk_min_a, ess_tail_min_a (and _b)
+##                   the four priors: the largest R-hat and smallest bulk and
+##                   tail ESS over the model's Stan variables
+##   slope_x1_mean, slope_x1_median, slope_x1_sd, slope_x1_q2.5, ... q97.5,
+##   posterior_r_squared_mean, ... _q97.5
+##                   model A's posterior of x1's slope (its first column)
+##                   and of the population R-squared (estimates_of()); for
+##                   the references from reference_posterior()
+log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome, name,
+                                     posterior = FALSE) {
   seed <- seed_of(name)
   common <- tibble(
     id = name, seed = seed, method = method, n = length(outcome),
@@ -136,20 +180,13 @@ log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome
     )
     per_model <- function(part) {
       m <- result$models[[part]]
-      # (a variable that never changes, such as lprior, has no R-hat or ESS)
-      worst <- function(column, summary) {
-        values <- m$summary[[column]]
-        if (all(is.na(values))) NA_real_ else summary(values, na.rm = TRUE)
-      }
       row <- tibble(
         log_ml = m$bridge$logml, error = m$error, divergent = sum(m$sampler$divergent),
         bridge_iterations = m$bridge$niter,
         seconds_sampling = m$seconds_sampling,
-        seconds_bridge = m$seconds_bridge,
-        rhat_max = worst("rhat", max),
-        ess_bulk_min = worst("ess_bulk", min),
-        ess_tail_min = worst("ess_tail", min)
+        seconds_bridge = m$seconds_bridge
       )
+      if (posterior) row <- bind_cols(row, convergence_of(m$summary))
       names(row) <- paste0(names(row), "_", part)
       row
     }
@@ -167,7 +204,7 @@ log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome
         divergent = a$divergent_a + b$divergent_b
       ),
       a, b,
-      if (ncol(predictors_a) > 0) estimates_of(result$models$a$summary, "b_a1"),
+      if (posterior && ncol(predictors_a) > 0) estimates_of(result$models$a$summary, "b_a1"),
       tibble(variables = list(long("summary")), chains = list(long("sampler")))
     ))
   }
@@ -193,24 +230,6 @@ log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome
   a <- log_bf_against_intercept(predictors_a)
   b <- log_bf_against_intercept(predictors_b)
 
-  # estimation: model A's posterior under the same prior (BayesFactor's
-  # lmBF() and posterior(), with the same scale), drawn in the stream of
-  # its own name (engine/seeds.R). Columns x1 ... xk, so x1 is model A's
-  # first predictor; also mu, sig2 and g.
-  started <- Sys.time()
-  data_a <- data.frame(outcome = outcome, predictors_a)
-  names(data_a) <- c("outcome", paste0("x", seq_len(ncol(predictors_a))))
-  draws <- with_stream_of(name_of(name, "posterior"), {
-    model_a <- BayesFactor::lmBF(outcome ~ ., data = data_a, rscaleCont = scale, progress = FALSE)
-    BayesFactor::posterior(model_a, iterations = posterior_draws, progress = FALSE)
-  })
-  draws <- unclass(as.matrix(draws))
-  # and the population R-squared of every draw, as flatcor's R_squared
-  draws <- cbind(draws, R_squared = r_squared_of_draws(
-    draws[, names(data_a)[-1], drop = FALSE], draws[, "sig2"], predictors_a
-  ))
-  summary <- summary_of_draws(posterior::as_draws_matrix(draws))
-
   bind_cols(
     common,
     tibble(
@@ -220,20 +239,6 @@ log_bayes_factor_between <- function(method, predictors_a, predictors_b, outcome
       log_bf_intercept_a = a[["bf"]], error_intercept_a = a[["error"]],
       log_bf_intercept_b = b[["bf"]], error_intercept_b = b[["error"]]
     ),
-    estimates_of(summary, "x1"),
-    tibble(
-      posterior_draws = posterior_draws,
-      seconds_posterior = as.numeric(difftime(Sys.time(), started, units = "secs")),
-      variables = list(cbind(model = "a", summary))
-    )
+    if (posterior) reference_posterior(predictors_a, outcome, scale, name)
   )
-}
-
-## ---- The p-value -------------------------------------------------------------------------
-
-## The two-sided p-value of the first predictor's slope (x1) in the ordinary
-## least squares fit of the outcome on all predictors, with its t statistic
-p_value_of_first <- function(predictors, outcome) {
-  coefficients <- summary(lm(outcome ~ predictors))$coefficients
-  c(t = coefficients[2, "t value"], p = coefficients[2, "Pr(>|t|)"])
 }
