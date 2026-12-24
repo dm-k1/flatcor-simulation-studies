@@ -6,14 +6,6 @@
 
 ## ---- The priors ----------------------------------------------------------------
 
-## The four priors of flatcor_prior() and the names the results use for them
-prior_labels <- c(
-  independent_partial_r = "independent flat partial r",
-  joint_partial_r = "joint flat partial r",
-  flat_r = "flat R",
-  flat_r_squared = "flat R-squared"
-)
-
 ## The shape a of R-squared ~ Beta(a, 1), for k predictors
 prior_shape <- function(prior, k) {
   switch(prior,
@@ -148,33 +140,26 @@ all_draws_of <- function(fit) {
 }
 
 
-## ---- One Bayes factor ----------------------------------------------------------------
+## ---- One model of a Bayes factor --------------------------------------------------
 
-## The Bayes factor of model A over model B, with everything computed on the
-## way. Each model's marginal likelihood is estimated on its own, by bridge
-## sampling with BridgeStan's log density (standalone-bayes-factor.R, from
-## dmk), because the results report its error too. Model B gets seed + 1.
-bayes_factor_of <- function(formula_a, formula_b, data, prior, iterations, seed) {
-  one_model <- function(formula, seed) {
-    fit <- fit_flatcor(formula, data, prior, seed = seed, iterations = iterations)
-    started <- proc.time()[["elapsed"]]
-    bridge <- bridgesampling::bridge_sampler(
-      bridgestan_density(fit, dir = models_folder()),
-      seed = seed
-    )
-    list(
-      bridge = bridge,
-      error = bridgesampling::error_measures(bridge)$cv,
-      sampler = sampler_by_chain(fit),
-      summary = summary_of_draws(all_draws_of(fit)),
-      seconds_sampling = attr(fit, "seconds"),
-      seconds_bridge = proc.time()[["elapsed"]] - started
-    )
-  }
-  models <- list(a = one_model(formula_a, seed), b = one_model(formula_b, seed + 1))
+## One model fitted, and its marginal likelihood estimated by bridge sampling
+## with BridgeStan's log density (standalone-bayes-factor.R, from dmk), with
+## everything computed on the way. bayes_factor() of two models' `bridge` is
+## their Bayes factor.
+fit_and_bridge <- function(formula, data, prior, iterations, seed) {
+  fit <- fit_flatcor(formula, data, prior, seed = seed, iterations = iterations)
+  started <- proc.time()[["elapsed"]]
+  bridge <- bridgesampling::bridge_sampler(
+    bridgestan_density(fit, dir = models_folder()),
+    seed = seed
+  )
   list(
-    log_bf = bayes_factor(models$a$bridge, models$b$bridge, log = TRUE)$bf,
-    models = models
+    bridge = bridge,
+    error = bridgesampling::error_measures(bridge)$cv,
+    sampler = sampler_by_chain(fit),
+    summary = summary_of_draws(all_draws_of(fit)),
+    seconds_sampling = attr(fit, "seconds"),
+    seconds_bridge = proc.time()[["elapsed"]] - started
   )
 }
 
