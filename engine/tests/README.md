@@ -1,12 +1,13 @@
 # The tests
 
-Four tests check the code, from cheapest to most thorough. None of them
+Five tests check the code, from cheapest to most thorough. None of them
 checks whether the validation's numbers are right: that is what the
 validation itself reports.
 
 | Test | How to start it | Time | What it catches |
 |---|---|---|---|
 | Static check | `Rscript engine/tests/static_check.R` | seconds | A file that doesn't parse, an invalid pipeline, a function called that doesn't exist, and code that breaks the three rules below |
+| Unit tests | `PROJECT=<project> Rscript engine/tests/unit_tests.R` | seconds | Wrong logic: batches, seeds, the scheduler and its budget, the check of the results (`unit/`), and the project's stopping rule, data and decisions (`<project>/tests/`) |
 | Dry run | `VALIDATION_DRY=1 Rscript run_all.R` | a minute or two | Everything around the expensive calls: every step, every hand-over of a table between steps, the scheduler, every results file, the check at the end |
 | Smoke test | `VALIDATION_SMOKE=1 Rscript run_all.R` | about 10 minutes | The whole run for real, on a corner of each design, with several workers and the real expensive calls |
 | Check of the results | runs at the end of every run | seconds | A missing results file, an empty table, a NaN, Inf or NA that isn't a declared blank, a results file made with another commit of the package under test |

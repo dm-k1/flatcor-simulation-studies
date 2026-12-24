@@ -14,16 +14,15 @@ the run-time estimate, and how to run it on a cluster.
 
 `cluster/Dockerfile` builds R 4.6.1, the packages of `renv.lock` and CmdStan
 2.40.0. GitHub Actions ([`.github/workflows/image.yml`](../.github/workflows/image.yml))
-builds it whenever the environment changes, runs the whole pipeline in smoke
-mode inside it, and only then publishes it as
+builds it whenever the environment changes and publishes it as
 `ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>`. The fingerprint is a
 hash of the three files the image is built from (the Dockerfile, its ignore
 file and `renv.lock`); [`image_tag.sh`](image_tag.sh) prints it for the
 checkout you are in, so every commit finds the image of its own environment,
-whatever the branch. That build's smoke test counts for the check on every
-push (`check.yml` skips its own when an image build tested the same code),
-and whatever runs inside the image in CI first waits for an image build still
-running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)).
+whatever the branch. The checks (`check.yml`) wait for an image build still
+running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)) and then smoke-test
+the project in the new image, so use an image only when the check of its commit
+is green.
 
 Older images, among them the one of the v2 run, are under this repository's
 old name: `ghcr.io/dm-k1/flatcor-validation`.

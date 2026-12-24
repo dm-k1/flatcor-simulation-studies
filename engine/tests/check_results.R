@@ -9,9 +9,9 @@
 ##      those its study declares for the smoke test (each column checked with
 ##      checkmate, check_column() below)
 ##
-##  The smoke test (and so every push, check.yml, and every image build)
-##  stops with an error when something is wrong; a real run reports it in
-##  its log, as its results are written and should not be lost.
+##  The smoke test and the dry run (one of them on every push that changes
+##  code, check.yml) stop with an error when something is wrong; a real run
+##  reports it in its log, as its results are written and should not be lost.
 ## =====================================================================
 
 ## Blanks by design (a column NA on purpose) and tables empty in the smoke
