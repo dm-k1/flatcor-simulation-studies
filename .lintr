@@ -10,7 +10,7 @@ linters: linters_with_defaults(
   )
 exclusions: list(
     "cache", "renv",
-    "shared/standalone-bayes-factor.R" # a copy from dmk
+    "project_1_validation/shared/standalone-bayes-factor.R" # a copy from dmk
   )
 encoding: "UTF-8"
 # object_usage_linter is off: the pipeline (_targets.R) sources the files

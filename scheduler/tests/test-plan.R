@@ -22,4 +22,8 @@ test_that("a plan with a mistake is refused", {
   refused("n,stop,first,batch\n1,count,1.5,1", "whole numbers")
   refused("n,stop,first\n1,count,1", "whole numbers")
   refused("n,first\n1,1", "needs the columns")
+  refused("task,stop,first,batch\n1,count,1,1", "called `task`")
+  refused(
+    "n,stop,first,batch,judged_together\n1,count,4,2,a\n2,mcse,6,3,a", "need the same `stop`"
+  )
 })

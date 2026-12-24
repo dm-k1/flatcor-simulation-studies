@@ -72,6 +72,56 @@ test_that("a run that is stopped halfway ends with the same results", {
   expect_identical(snapshot(halted), before)
 })
 
+test_that("the order in which batches come back, lost batches and stops change nothing", {
+  code <- sub("run_one <- function(design, dataset) ", paste(
+    "run_one <- function(design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
+  ), fake_code, fixed = TRUE)
+  rows <- "n,stop,first,batch,max_mcse,judged_together\n1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
+  whole <- fake_project(rows, code)
+  quiet_run(whole)
+
+  # three batches at the same time, back in any order; some are lost, some runs stop
+  start <- start_workers
+  on.exit(assign("start_workers", start, envir = globalenv()))
+  assign("start_workers", function(workers) {
+    here <- start(0)
+    out <- list()
+    list(
+      size = 3, stop = function() NULL,
+      start = function(batch) out[[length(out) + 1]] <<- batch,
+      next_back = function() {
+        if (runif(1) < 0.15) stop("halted")
+        pick <- sample(length(out), 1)
+        batch <- out[[pick]]
+        out[[pick]] <<- NULL
+        if (runif(1) < 0.2) return(list(id = batch$id, lost = "crash"))
+        here$start(batch)
+        here$next_back()
+      }
+    )
+  }, envir = globalenv())
+  halts <- 0
+  for (trial in 1:8) {
+    set.seed(trial)
+    plan <- fake_project(rows, code)
+    for (attempt in 1:100) {
+      progress <- try(quiet_run(plan, max_lost = 100), silent = TRUE)
+      if (!inherits(progress, "try-error")) break
+      halts <- halts + 1
+    }
+    expect_identical(progress$status, c("done", "done"))
+    expect_identical(read_results(plan), read_results(whole))
+  }
+  expect_gt(halts, 8)
+})
+
+test_that("a group whose last batches come back during a budget stop is still judged", {
+  plan <- fake_project("n,stop,first,batch,max_mcse\n1,mcse,4,4,100")
+  slow <- sub("rnorm(1, sd = n)", "{ Sys.sleep(0.02); rnorm(1, sd = n) }", fake_code, fixed = TRUE)
+  write_code(project_of(plan), slow)
+  expect_identical(quiet_run(plan, budget = 0.01 / 3600)$status, "done")
+})
+
 test_that("only the first round: judged, what it lacks is remembered, not run", {
   plan <- fake_project()
   progress <- quiet_run(plan, first_round_only = TRUE)

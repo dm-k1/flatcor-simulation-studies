@@ -58,7 +58,7 @@ work <- function(run, workers, budget) {
   over <- FALSE
   repeat {
     over <- over || hours_spent(run) + sum(hours_expected(run)) > budget
-    if (over) run$queue <- list()
+    if (over) run$queue <- list() # nothing new starts; what is running comes back
     while (length(run$queue) > 0 && length(run$running) < pool$size) {
       batch <- run$queue[[1]]
       run$queue <- run$queue[-1]
@@ -66,7 +66,7 @@ work <- function(run, workers, budget) {
       pool$start(batch)
     }
     if (length(run$running) == 0) break
-    take_back(run, pool$next_back(), stopping = over)
+    take_back(run, pool$next_back())
     if (difftime(Sys.time(), last_report, units = "mins") > 10) {
       report(run)
       last_report <- Sys.time()
@@ -162,14 +162,19 @@ next_step <- function(run, group) {
 ## The MCSE and target of the quantity that is furthest from its target
 judge_group <- function(run, tasks) {
   study <- run$studies[[dirname(tasks[[1]]$folder)]]
-  rows <- dplyr::bind_rows(lapply(tasks, rows_of))
   plan <- dplyr::bind_rows(lapply(tasks, `[[`, "row"))
   seed <- seeds_of(study$name, tasks[[1]]$group, 0)
   table <- tryCatch(
-    withr::with_seed(seed, study$functions$judge(rows, plan)),
-    error = function(e) paste("judge() failed:", rlang::cnd_message(e))
+    {
+      rows <- dplyr::bind_rows(lapply(tasks, rows_of))
+      withr::with_seed(seed, study$functions$judge(rows, plan))
+    },
+    error = identity
   )
-  if (is.character(table)) return(list(problem = table))
+  if (inherits(table, "error")) {
+    return(list(problem = paste("judge() failed:", rlang::cnd_message(table))))
+  }
+  if (!is.data.frame(table)) return(list(problem = "judge() did not return a data frame"))
   usable <- c(table$mcse, table$target)
   if (NROW(table) == 0 || length(usable) != 2 * nrow(table) || !all(is.finite(usable)) ||
         any(table$target <= 0)) {
@@ -217,7 +222,7 @@ batches_missing <- function(run, id) {
 }
 
 ## A batch is back: save it, and if it was its group's last, take the next step
-take_back <- function(run, back, stopping) {
+take_back <- function(run, back) {
   batch <- run$running[[back$id]]
   run$running[[back$id]] <- NULL
   aside <- function() startsWith(run$status[[batch$group]]$state, "set aside")
@@ -228,7 +233,7 @@ take_back <- function(run, back, stopping) {
     if (batch$lost >= run$settings$max_lost && !aside()) {
       set_aside(run, batch$group, paste("a batch was lost", batch$lost, "times"))
     }
-    if (!stopping && !aside()) run$queue <- c(list(batch), run$queue)
+    if (!aside()) run$queue <- c(list(batch), run$queue)
     return(invisible())
   }
 
@@ -239,7 +244,7 @@ take_back <- function(run, back, stopping) {
     set_aside(run, batch$group, "too many datasets failed")
   }
   groups_out <- vapply(c(run$queue, run$running), `[[`, "", "group")
-  if (!stopping && !aside() && !batch$group %in% groups_out) next_step(run, batch$group)
+  if (!aside() && !batch$group %in% groups_out) next_step(run, batch$group)
   write_progress(run)
 }
 

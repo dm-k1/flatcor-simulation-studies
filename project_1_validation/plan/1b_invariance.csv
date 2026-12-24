@@ -1,0 +1,5 @@
+prior,k,n,stop,first,batch,max_mcse_change_in_log_bf
+independent_partial_r,3,60,mcse,50,5,0.0486
+joint_partial_r,3,60,mcse,50,5,0.0486
+flat_r,3,60,mcse,50,5,0.0486
+flat_r_squared,3,60,mcse,50,5,0.0486

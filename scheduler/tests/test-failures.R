@@ -47,6 +47,35 @@ test_that("failed datasets are run again only when asked", {
   expect_equal(quiet_run(plan)$failed, 0)
 })
 
+test_that("results that do not fit in one table are saved, and only their group is set aside", {
+  code <- sub("value = draw(design$n)", paste(
+    "value = if (design$n == 1 && dataset == 3) 'text' else draw(design$n)"
+  ), fake_code, fixed = TRUE)
+  plan <- fake_project(code = code)
+  progress <- quiet_run(plan)
+  expect_match(progress$status[1], "set aside: judge.. failed: .*combine")
+  expect_identical(progress$status[2], "done")
+  expect_length(read_batch(plan, "n1", 1)$rows, 5)
+})
+
+test_that("a study cannot use the names of the columns the scheduler adds", {
+  code <- sub("data.frame(n", "data.frame(dataset = 'iris', n", fake_code, fixed = TRUE)
+  plan <- fake_project(code = code)
+  expect_match(quiet_run(plan)$status, "too many datasets failed")
+  expect_match(read_batch(plan, "n1", 1)$datasets$error, "the scheduler adds these")
+  # without any result, the study can still be read
+  expect_equal(nrow(suppressWarnings(read_results(plan))), 0)
+})
+
+test_that("a task whose folder was deleted starts again from its first datasets", {
+  plan <- fake_project()
+  quiet_run(plan)
+  unlink(file.path(project_of(plan), "batches", "fake", c("n1", "n2")), recursive = TRUE)
+  write_code(project_of(plan), paste(fake_code, "
+    judge <- function(rows, plan) data.frame(mcse = 0, target = 1)"))
+  expect_equal(quiet_run(plan)$asked_for, c(10, 10))
+})
+
 test_that("a judge() that fails or gives no MCSE never counts as done", {
   judge_is <- function(body) {
     code <- paste(fake_code, "\njudge <- function(rows, plan)", body)
@@ -55,6 +84,7 @@ test_that("a judge() that fails or gives no MCSE never counts as done", {
   expect_match(judge_is("stop('oops')"), "judge.. failed: oops")
   expect_match(judge_is("data.frame(mcse = NA_real_, target = 1)"), "no usable")
   expect_match(judge_is("data.frame(mcse = 1)"), "no usable")
+  expect_match(judge_is("0.1"), "did not return a data frame")
   expect_match(judge_is("data.frame(mcse = numeric(), target = numeric())"), "no usable")
 })
 

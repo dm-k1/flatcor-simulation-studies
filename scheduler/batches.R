@@ -31,6 +31,8 @@ run_datasets <- function(run_one, design, datasets, seeds) {
       error <- rlang::cnd_message(rows)
     } else if (!is.data.frame(rows)) {
       error <- "run_one() did not return a data frame"
+    } else if (any(c("dataset", "task") %in% names(rows))) {
+      error <- "run_one() returned a column `dataset` or `task`: the scheduler adds these"
     } else {
       rows$dataset <- rep(dataset, nrow(rows))
     }
@@ -38,8 +40,10 @@ run_datasets <- function(run_one, design, datasets, seeds) {
     list(rows = if (is.na(error)) rows, info = data.frame(dataset, seed, seconds, error))
   }
   results <- Map(run_dataset, datasets, seeds)
+  rows <- lapply(results, `[[`, "rows")
   list(
-    rows = dplyr::bind_rows(lapply(results, `[[`, "rows")),
+    # results that do not fit in one table are saved as they are: judging reports it
+    rows = tryCatch(dplyr::bind_rows(rows), error = function(e) rows),
     datasets = dplyr::bind_rows(lapply(results, `[[`, "info"))
   )
 }
@@ -91,7 +95,8 @@ open_study <- function(plan_file, retry_failed = FALSE) {
   tasks <- lapply(seq_len(nrow(plan)), function(i) {
     row <- plan[i, ]
     inside <- row$stop == "inside"
-    before <- if (row$stop == "mcse") asked$datasets[match(row$task, asked$task)]
+    started <- length(batch_files(file.path(folder, row$task))) > 0
+    before <- if (row$stop == "mcse" && started) asked$datasets[match(row$task, asked$task)]
     together <- row[["judged_together"]]
     task <- list(
       name = row$task, study = name, folder = file.path(folder, row$task), row = row,
@@ -134,6 +139,7 @@ datasets_missing <- function(task) setdiff(datasets_used(task), task$datasets$da
 
 rows_of <- function(task) {
   rows <- dplyr::bind_rows(lapply(batch_files(task$folder), function(file) readRDS(file)$rows))
+  if (nrow(rows) == 0) return(NULL)
   rows <- rows[rows$dataset %in% datasets_used(task), ]
   rows <- rows[order(rows$dataset), ]
   rows$task <- rep(task$name, nrow(rows))

@@ -31,6 +31,7 @@ check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
   if (!all(c("stop", "first") %in% names(plan))) wrong("needs the columns `stop` and `first`")
   if (nrow(plan) == 0) wrong("has no rows")
+  if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
   if (!all(plan$stop %in% c("mcse", "count", "inside"))) {
     wrong("`stop` must be mcse, count or inside")
   }
@@ -39,6 +40,8 @@ check_plan <- function(plan, file) {
   if (nrow(sizes) > 0 && (length(sizes) < 2 || !all(whole))) {
     wrong("`first` and `batch` must be whole numbers, 1 or more")
   }
+  stops <- tapply(plan$stop, plan[["judged_together"]] %||% plan$stop, unique, simplify = FALSE)
+  if (any(lengths(stops) > 1)) wrong("tasks judged together need the same `stop`")
 }
 
 ## The design of a row, without its blank cells, so a new column for other rows
