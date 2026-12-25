@@ -6,7 +6,9 @@
 ##    1. an ordinary dataset, and the same in other units and in
 ##       another coding                                         ordinary_regression()
 ##    2. the Bayes factors of all versions                      analyse()
-##    3. how much they change: expected 0 for every dataset     summarise_study()
+##    3. how much they change, per dataset                      changes_of()
+##    4. enough datasets to know the size of the changes        mcse_of_sd()
+##    5. the changes: expected 0 for every dataset              summarise_study()
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
@@ -76,29 +78,47 @@ analyse <- function(data, design, dataset) {
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Not measured: 51 datasets give the SD of the changes to about 10%, whatever it is
-## (`precision_measure` is none; plan/README.md)
+## Of the SD of the changes, as a share of that SD, per kind of change
+## (`precision_measure` in the plan)
+mcse_of_sd <- function(rows) {
+  changes <- changes_of(rows)
+  vapply(split(changes$change, paste(changes$bayes_factor, changes$version)), relative_mcse, 1)
+}
+
+## The usual standard error of an SD, divided by the SD. It takes the kurtosis from the
+## data, because a few large changes make an SD less certain.
+relative_mcse <- function(x) {
+  centred <- x - mean(x)
+  kurtosis <- mean(centred^4) / mean(centred^2)^2
+  sqrt((kurtosis - 1) / (4 * length(x)))
+}
+
+## Per dataset: the log Bayes factor of a changed version minus that of the original
+changes_of <- function(rows) {
+  original <- rows |>
+    filter(version == "original") |>
+    select(method, dataset, bayes_factor, original = log_bf)
+  rows |>
+    filter(version != "original") |>
+    inner_join(original, by = c("method", "dataset", "bayes_factor")) |>
+    mutate(change = log_bf - original)
+}
 
 
 ## ---- The results tables ----------------------------------------------------------------
 
-## The change in the log Bayes factor of one dataset, over the datasets: its mean, and
-## its size (the SD and the largest one), because changes up and down cancel out in a
-## mean. All that can change it is the noise of the draws and of bridge sampling.
+## The changes over the datasets: their mean, and their size (the SD and the largest one),
+## because changes up and down cancel out in a mean. All that can change a Bayes factor
+## is the noise of the draws and of bridge sampling.
 summarise_study <- function(rows) {
-  original <- rows |>
-    filter(version == "original") |>
-    select(method, dataset, bayes_factor, original = log_bf)
-  changes <- rows |>
-    filter(version != "original") |>
-    inner_join(original, by = c("method", "dataset", "bayes_factor")) |>
-    mutate(change = log_bf - original) |>
+  changes <- changes_of(rows) |>
     group_by(method, bayes_factor, version) |>
     summarise(
       datasets = n(), quantity = "mean change in log BF", expected = 0,
       estimate = mean(change), mcse = sd(change) / sqrt(n()),
       distance_in_mcse = (estimate - expected) / mcse,
-      sd_of_change = sd(change), largest_change = max(abs(change)), .groups = "drop"
+      sd_of_change = sd(change), relative_mcse_of_sd = relative_mcse(change),
+      largest_change = max(abs(change)), .groups = "drop"
     )
   list(changes = changes)
 }

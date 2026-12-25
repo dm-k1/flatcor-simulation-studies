@@ -2,9 +2,12 @@
 ##  Study 2a: is the posterior computed correctly?
 ##  What is expected and why: docs/validation_tests.md, study 2a
 ##
-##  Simulation-based calibration. The plan (plan/2a_posterior.csv) has a row per
-##  prior and size. Every dataset has its true values drawn from the prior; the
-##  rank of a true value among its posterior draws should then be uniform.
+##  Simulation-based calibration. A row of the plan (plan/2a_posterior.csv) is one
+##  prior and size.
+##    1. true values drawn from the prior, and data from them     from_prior()
+##    2. the posterior, and the rank of each true value in it     analyse()
+##    3. enough datasets to know the mean rank                    mcse_of_rank()
+##    4. ranks spread evenly from 0 to 99?                        summarise_study()
 ## =====================================================================
 library(flatcor)
 library(dplyr)
@@ -12,7 +15,6 @@ library(dplyr)
 source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/summaries.R", local = TRUE)
 
 draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
@@ -40,13 +42,11 @@ analyse <- function(data, design, dataset) {
   ranked <- ranked[-nrow(ranked), ] # 99 draws: ranks 0 to 99, an even number of them
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
 
-  chains <- sampler_by_chain(fit)
-  bind_cols(
-    tibble(
-      seed, true_value = unname(truth), rank = as.vector(ranks),
-      max_rank = attr(ranks, "max_rank"), divergent = chains$divergent, chains = list(chains)
-    ),
-    summary_of_draws(posterior)
+  tibble(
+    seed,
+    variable = names(truth), true_value = unname(truth), rank = as.vector(ranks),
+    ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
+    divergent = sampler_by_chain(fit)$divergent
   )
 }
 
@@ -62,44 +62,33 @@ fit_model <- function(formula, data, prior, seed) {
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Not measured: how much a rank varies is known beforehand, so the number of
-## datasets is fixed (`precision_measure` is none; plan/README.md)
+## Of the mean rank, per variable (`precision_measure` in the plan). If the posterior is
+## right this is known beforehand, 0.2915 / sqrt(datasets), so every task stops close to
+## the same number (plan/README.md).
+mcse_of_rank <- function(rows) {
+  vapply(split(scaled(rows$rank), rows$variable), function(x) sd(x) / sqrt(length(x)), 1)
+}
+
+## Ranks from 0 to 99 as a number from 0 to 1
+scaled <- function(rank) rank / 99
 
 
 ## ---- The results tables ----------------------------------------------------------------
 
+## The ranks of a variable against evenly spread ones. A mean away from 0.5: the estimates
+## are too high or too low. An SD too large: the posterior is too narrow; too small: too wide.
 summarise_study <- function(rows) {
+  even <- scaled(0:99)
+  even_sd <- sqrt(mean((even - 0.5)^2))
+  even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
   ranks <- rows |>
     group_by(method, k, n, variable) |>
-    group_modify(~ rank_summaries(.x$rank, .x$max_rank[1])) |>
-    ungroup() |>
+    reframe(
+      datasets = n(), divergent = sum(divergent), lowest_ess = min(ess),
+      quantity = c("mean rank", "SD of the ranks"), expected = c(0.5, even_sd),
+      estimate = c(mean(scaled(rank)), sd(scaled(rank))),
+      mcse = c(sd(scaled(rank)), even_sd * sqrt((even_kurtosis - 1) / 4)) / sqrt(datasets)
+    ) |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
-  list(
-    ranks = ranks,
-    beyond_reference = beyond_reference(ranks),
-    divergences = rows |>
-      distinct(method, k, n, dataset, divergent) |>
-      group_by(method, k, n) |>
-      summarise(
-        fits = n(), fits_with_divergences = sum(divergent > 0),
-        divergent_transitions = sum(divergent), .groups = "drop"
-      )
-  )
-}
-
-## Ranks scaled to 0-1: their mean and SD against a uniform rank's, and a
-## chi-square over 20 bins (expected 19, its SD under uniformity as the MCSE)
-rank_summaries <- function(rank, max_rank) {
-  scaled <- rank / max_rank
-  fits <- length(scaled)
-  uniform_sd <- sqrt(((max_rank + 1)^2 - 1) / 12) / max_rank
-  bins <- table(cut(scaled, breaks = seq(0, 1, length.out = 21), include.lowest = TRUE))
-  tibble(
-    quantity = c("mean scaled rank", "SD of the scaled rank", "chi-square over 20 rank bins"),
-    expected = c(0.5, uniform_sd, 19),
-    estimate = c(mean(scaled), sd(scaled), sum((bins - fits / 20)^2 / (fits / 20))),
-    mcse = c(
-      uniform_sd / sqrt(fits), sqrt((1 / 80 - 1 / 144) / (4 / 12 * fits)), sqrt(2 * 19)
-    )
-  )
+  list(ranks = ranks)
 }

@@ -1,5 +1,5 @@
 data,method,k,n,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
-ordinary_regression,independent_partial_r,3,60,none,,,51,5,
-ordinary_regression,joint_partial_r,3,60,none,,,51,5,
-ordinary_regression,flat_r,3,60,none,,,51,5,
-ordinary_regression,flat_r_squared,3,60,none,,,51,5,
+ordinary_regression,independent_partial_r,3,60,mcse_of_sd,0.1,square_root,50,5,
+ordinary_regression,joint_partial_r,3,60,mcse_of_sd,0.1,square_root,50,5,
+ordinary_regression,flat_r,3,60,mcse_of_sd,0.1,square_root,50,5,
+ordinary_regression,flat_r_squared,3,60,mcse_of_sd,0.1,square_root,50,5,

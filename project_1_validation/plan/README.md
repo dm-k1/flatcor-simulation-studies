@@ -26,8 +26,8 @@ There are two ways to have enough:
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
 | 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
-| 1b invariance | the size of the changes is known to 10% | derived | 51 datasets |
-| 2a posterior | a mean rank that is 10% off would show | derived | 131 datasets |
+| 1b invariance | the size of the changes is known well enough | estimated | MCSE of their SD ≤ 10% of that SD, from 50 datasets |
+| 2a posterior | a mean rank that is 5% off would show | estimated | MCSE ≤ 0.01275, from 500 datasets |
 | 2b estimation | coverage is known to 1%, bias and prediction error to 10% | both | 475 datasets, then MCSE ≤ 0.01, 0.051 and 0.051 |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
 | 3a, part B | a reported error that is 10% off would show | estimated | MCSE ≤ 0.051, from 50 datasets of 5 runs |
@@ -42,7 +42,8 @@ For an MCSE we first choose Δ, the smallest deviation that should show. An esti
 MCSEs of its true value in 95% of cases, so the MCSE must be at most **Δ / 1.96**.
 
 Δ is a choice. Here it is 10% of the expected value, a common limit for the bias in
-simulation studies, at the loose end (5% is the stricter one). The reasons and references:
+simulation studies, at the loose end (5% is the stricter one). 2a uses the 5%, because
+its fits take only a second. The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
 An MCSE shrinks with the square root of the number of datasets. So the `sample_size_rule` is
@@ -87,27 +88,40 @@ runs. The results give every check's own gap next to what chance explains.
 </details>
 
 <details>
-<summary><b>1b: 51 datasets</b> (derived)</summary>
+<summary><b>1b: the MCSE of the SD of the changes, at most 10%</b> (estimated)</summary>
 
 The Bayes factor should not change at all for any dataset, so what counts is the size of the
-changes: their SD. How precisely an SD is known depends only on the number of datasets (for
-changes that are roughly normal), not on the SD itself:
+changes: their SD. The MCSE of an SD, as a share of that SD, is
 
-    relative error of an SD = 1 / sqrt(2 (n - 1)) = 0.1        n = 1 + 1 / (2 * 0.1^2) = 51
+    sqrt((kurtosis - 1) / (4 n))
 
-The 10% is our choice, the same share as in the other studies. The mean change is far more
-precise than needed with 51 datasets.
+- For normally distributed changes the kurtosis is 3, and 10% takes 50 datasets. A few larger
+  changes give a higher kurtosis, and then it takes more. So the kurtosis is measured. In the
+  data of an earlier full run, 50 datasets gave 8% to 13.5%; the last one would need about 90.
+- It has to be at most 10% for each kind of change: rescaled or recoded, and for *x*₁.
+- **Here the MCSE itself is 10%, not 10% / 1.96**, so the 95% margin is about 20% of the SD. The question
+  is only how large the changes are, roughly, next to a change that would matter. The stricter
+  target would take about 200 datasets or more per prior, and these fits are slow.
+
+The mean change is far more precise than needed with this many datasets.
 </details>
 
 <details>
-<summary><b>2a: 131 datasets</b> (derived)</summary>
+<summary><b>2a: the MCSE of the mean rank</b> (estimated, but known beforehand)</summary>
 
-If the posterior is right, the scaled ranks are uniform from 0 to 1. Then their mean is 1/2 and
-their SD is known: 0.2915 for ranks 0 to 99. With delta = 10% of 1/2 = 0.05:
+If the posterior is right, every rank from 0 to 99 is equally likely. Scaled to 0–1 their mean is
+0.5 and their SD 0.2915. We want to know the mean rank to within delta = 5% of 0.5 = 0.025, so
+between 0.475 and 0.525. That is a margin around the middle, not a coverage. The MCSE must then
+be at most 0.025 / 1.96 = 0.01275.
 
-    n = (1.96 * 0.2915 / 0.05)^2 = 130.6, so 131 datasets
+Because that SD is known, so is the number of datasets:
 
-The SD of the ranks needs fewer (76).
+    n = (0.2915 / 0.01275)^2 = 523
+
+So a fixed number would do. The MCSE is measured from the ranks all the same, to keep the study
+like the others. It has to be small enough for each of the three variables. Their SDs differ a
+little by chance, so a task stops close to 523, not exactly there. A task that stops far from it has
+ranks that are not spread evenly, which the results table shows too.
 </details>
 
 <details>

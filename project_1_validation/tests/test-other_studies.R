@@ -103,11 +103,26 @@ test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior
   expect_equal(study$share_of_beta(4, 8)(at), punif(at, -1, 1), tolerance = 1e-4)
 })
 
-test_that("2a: uniform ranks give the expected mean and SD", {
+test_that("2a: evenly spread ranks are as expected, and stop at about 523 datasets", {
   study <- open_plan("2a_posterior")$study
-  ranks <- study$rank_summaries(rep(0:99, 2), 99)
-  expect_equal(ranks$estimate[1:2], ranks$expected[1:2], tolerance = 0.01)
-  expect_equal(ranks$estimate[3], 0)
+  table <- function(rank) {
+    study$summarise_study(data.frame(
+      method = "flat_r", k = 3, n = 50, variable = "sigma", rank, divergent = 0, ess = 500
+    ))$ranks
+  }
+  even <- table(rep(0:99, 5))
+  expect_equal(even$quantity, c("mean rank", "SD of the ranks"))
+  expect_equal(even$estimate, even$expected, tolerance = 0.01)
+  # the MCSE of the SD, against the SDs of many sets of even ranks
+  sds <- withr::with_seed(1, replicate(4000, sd(sample(0:99, 500, replace = TRUE) / 99)))
+  expect_equal(even$mcse[2], sd(sds), tolerance = 0.05)
+  # too high, and a posterior that is too narrow
+  expect_gt(table(rep(20:99, 5))$distance_in_mcse[1], 5)
+  expect_gt(table(rep(c(0:30, 69:99), 5))$distance_in_mcse[2], 5)
+
+  rows <- data.frame(rank = rep(0:99, 5), variable = "sigma")
+  now <- study$mcse_of_rank(rows)[["sigma"]]
+  expect_equal(ceiling(sample_size_rules$square_root(now, 0.01275, 500)), 523, tolerance = 0.005)
 })
 
 test_that("2b: each measure has its own target", {

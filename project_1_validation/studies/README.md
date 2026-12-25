@@ -8,7 +8,7 @@ What each study does, in plain words. For the exact design and the references, s
 |---|---|
 | [1a](#1a-does-flatcor-draw-the-prior-it-claims) | Does flatcor draw the prior it claims? |
 | [1b](#1b-does-the-bayes-factor-stay-the-same-in-other-units) | Does the Bayes factor stay the same in other units? |
-| 2a | Is the posterior computed correctly? |
+| [2a](#2a-is-the-posterior-computed-correctly) | Is the posterior computed correctly? |
 | 2b | How close are the estimates to a known truth? |
 | 3a | Are the Bayes factors right? |
 | 3b | Do the Bayes factors meet the criteria for default priors? |
@@ -54,9 +54,30 @@ Whether height is measured in metres or in centimetres should not change the evi
    *x*₁ against without it, for the original and the rescaled one. After recoding, *x*₁ is
    something else.
 4. **Subtract:** the log Bayes factor of the copy minus that of the original.
-5. **Repeat for 51 datasets,** and look at the mean change and at the size of the changes. The
+5. **Repeat until the size of the changes is known well enough,** which takes 50 datasets or more
+   for each prior. Then look at the mean change and at the size of the changes. The
    size matters because changes up and down cancel out in a mean.
 
 **It is fine when** the mean change is 0, given its MCSE, and the changes are small: .095 would be a
 Bayes factor that is 10% off. They are never exactly 0, because every Bayes factor is an estimate
 with some noise.
+
+## 2a. Is the posterior computed correctly?
+
+When flatcor combines the prior with data, is the answer right? Nobody knows the right answer for
+a given dataset, so we make the truth ourselves (simulation-based calibration).
+
+1. **Draw a truth from the prior:** slopes, intercept and noise. Make a dataset with it.
+2. **Let flatcor analyse that dataset.** Of its 1,000 posterior draws we keep 99, spaced out so
+   that they are nearly independent.
+3. **Find the rank of the truth:** how many of the 99 draws are below it? That is done for *R*²,
+   the slope of *x*₁ and the noise SD.
+4. **Repeat until the mean rank is known well enough,** which takes about 523 datasets for each
+   prior and size.
+5. **Look at all ranks together.** If the posterior is right, every rank from 0 to 99 is equally
+   likely. It is like checking a confidence interval, which should contain the truth in 95% of
+   datasets, but for all levels at once.
+
+**It is fine when** the mean rank is 0.5 and the SD of the ranks is 0.2915, given their MCSEs. A mean
+rank that differs: the estimates are too high or too low. An SD that is too large: the posterior is too
+narrow, so too certain. Too small: it is too wide.
