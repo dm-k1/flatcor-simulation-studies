@@ -103,34 +103,91 @@ test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior
   expect_equal(study$share_of_beta(4, 8)(at), punif(at, -1, 1), tolerance = 1e-4)
 })
 
-test_that("2a: uniform ranks give the expected mean and SD", {
+test_that("2a: evenly spread ranks are as expected, and stop at about 523 datasets", {
   study <- open_plan("2a_posterior")$study
-  ranks <- study$rank_summaries(rep(0:99, 2), 99)
-  expect_equal(ranks$estimate[1:2], ranks$expected[1:2], tolerance = 0.01)
-  expect_equal(ranks$estimate[3], 0)
+  table <- function(rank) {
+    study$summarise_study(data.frame(
+      method = "flat_r", k = 3, n = 50, variable = "sigma", rank, divergent = 0, ess = 500
+    ))$ranks
+  }
+  even <- table(rep(0:99, 5))
+  expect_equal(even$quantity, c("mean rank", "SD of the ranks"))
+  expect_equal(even$estimate, even$expected, tolerance = 0.01)
+  # the MCSE of the SD, against the SDs of many sets of even ranks
+  sds <- withr::with_seed(1, replicate(4000, sd(sample(0:99, 500, replace = TRUE) / 99)))
+  expect_equal(even$mcse[2], sd(sds), tolerance = 0.05)
+  # too high, and a posterior that is too narrow
+  expect_gt(table(rep(20:99, 5))$distance_in_mcse[1], 5)
+  expect_gt(table(rep(c(0:30, 69:99), 5))$distance_in_mcse[2], 5)
+
+  rows <- data.frame(rank = rep(0:99, 5), variable = "sigma")
+  now <- study$mcse_of_rank(rows)[["sigma"]]
+  expect_equal(ceiling(sample_size_rules$square_root(now, 0.01275, 500)), 523, tolerance = 0.005)
 })
 
-test_that("2b: each measure has its own target", {
+test_that("2b: every method is compared with OLS on the same datasets", {
   study <- open_plan("2b_estimation")$study
-  rows <- expand.grid(dataset = 1:20, method = study$methods, stringsAsFactors = FALSE)
-  rows <- cbind(
-    rows, k = 2, n = 50, correlation = 0, others = "sparse", slope_x1 = 0.2,
-    measured_together = "one kind",
-    precision_target_bias = 1, precision_target_coverage = 2, precision_target_prediction = 3
+  rows <- expand.grid(
+    slope = c("x1", "x2"), dataset = 1:20, method = study$methods, stringsAsFactors = FALSE
   )
-  rows$estimate <- 0.2 + rows$dataset / 100
-  rows$lower <- 0
-  rows$upper <- 0.35 # covers 0.2 always
-  rows$prediction_error <- ifelse(rows$method == "OLS", 2, 1) * rows$dataset
-  now <- study$mcse_of_estimates(rows)
-  expect_equal(as.vector(table(now$target)), c(7, 7, 6))
-  expect_true(all(now$precision[now$target == 2] > 0)) # full coverage has an MCSE too
-  table <- study$summarise_study(transform(rows, divergent = 0))$estimates
+  half <- ifelse(rows$method == "OLS", 0.4, 0.1) * rows$dataset / 10 # half an interval's width
+  rows <- transform(
+    rows,
+    k = 2, n = 50, correlation = 0, others = "sparse", truth = 0.2, estimate = 0.3,
+    lower = 0.2 - half, upper = 0.2 + half,
+    prediction_error = ifelse(method == "OLS", 2, 1) * dataset, divergent = 1
+  )
+  table <- study$summarise_study(rows)$estimates
+  of <- function(quantity) table$estimate[startsWith(table$quantity, quantity)]
+  expect_equal(of("interval score"), rep(0.25, 6))
+  expect_equal(of("interval width"), rep(0.25, 6))
+  expect_equal(of("prediction error"), rep(0.5, 6))
+  expect_equal(of("bias"), rep(0.5, 7))
+  expect_equal(of("coverage"), rep(1, 7))
+  expect_true(all(table$mcse[startsWith(table$quantity, "coverage")] > 0)) # not 0
+  expect_equal(unique(table$divergent), 20) # per fit, not per slope
+  expect_length(study$mcse_of_score(rows), 6)
   # a dataset that one method could not fit is left out of the comparison
   fewer <- rows[!(rows$method == "OLS" & rows$dataset == 3), ]
-  ratios <- study$mcse_of_estimates(transform(fewer, prediction_error = prediction_error + dataset))
-  expect_true(all(is.finite(ratios$precision)))
-  expect_equal(table$estimate[table$quantity == "prediction error / OLS"], rep(0.5, 6))
+  expect_equal(study$against_ols(study$per_fit(fewer), "width")$estimate, rep(0.25, 6))
+})
+
+test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations", {
+  study <- open_plan("2b_estimation")$study
+  simulated <- function() {
+    shared <- rexp(100)
+    fits <- expand.grid(dataset = 1:100, method = study$methods, stringsAsFactors = FALSE)
+    fits$score <- shared[fits$dataset] * ifelse(fits$method == "OLS", 1, 0.8) + rexp(nrow(fits)) / 2
+    unlist(study$against_ols(fits, "score")[1, c("estimate", "mcse")])
+  }
+  many <- withr::with_seed(1, replicate(500, simulated()))
+  expect_equal(mean(many["mcse", ]), sd(many["estimate", ]), tolerance = 0.1)
+})
+
+test_that("2b: the interval score is the width, plus 40 times the miss", {
+  study <- open_plan("2b_estimation")$study
+  # contains the truth; just below it; far above it
+  expect_equal(study$interval_score(c(0, -0.5, 1), c(1, 0.1, 2), 0.2), c(1, 0.6 + 4, 1 + 32))
+  # the 95% interval itself scores best: a narrower or a wider one is worse
+  truth <- qnorm(ppoints(1e5))
+  scores <- vapply(c(1.6, 1.96, 2.4), function(z) mean(study$interval_score(-z, z, truth)), 1)
+  expect_equal(which.min(scores), 2)
+})
+
+test_that("2b: least squares' score is over all slopes", {
+  opened <- open_plan("2b_estimation")
+  design <- design_of(opened$plan, which(opened$plan$method == "OLS" & opened$plan$k == 10)[1])
+  data <- opened$study$known_slopes(design, 1)
+  rows <- opened$study$analyse(data, design, 1)
+  fit <- lm(data$y ~ data$x)
+  interval <- unname(confint(fit)[-1, ])
+  expect_equal(rows$slope, paste0("x", 1:10))
+  expect_equal(rows$truth, data$slopes)
+  expect_equal(cbind(rows$lower, rows$upper), interval)
+  expect_equal(rows$sd, unname(summary(fit)$coefficients[-1, "Std. Error"]))
+  missed <- pmax(interval[, 1] - data$slopes, data$slopes - interval[, 2], 0)
+  score <- opened$study$per_fit(cbind(rows, method = "OLS", dataset = 1))$interval_score
+  expect_equal(score, mean(interval[, 2] - interval[, 1] + 40 * missed))
 })
 
 test_that("3a: half the datasets of part A lack x1, and the spread is that of the runs", {
@@ -141,12 +198,38 @@ test_that("3a: half the datasets of part A lack x1, and the spread is that of th
   expect_equal(vapply(without, `[[`, NA, "without_x1"), odd)
   expect_equal(vapply(without, function(data) data$slopes[[1]] == 0, NA), odd)
 
-  rows <- expand.grid(run = 1:5, dataset = 1:50, method = "flat_r", k = 3, n = 50, runs = 5)
+  # every dataset has the same noise, twice what is reported: known exactly
+  rows <- expand.grid(run = 1:5, dataset = 1:50)
   rows$log_bf <- rows$dataset + rows$run
   rows$error <- sd(1:5) / 2
-  expect_equal(study$spread_of_runs(rows)$estimate, 2)
-  expect_equal(study$mcse_of_spread(rows), 2 / sqrt(2 * 50 * 4))
-  expect_equal(study$bridge_shortfall(rows), 2)
+  rows$divergent <- 0
+  noise <- study$noise(rows)
+  expect_equal(c(noise$datasets, noise$sd_of_log_bf, noise$times_reported), c(50, sd(1:5), 2))
+  expect_equal(study$mcse_of_spread(rows), 0)
+  # noise that differs between datasets: the MCSE is the spread over many simulations
+  many <- withr::with_seed(1, replicate(1000, {
+    sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
+    rows <- data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
+    c(sqrt(mean(tapply(rows$log_bf, rows$dataset, var))), study$mcse_of_spread(rows))
+  }))
+  expect_equal(mean(many[2, ]), sd(many[1, ]) / mean(many[1, ]), tolerance = 0.1)
+})
+
+test_that("3a: calibration finds right Bayes factors, too high ones and too strong ones", {
+  study <- open_plan("3a_bayes_factors")$study
+  # probabilities of 1/2 on average, and models that follow them
+  right <- withr::with_seed(1, {
+    log_bf <- rnorm(5000, sd = 2)
+    data.frame(log_bf, without_x1 = runif(5000) < plogis(-log_bf), error = 0.01, divergent = 0)
+  })
+  off <- function(rows) {
+    table <- study$calibration(rows)
+    (table$estimate - table$expected) / table$mcse
+  }
+  expect_lt(max(abs(off(right))), 3)
+  expect_lt(off(transform(right, log_bf = log_bf + log(1.5)))[1], -5)
+  expect_lt(off(transform(right, log_bf = 1.5 * log_bf))[2], -5)
+  expect_gt(off(transform(right, log_bf = log_bf / 1.5))[2], 5)
 })
 
 test_that("every plan has the same first columns, and every study the same parts", {

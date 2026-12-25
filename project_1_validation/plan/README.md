@@ -1,5 +1,7 @@
 # The plans, and when each study has enough
 
+What each study does, step by step: [`studies/README.md`](../studies/README.md).
+
 Every CSV here is the plan of one study: a row is a task, and the columns from
 `precision_measure` on say how much to run. What those columns mean:
 [`scheduler/README.md`](../../scheduler/README.md).
@@ -10,7 +12,7 @@ Every plan has the same three blocks:
 |---|---|
 | The same in every study | `data`, `method`, `k` (predictors), `n` |
 | What only this study varies | 1a: `correlation`, `quantity`, `distribution`, `beta_a`. 2b: `correlation`, `others`, `slope_x1`. 3a: `runs`. 3b: `k_small`, `item`, `setting`, `growth`, `r_squared` |
-| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 2b has a target for each of its three measures, and 3b one as a share of the slope |
+| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 3b has a target as a share of the slope |
 
 There are two ways to have enough:
 
@@ -24,15 +26,16 @@ There are two ways to have enough:
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
 | 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
-| 1b invariance | a change of 10% in the Bayes factor would show | estimated | MCSE ≤ 0.0486, from 50 datasets |
-| 2a posterior | a mean rank that is 10% off would show | derived | 131 datasets |
-| 2b estimation | coverage is known to 1%, bias and prediction error to 10% | both | 475 datasets, then MCSE ≤ 0.01, 0.051 and 0.051 |
+| 1b invariance | the size of the changes is known well enough | estimated | MCSE of their SD ≤ 10% of that SD, from 50 datasets |
+| 2a posterior | a mean rank that is 5% off would show | estimated | MCSE ≤ 0.01275, from 500 datasets |
+| 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
-| 3a, part B | a reported error that is 10% off would show | estimated | MCSE ≤ 0.051, from 50 datasets of 5 runs |
-| 3b.1, 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
+| 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
+| 3b.1 | a Bayes factor that is 10% off would show | estimated | MCSE ≤ 0.0486, from 20 datasets |
+| 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
 | 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
-| 3b.6, 3b.8, 3b.9 | the slope is known to 10% | estimated | MCSE ≤ 5.1% of the slope, from 50 datasets per *n* |
-| 3b.7 | as 1a, for two sets of draws | derived | 26,569 independent draws each; no fits, so no rows |
+| 3b.6, 3b.8, 3b.9 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 datasets per *n* |
+| 3b.7 | as 1a, for two sets of draws | derived | 1 sample of predictors, 26,569 independent draws each |
 
 ## Where a target comes from
 
@@ -40,7 +43,8 @@ For an MCSE we first choose Δ, the smallest deviation that should show. An esti
 MCSEs of its true value in 95% of cases, so the MCSE must be at most **Δ / 1.96**.
 
 Δ is a choice. Here it is 10% of the expected value, a common limit for the bias in
-simulation studies, at the loose end (5% is the stricter one). The reasons and references:
+simulation studies, at the loose end (5% is the stricter one). 2a and 2b
+use the 5%, for the reasons below. The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
 An MCSE shrinks with the square root of the number of datasets. So the `sample_size_rule` is
@@ -85,55 +89,86 @@ runs. The results give every check's own gap next to what chance explains.
 </details>
 
 <details>
-<summary><b>1b: MCSE at most 0.0486</b> (estimated)</summary>
+<summary><b>1b: the MCSE of the SD of the changes, at most 10%</b> (estimated)</summary>
 
-The change in the log Bayes factor should be 0. A Bayes factor that is 10% off should show:
+The Bayes factor should not change at all for any dataset, so what counts is the size of the
+changes: their SD. The MCSE of an SD, as a share of that SD, is
 
-    delta = log(1.1) = 0.0953        target = 0.0953 / 1.96 = 0.0486
+    sqrt((kurtosis - 1) / (4 n))
 
-The change is only noise of the bridge sampling, whose size we do not know beforehand.
+- For normally distributed changes the kurtosis is 3, and 10% takes 50 datasets. A few larger
+  changes give a higher kurtosis, and then it takes more. So the kurtosis is measured. In the
+  data of an earlier full run, 50 datasets gave 8% to 13.5%; the last one would need about 90.
+- It has to be at most 10% for each kind of change: rescaled or recoded, and for *x*₁.
+- **Here the MCSE itself is 10%, not 10% / 1.96**, so the 95% margin is about 20% of the SD. The question
+  is only how large the changes are, roughly, next to a change that would matter. The stricter
+  target would take about 200 datasets or more per prior, and these fits are slow.
+
+The mean change is far more precise than needed with this many datasets.
 </details>
 
 <details>
-<summary><b>2a: 131 datasets</b> (derived)</summary>
+<summary><b>2a: the MCSE of the mean rank</b> (estimated, but known beforehand)</summary>
 
-If the posterior is right, the scaled ranks are uniform from 0 to 1. Then their mean is 1/2 and
-their SD is known: 0.2915 for ranks 0 to 99. With delta = 10% of 1/2 = 0.05:
+If the posterior is right, every rank from 0 to 99 is equally likely. Scaled to 0–1 their mean is
+0.5 and their SD 0.2915. We want to know the mean rank to within delta = 5% of 0.5 = 0.025, so
+between 0.475 and 0.525. That is a margin around the middle, not a coverage. It is 5% and not the
+10% of the other studies because these fits take only a second. The MCSE must then
+be at most 0.025 / 1.96 = 0.01275.
 
-    n = (1.96 * 0.2915 / 0.05)^2 = 130.6, so 131 datasets
+Because that SD is known, so is the number of datasets:
 
-The SD of the ranks needs fewer (76).
+    n = (0.2915 / 0.01275)^2 = 523
+
+So a fixed number would do. The MCSE is measured from the ranks all the same, to keep the study
+like the others. It has to be small enough for each of the three variables. Their SDs differ a
+little by chance, so a task stops close to 523, not exactly there. A task that stops far from it has
+ranks that are not spread evenly, which the results table shows too.
 </details>
 
 <details>
-<summary><b>2b: 475 datasets, then three targets</b> (both)</summary>
+<summary><b>2b: the MCSE of the interval score, from 475 datasets</b> (estimated)</summary>
 
-- **Coverage** of the 95% interval: an MCSE of 0.01, a common convention. If the coverage is
-  .95, that takes .95 × .05 / 0.01² = 475 datasets. So every task starts there.
-- **Bias** of *x*₁, as a share of its true slope: delta = 0.1, target 0.1 / 1.96 = 0.051.
-- **Prediction error** as a share of that of least squares: the same, 0.051.
+The main result is each method's interval score as a share of that of least squares (OLS). Its
+MCSE is measured, and the method that is furthest from the target decides.
 
-How much the last two vary is not known beforehand, so they are measured. The seven
-methods get the same datasets, and the one furthest from its target decides.
+- **Target:** delta = 5% of OLS's score, so 0.05 / 1.96 = 0.0255. The 10% of the other studies would hide
+  too much, because most methods differ from OLS by only 3 to 15%.
+- **It takes few datasets,** because the seven methods get the same ones and most of the noise
+  cancels out. In a pilot with 10 predictors the hardest case needed about 200.
+- **So the starting number is there for the coverage:** an MCSE of 0.01, a common convention.
+  For a coverage of .95 that takes .95 × .05 / 0.01² = 475 datasets. The bias of *x*₁ is then known to
+  about 12% of its slope in the hardest case.
 </details>
 
 <details>
-<summary><b>3a: MCSE at most 0.0255 and 0.051</b> (estimated)</summary>
+<summary><b>3a: MCSE at most 0.0255, and 20% of the noise</b> (estimated)</summary>
 
 - **Part A:** the average posterior probability of the model without *x*₁ should be 1/2.
   Delta = 10% of that = 0.05, target 0.05 / 1.96 = 0.0255.
-- **Part B:** the real spread of repeated Bayes factors divided by the reported error should be
-  1. Delta = 0.1, target 0.1 / 1.96 = 0.051.
+- **Part B:** the SD of repeated log Bayes factors, with an MCSE of at most 20% of that SD. So the 95%
+  margin is about 40%. That is wide, but the question is only how large the noise is, roughly: in an
+  earlier run it was about 1% of the Bayes factor, and 1.4% would change nothing.
+  Some datasets give far more noise than others, so the MCSE is measured from the variances of the
+  datasets. In that run 20% would have taken 4 to 25 datasets per row; 10% up to 100, at
+  five Bayes factors each.
 </details>
 
 <details>
-<summary><b>3b.1 and 3b.2: one dataset</b> (derived)</summary>
+<summary><b>3b.1: a Bayes factor off by 10%</b> (estimated)</summary>
+
+With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0 for every dataset.
+A Bayes factor that is 10% off has a log of 0.095, so the target is 0.095 / 1.96 = 0.0486. These are
+the hardest fits for Stan, because R² is exactly 1, so a row starts with 20 datasets.
+</details>
+
+<details>
+<summary><b>3b.2: one dataset</b> (derived)</summary>
 
 The dataset is made with exactly the R² of its row. For joint flat partial r, flat R and flat R²
 the Bayes factor against the intercept depends on the data only through *n*, *k* and R², so
 another dataset would say the same. For independent flat partial r it also depends on the
-predictors, so there the dataset is one example. What is left is the error of the bridge
-sampling.
+predictors, so there the dataset is one example.
 </details>
 
 <details>
@@ -153,10 +188,12 @@ The rate is a slope over several *n*, so those rows are measured together.
 </details>
 
 <details>
-<summary><b>3b.6, 3b.8 and 3b.9: a tenth of the slope itself</b> (estimated)</summary>
+<summary><b>3b.6, 3b.8 and 3b.9: is the slope positive?</b> (estimated)</summary>
 
-Here only the direction is expected, not a size. So delta is 10% of the slope that is found:
-the target is 0.1 / 1.96 = 0.051 times the slope (`precision_target_share_of_slope`). For a slope near 0 that
-would take endless datasets, so it is never smaller than 0.0255 (`precision_target`), the smallest
-target of 3b.3 to 3b.5.
+Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope
+(`precision_target_share_of_slope`), which puts the slope ten MCSEs from 0. For a slope near 0 that would
+take endless datasets, so the target is never smaller than 0.051 (`precision_target`).
+
+An earlier run asked for half of that. Then flat R² with *k* = *n* / 4 took 4,680 datasets, for a slope of
+0.49 whose sign was clear long before. That one question took more than half of all the time.
 </details>

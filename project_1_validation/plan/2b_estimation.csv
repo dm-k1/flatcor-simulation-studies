@@ -1,113 +1,113 @@
-data,method,k,n,correlation,others,slope_x1,precision_measure,precision_target,sample_size_rule,first,batch,measured_together,precision_target_bias,precision_target_coverage,precision_target_prediction
-known_slopes,independent_partial_r,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,JZS default,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,OLS,2,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,JZS default,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,OLS,10,50,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,JZS default,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,OLS,2,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,JZS default,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,OLS,10,200,0,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,JZS default,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,OLS,2,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,JZS default,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,OLS,10,50,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,JZS default,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,OLS,2,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,JZS default,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,OLS,10,200,0.7,sparse,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 sparse,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,JZS default,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,OLS,2,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,JZS default,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,OLS,10,50,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,JZS default,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,OLS,2,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,JZS default,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,OLS,10,200,0,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,JZS default,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,OLS,2,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,JZS default,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,OLS,10,50,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n50 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,JZS default,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,OLS,2,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k2 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,independent_partial_r,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,joint_partial_r,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,flat_r_squared,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,JZS default,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,Zellner-Siow,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
-known_slopes,OLS,10,200,0.7,dense,0.2,mcse_of_estimates,,square_root,475,25,k10 n200 correlation0.7 dense,0.051,0.01,0.051
+data,method,k,n,correlation,others,slope_x1,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
+known_slopes,independent_partial_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,joint_partial_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,flat_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,flat_r_squared,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,JZS default,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,Zellner-Siow,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,OLS,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
+known_slopes,independent_partial_r,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,joint_partial_r,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,flat_r,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,flat_r_squared,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,JZS default,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,Zellner-Siow,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,OLS,10,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 sparse
+known_slopes,independent_partial_r,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,joint_partial_r,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,flat_r,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,flat_r_squared,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,JZS default,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,Zellner-Siow,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,OLS,2,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 sparse
+known_slopes,independent_partial_r,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,joint_partial_r,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,flat_r,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,flat_r_squared,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,JZS default,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,Zellner-Siow,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,OLS,10,200,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 sparse
+known_slopes,independent_partial_r,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,joint_partial_r,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,flat_r,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,flat_r_squared,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,JZS default,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,Zellner-Siow,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,OLS,2,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 sparse
+known_slopes,independent_partial_r,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,joint_partial_r,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,flat_r,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,flat_r_squared,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,JZS default,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,Zellner-Siow,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,OLS,10,50,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 sparse
+known_slopes,independent_partial_r,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,joint_partial_r,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,flat_r,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,flat_r_squared,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,JZS default,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,Zellner-Siow,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,OLS,2,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 sparse
+known_slopes,independent_partial_r,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,joint_partial_r,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,flat_r,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,flat_r_squared,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,JZS default,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,Zellner-Siow,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,OLS,10,200,0.7,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 sparse
+known_slopes,independent_partial_r,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,joint_partial_r,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,flat_r,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,flat_r_squared,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,JZS default,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,Zellner-Siow,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,OLS,2,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 dense
+known_slopes,independent_partial_r,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,joint_partial_r,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,flat_r,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,flat_r_squared,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,JZS default,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,Zellner-Siow,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,OLS,10,50,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0 dense
+known_slopes,independent_partial_r,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,joint_partial_r,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,flat_r,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,flat_r_squared,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,JZS default,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,Zellner-Siow,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,OLS,2,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0 dense
+known_slopes,independent_partial_r,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,joint_partial_r,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,flat_r,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,flat_r_squared,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,JZS default,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,Zellner-Siow,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,OLS,10,200,0,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0 dense
+known_slopes,independent_partial_r,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,joint_partial_r,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,flat_r,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,flat_r_squared,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,JZS default,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,Zellner-Siow,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,OLS,2,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0.7 dense
+known_slopes,independent_partial_r,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,joint_partial_r,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,flat_r,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,flat_r_squared,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,JZS default,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,Zellner-Siow,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,OLS,10,50,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n50 correlation0.7 dense
+known_slopes,independent_partial_r,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,joint_partial_r,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,flat_r,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,flat_r_squared,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,JZS default,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,Zellner-Siow,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,OLS,2,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n200 correlation0.7 dense
+known_slopes,independent_partial_r,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,joint_partial_r,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,flat_r,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,flat_r_squared,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,JZS default,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,Zellner-Siow,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense
+known_slopes,OLS,10,200,0.7,dense,0.2,mcse_of_score,0.0255,square_root,475,25,k10 n200 correlation0.7 dense

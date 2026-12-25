@@ -11,18 +11,35 @@ test_that("rescaling and recoding keep the model space: the fit stays as good", 
   expect_identical(study$ordinary_regression(design, 1), data)
 })
 
-test_that("the mean change of each comparison, and its MCSE", {
+test_that("the changes are per dataset, and their size shows when their mean is 0", {
   rows <- expand.grid(
     dataset = 1:3, version = c("original", "rescaled", "recoded"),
-    bayes_factor = c("whole", "x1"), stringsAsFactors = FALSE
+    bayes_factor = c("all predictors", "x1"), stringsAsFactors = FALSE
   )
   rows <- rows[!(rows$bayes_factor == "x1" & rows$version == "recoded"), ]
   rows$method <- "flat_r"
-  rows$error <- 0.01
-  # rescaled: 0.1, 0.2, 0.3 more than the original; recoded: the same
-  rows$log_bf <- rows$dataset + ifelse(rows$version == "rescaled", rows$dataset / 10, 0)
-  means <- study$mean_changes(study$changes_of(rows))
-  expect_equal(means$quantity, paste("change in log BF,", c("recoded", "rescaled", "rescaled")))
-  expect_equal(means$estimate, c(0, 0.2, 0.2))
-  expect_equal(study$mcse_of_change(rows), c(0, 0.1, 0.1) / sqrt(3))
+  # rescaled: 0.2 less, the same and 0.2 more than the original; recoded: 0.1 more
+  change <- ifelse(rows$version == "rescaled", (rows$dataset - 2) / 5, 0.1)
+  rows$log_bf <- rows$dataset + ifelse(rows$version == "original", 0, change)
+  changes <- study$summarise_study(rows)$changes
+  expect_equal(paste(changes$bayes_factor, changes$version), c(
+    "all predictors recoded", "all predictors rescaled", "x1 rescaled"
+  ))
+  expect_equal(changes$estimate, c(0.1, 0, 0))
+  expect_equal(changes$sd_of_change, c(0, 0.2, 0.2))
+  expect_equal(changes$largest_change, c(0.1, 0.2, 0.2))
+})
+
+test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
+  measured_and_real <- function(draw) {
+    sets <- withr::with_seed(1, replicate(4000, draw(200)))
+    sds <- apply(sets, 2, sd)
+    c(median(apply(sets, 2, study$relative_mcse)), sd(sds) / mean(sds))
+  }
+  normal <- measured_and_real(rnorm)
+  expect_equal(normal[1], normal[2], tolerance = 0.05)
+  # some larger changes: less certain, and the measure sees it
+  mixed <- measured_and_real(function(n) rnorm(n) * sample(c(1, 2), n, replace = TRUE))
+  expect_equal(mixed[1], mixed[2], tolerance = 0.1)
+  expect_gt(mixed[1], 1.2 * normal[1])
 })
