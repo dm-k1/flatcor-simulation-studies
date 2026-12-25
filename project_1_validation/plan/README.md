@@ -1,5 +1,7 @@
 # The plans, and when each study has enough
 
+What each study does, step by step: [`studies/README.md`](../studies/README.md).
+
 Every CSV here is the plan of one study: a row is a task, and the columns from
 `precision_measure` on say how much to run. What those columns mean:
 [`scheduler/README.md`](../../scheduler/README.md).
@@ -24,7 +26,7 @@ There are two ways to have enough:
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
 | 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
-| 1b invariance | a change of 10% in the Bayes factor would show | estimated | MCSE ≤ 0.0486, from 50 datasets |
+| 1b invariance | the size of the changes is known to 10% | derived | 51 datasets |
 | 2a posterior | a mean rank that is 10% off would show | derived | 131 datasets |
 | 2b estimation | coverage is known to 1%, bias and prediction error to 10% | both | 475 datasets, then MCSE ≤ 0.01, 0.051 and 0.051 |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
@@ -85,13 +87,16 @@ runs. The results give every check's own gap next to what chance explains.
 </details>
 
 <details>
-<summary><b>1b: MCSE at most 0.0486</b> (estimated)</summary>
+<summary><b>1b: 51 datasets</b> (derived)</summary>
 
-The change in the log Bayes factor should be 0. A Bayes factor that is 10% off should show:
+The Bayes factor should not change at all for any dataset, so what counts is the size of the
+changes: their SD. How precisely an SD is known depends only on the number of datasets (for
+changes that are roughly normal), not on the SD itself:
 
-    delta = log(1.1) = 0.0953        target = 0.0953 / 1.96 = 0.0486
+    relative error of an SD = 1 / sqrt(2 (n - 1)) = 0.1        n = 1 + 1 / (2 * 0.1^2) = 51
 
-The change is only noise of the bridge sampling, whose size we do not know beforehand.
+The 10% is our choice, the same share as in the other studies. The mean change is far more
+precise than needed with 51 datasets.
 </details>
 
 <details>

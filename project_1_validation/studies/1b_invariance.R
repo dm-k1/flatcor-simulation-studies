@@ -2,8 +2,11 @@
 ##  Study 1b: is the Bayes factor invariant to units and coding?
 ##  What is expected and why: docs/validation_tests.md, study 1b
 ##
-##  The plan (plan/1b_invariance.csv) has a row per prior. Every dataset is
-##  rescaled and recoded, which should leave its Bayes factors unchanged.
+##  A row of the plan (plan/1b_invariance.csv) is one prior.
+##    1. an ordinary dataset, and the same in other units and in
+##       another coding                                         ordinary_regression()
+##    2. the Bayes factors of all versions                      analyse()
+##    3. how much they change: expected 0 for every dataset     summarise_study()
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
@@ -13,7 +16,6 @@ source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/flatcor.R", local = TRUE)
-source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -51,72 +53,52 @@ recoded <- function(data) {
 
 ## ---- One dataset -----------------------------------------------------------------------
 
-## Five Bayes factors
+## Five Bayes factors: all predictors against none, and x1. After recoding x1 is
+## something else, so that one has no counterpart there.
 analyse <- function(data, design, dataset) {
-  log_bf <- function(version, against, comparison) {
+  log_bf <- function(version, bayes_factor, smaller_model) {
+    seed <- seed_of(paste("fit", bayes_factor, version), design, dataset)
     frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
-    seed <- seed_of(paste("fit", comparison, version), design, dataset)
     bind_cols(
-      tibble(bayes_factor = comparison, version, seed),
-      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$method, seed)
+      tibble(bayes_factor, version, seed),
+      bayes_factor_of(y ~ x1 + x2 + x3, smaller_model, frame, design$method, seed)
     )
   }
-
-  whole <- "whole model against intercept only"
-  term <- "x1: with it against without it"
   bind_rows(
-    log_bf("original", y ~ 1, whole),
-    log_bf("rescaled", y ~ 1, whole),
-    log_bf("recoded", y ~ 1, whole),
-    log_bf("original", y ~ x2 + x3, term),
-    log_bf("rescaled", y ~ x2 + x3, term)
+    log_bf("original", "all predictors", y ~ 1),
+    log_bf("rescaled", "all predictors", y ~ 1),
+    log_bf("recoded", "all predictors", y ~ 1),
+    log_bf("original", "x1", y ~ x2 + x3),
+    log_bf("rescaled", "x1", y ~ x2 + x3)
   )
 }
 
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Per dataset: the log Bayes factor after rescaling or recoding, minus the
-## original one. `mcse`: from bridge sampling's own errors, which are too small:
-## `bridge_shortfall` is the factor that study 3a finds (1: not corrected).
-changes_of <- function(rows, bridge_shortfall = 1) {
-  key <- c("method", "dataset", "bayes_factor")
-  original <- rows[rows$version == "original", c(key, "log_bf", "error")]
-  rows |>
-    filter(version != "original") |>
-    inner_join(original, by = key, suffix = c("", "_original")) |>
-    transmute(
-      method, dataset, bayes_factor,
-      quantity = paste("change in log BF,", version), expected = 0,
-      estimate = log_bf - log_bf_original,
-      mcse = bridge_shortfall * sqrt(error^2 + error_original^2),
-      distance_in_mcse = (estimate - expected) / mcse
-    ) |>
-    arrange(method, dataset, bayes_factor, quantity)
-}
-
-## The mean change. Its MCSE comes from the spread over the datasets, so it holds
-## every source of noise.
-mean_changes <- function(changes) {
-  changes |>
-    group_by(method, bayes_factor, quantity) |>
-    summarise(
-      datasets = n(), expected = 0, mcse = sd(estimate) / sqrt(n()), estimate = mean(estimate),
-      .groups = "drop"
-    ) |>
-    mutate(distance_in_mcse = (estimate - expected) / mcse)
-}
-
-## How precise is each mean change now? (`precision_measure` in the plan)
-mcse_of_change <- function(rows) mean_changes(changes_of(rows))$mcse
+## Not measured: 51 datasets give the SD of the changes to about 10%, whatever it is
+## (`precision_measure` is none; plan/README.md)
 
 
 ## ---- The results tables ----------------------------------------------------------------
 
-summarise_study <- function(rows, bridge_shortfall = 1) {
-  changes <- changes_of(rows, bridge_shortfall)
-  list(
-    mean_changes = mean_changes(changes), changes = changes,
-    beyond_reference = beyond_reference(changes)
-  )
+## The change in the log Bayes factor of one dataset, over the datasets: its mean, and
+## its size (the SD and the largest one), because changes up and down cancel out in a
+## mean. All that can change it is the noise of the draws and of bridge sampling.
+summarise_study <- function(rows) {
+  original <- rows |>
+    filter(version == "original") |>
+    select(method, dataset, bayes_factor, original = log_bf)
+  changes <- rows |>
+    filter(version != "original") |>
+    inner_join(original, by = c("method", "dataset", "bayes_factor")) |>
+    mutate(change = log_bf - original) |>
+    group_by(method, bayes_factor, version) |>
+    summarise(
+      datasets = n(), quantity = "mean change in log BF", expected = 0,
+      estimate = mean(change), mcse = sd(change) / sqrt(n()),
+      distance_in_mcse = (estimate - expected) / mcse,
+      sd_of_change = sd(change), largest_change = max(abs(change)), .groups = "drop"
+    )
+  list(changes = changes)
 }

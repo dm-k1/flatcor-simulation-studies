@@ -21,7 +21,7 @@ Notation: *n* the sample size of one dataset, *k* the number of predictors, *a* 
 
 Where σ is known in advance (coverage, the ranks of 2a), *n*<sub>sim</sub> is computed. Elsewhere it is **measured**, by the classical sequential fixed-width rule (Chow & Robbins, 1965; shown valid for stochastic simulations by Glynn & Whitt, 1992, and for MCMC output by Jones et al., 2006): every cell starts with **50 datasets**, fixed in advance, so that its Monte Carlo SE is estimated from enough datasets (the rule's guard against stopping on a lucky, too small estimate; 50 is our choice, as bootstrap SEs of medians and slopes are unreliable on fewer); when its datasets are done the SE is estimated again; a cell short of its target gets the datasets it is estimated to lack, and the cell **stops as soon as its Monte Carlo SE is at most Δ / 1.96** (`project_1_validation/settings/stopping_rule.R`). Each cell goes its own way: it is judged on its own results as soon as its own datasets are done, and the datasets it lacks start at once, without waiting for the other cells (`engine/workers/scheduler.R`). This changes only when work runs, not what the rule decides: a cell's numbers come from its datasets' names, and its verdict only from its own results. The rule looks only at the Monte Carlo SE, never at the estimate itself, and it is fixed before the run: adapting a simulation's size becomes a questionable practice when it is undisclosed or serves a preferred result (Pawel et al., 2024). The whole run has a budget of 2,500 core hours (about €20). As the run goes, it estimates what it still has to do: every dataset the rule has asked for and not yet run, times what a dataset of its part has cost so far. When what it has spent plus that estimate is more than the budget, the run stops: nothing new starts, and what is finished is kept. It reports what is left per part. The researcher then decides, on that cost alone: raise the budget, or loosen a target (a Δ) and say so, and continue where the run stopped. No study's results are made from cells that have not reached their target. This is written down before the run, as the template of Siepe et al. (2024) asks.
 
-**Monte Carlo errors are measured, never taken from a method's own report** (Koehler et al., 2009; Morris et al., 2019). A quantity averaged over datasets gets the SD of its estimates over those datasets / √*n*<sub>sim</sub> (or a bootstrap, for medians and slopes), which includes every source of noise, bridge sampling's among them. Only a quantity about one given dataset (1b per dataset, 3b.1, 3b.2) needs a method's error: there, bridge sampling's approximate error is multiplied by the factor by which it falls short of the real spread, measured in 3a part B (Gronau et al., 2020, recommend measuring it from repeated runs with fresh posterior draws). 3a part B therefore runs before these quantities are judged.
+**Monte Carlo errors are measured, never taken from a method's own report** (Koehler et al., 2009; Morris et al., 2019). A quantity averaged over datasets gets the SD of its estimates over those datasets / √*n*<sub>sim</sub> (or a bootstrap, for medians and slopes), which includes every source of noise, bridge sampling's among them. Only a quantity about one given dataset (3b.1, 3b.2) needs a method's error: there, bridge sampling's approximate error is multiplied by the factor by which it falls short of the real spread, measured in 3a part B (Gronau et al., 2020, recommend measuring it from repeated runs with fresh posterior draws). 3a part B therefore runs before these quantities are judged.
 
 (Each study also has a batch size: how many datasets form one batch, saved as it finishes. That is bookkeeping for resuming and running in parallel, and changes no result.)
 
@@ -93,10 +93,16 @@ Bayarri et al. (2012): rescaling, shifting or recoding the predictors and the ou
 
 **Design:** prior (4) × change (rescaled: *x*₁ → 100 *x*₁ + 7, *x*₂ → −0.01 *x*₂, *x*₃ → *x*₃ − 50, *y* → 1000 *y* − 3; recoded: *x*₁, *x*₂ → *x*₁ + *x*₂, *x*₁ − *x*₂) × Bayes factor (whole model against intercept only; *x*₁ with against without). Data: the ordinary regression data.
 
-| Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
-|------------|------------|------------|------------|------------|------------|
-| **pooled**: the mean change in log BF over the datasets, per prior, change and Bayes factor | 0 | the prior is built in units of explained variance | SD of the changes over the datasets / √*n*<sub>sim</sub> | .095: the Bayes factor off by 10% (log 1.1) | measured (datasets per prior) |
-| per dataset: the change in log BF | 0 | the same | bridge sampling's approximate errors of both Bayes factors, each × the shortfall factor of 3a part B | — (one dataset; descriptive) | the same |
+*x*₁'s own Bayes factor is not compared after recoding, because *x*₁ is something else there.
+
+**Compared:** per dataset, the log Bayes factor of the changed version minus that of the original. It should be 0 for every dataset: the prior is built in units of explained variance, so only the noise of the draws and of bridge sampling is left. Shown per prior, change and Bayes factor:
+
+| Quantity | Expected | Why |
+|------------|------------|------------|
+| the mean change over the datasets, with MCSE (SD / √*n*<sub>sim</sub>) | 0 | a change in one direction shows here |
+| the size of the changes: their SD and the largest one | as small as the noise; a change of .095 is a Bayes factor 10% off (log 1.1) | changes up and down cancel out in the mean, not here |
+
+**Number of datasets:** 51 per prior, fixed. The SD of the changes is then known to about 10% ([`plan/README.md`](../plan/README.md)).
 
 ------------------------------------------------------------------------
 

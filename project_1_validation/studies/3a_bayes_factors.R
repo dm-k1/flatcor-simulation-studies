@@ -158,8 +158,7 @@ calibration_line <- function(rows) {
     mutate(distance_in_mcse = (estimate - expected) / mcse)
 }
 
-## One factor over every row of part B: studies 1b and 3b correct their
-## reported errors with it
+## One factor over every row of part B: study 3b corrects its reported errors with it
 bridge_shortfall <- function(rows) {
   per_dataset <- rows |>
     group_by(method, k, n, dataset) |>

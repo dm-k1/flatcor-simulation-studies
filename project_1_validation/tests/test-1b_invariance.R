@@ -11,18 +11,21 @@ test_that("rescaling and recoding keep the model space: the fit stays as good", 
   expect_identical(study$ordinary_regression(design, 1), data)
 })
 
-test_that("the mean change of each comparison, and its MCSE", {
+test_that("the changes are per dataset, and their size shows when their mean is 0", {
   rows <- expand.grid(
     dataset = 1:3, version = c("original", "rescaled", "recoded"),
-    bayes_factor = c("whole", "x1"), stringsAsFactors = FALSE
+    bayes_factor = c("all predictors", "x1"), stringsAsFactors = FALSE
   )
   rows <- rows[!(rows$bayes_factor == "x1" & rows$version == "recoded"), ]
   rows$method <- "flat_r"
-  rows$error <- 0.01
-  # rescaled: 0.1, 0.2, 0.3 more than the original; recoded: the same
-  rows$log_bf <- rows$dataset + ifelse(rows$version == "rescaled", rows$dataset / 10, 0)
-  means <- study$mean_changes(study$changes_of(rows))
-  expect_equal(means$quantity, paste("change in log BF,", c("recoded", "rescaled", "rescaled")))
-  expect_equal(means$estimate, c(0, 0.2, 0.2))
-  expect_equal(study$mcse_of_change(rows), c(0, 0.1, 0.1) / sqrt(3))
+  # rescaled: 0.2 less, the same and 0.2 more than the original; recoded: 0.1 more
+  change <- ifelse(rows$version == "rescaled", (rows$dataset - 2) / 5, 0.1)
+  rows$log_bf <- rows$dataset + ifelse(rows$version == "original", 0, change)
+  changes <- study$summarise_study(rows)$changes
+  expect_equal(paste(changes$bayes_factor, changes$version), c(
+    "all predictors recoded", "all predictors rescaled", "x1 rescaled"
+  ))
+  expect_equal(changes$estimate, c(0.1, 0, 0))
+  expect_equal(changes$sd_of_change, c(0, 0.2, 0.2))
+  expect_equal(changes$largest_change, c(0.1, 0.2, 0.2))
 })
