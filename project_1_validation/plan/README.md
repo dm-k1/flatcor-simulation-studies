@@ -1,7 +1,16 @@
 # The plans, and when each study has enough
 
 Every CSV here is the plan of one study: a row is a task, and the columns from
-`precision_measure` on say how much to run. What the columns mean: [`scheduler/README.md`](../../scheduler/README.md).
+`precision_measure` on say how much to run. What those columns mean:
+[`scheduler/README.md`](../../scheduler/README.md).
+
+Every plan has the same three blocks:
+
+| Block | Columns |
+|---|---|
+| The same in every study | `data`, `method`, `k` (predictors), `n` |
+| What only this study varies | 1a: `correlation`, `quantity`, `distribution`, `beta_a`. 2b: `correlation`, `others`, `slope_x1`. 3a: `runs`. 3b: `k_small`, `item`, `setting`, `growth`, `r_squared` |
+| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 2b has a target for each of its three measures, and 3b one as a share of the slope |
 
 There are two ways to have enough:
 

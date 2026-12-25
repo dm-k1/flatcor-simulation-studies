@@ -1,6 +1,6 @@
 ## =====================================================================
 ##  Around the fits: where compiled models are kept, cleaning up, and what is
-##  kept of a fit. The fits themselves are in the studies.
+##  kept of a fit. The fits themselves are in flatcor.R, and in 1a and 2a.
 ## =====================================================================
 
 ## For the intercept and sigma, where the prior itself is drawn from (1a, 2a):
@@ -16,7 +16,7 @@ models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 
 ## Runs a fit with the compiled models above, and deletes the files CmdStan
 ## leaves, which would fill a worker's disk. Without the warning about divergent
-## transitions: result_row() counts them.
+## transitions: sampler_by_chain() counts them.
 clean_fit <- function(fit) {
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
@@ -45,36 +45,7 @@ use_own_tbb <- function() {
 }
 
 
-## ---- What is kept of a Bayes factor -----------------------------------------------------
-
-## One row: the log Bayes factor of model a against model b, its approximate
-## Monte Carlo SE (`error`), and per model what it was made from. `variables` and
-## `chains` hold tables: every variable's summary, and the sampler per chain.
-result_row <- function(fit_a, fit_b, bridge_a, bridge_b, log_bf) {
-  a <- model_row(fit_a, bridge_a)
-  b <- model_row(fit_b, bridge_b)
-  both <- function(table) {
-    list(rbind(cbind(model = "a", a[[table]][[1]]), cbind(model = "b", b[[table]][[1]])))
-  }
-  tables <- c("variables", "chains")
-  dplyr::bind_cols(
-    log_bf = log_bf, error = sqrt(a$error^2 + b$error^2), divergent = a$divergent + b$divergent,
-    dplyr::rename_with(a[setdiff(names(a), tables)], ~ paste0(.x, "_a")),
-    dplyr::rename_with(b[setdiff(names(b), tables)], ~ paste0(.x, "_b")),
-    tibble::tibble(variables = both("variables"), chains = both("chains"))
-  )
-}
-
-model_row <- function(fit, bridge) {
-  chains <- sampler_by_chain(fit)
-  tibble::tibble(
-    k = ncol(brms::standata(fit)$X) - 1L,
-    r_squared = summary(lm(formula(fit)$formula, fit$data))$r.squared,
-    log_ml = bridge$logml, error = bridgesampling::error_measures(bridge)$cv,
-    divergent = sum(chains$divergent), bridge_iterations = bridge$niter,
-    variables = list(summary_of_draws(all_draws_of(fit))), chains = list(chains)
-  )
-}
+## ---- What is kept of a fit -------------------------------------------------------------
 
 ## The sampler per chain
 sampler_by_chain <- function(fit) {

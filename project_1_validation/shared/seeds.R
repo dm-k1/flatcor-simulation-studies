@@ -24,3 +24,11 @@ with_stream_of <- function(dataset_id, code) {
 seed_of <- function(...) {
   abs(digest::digest2int(paste(...), seed = master_seed)) %% .Machine$integer.max
 }
+
+## The methods as the names of seeds have them. The first four are flatcor's priors.
+names_in_seeds <- c(
+  independent_partial_r = "independent flat partial r", joint_partial_r = "joint flat partial r",
+  flat_r = "flat R", flat_r_squared = "flat R-squared",
+  `JZS default` = "JZS default", `Zellner-Siow` = "Zellner-Siow"
+)
+flatcor_priors <- names(names_in_seeds)[1:4]

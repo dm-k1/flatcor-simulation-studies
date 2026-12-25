@@ -15,8 +15,10 @@ the tasks that are measured together, most often one.
 
 ## A plan
 
-The columns before `precision_measure` are the design. That column and the ones after it
-say how much to run, so changing a rule or a target leaves saved batches valid.
+The columns before `precision_measure` are the design. From there on they say how much to
+run, so changing a rule or a target leaves saved batches valid. Every plan has all columns of
+this table, in this order, blank where not used. The design goes between `data` and
+`precision_measure`; a study's own targets go after `measured_together`.
 
 | Column | Meaning |
 |---|---|

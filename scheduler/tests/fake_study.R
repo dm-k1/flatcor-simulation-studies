@@ -10,30 +10,33 @@ summarise_study <- function(rows) aggregate(value ~ n, rows, mean)
 
 fake_plan <- "n,precision_measure,first,batch,precision_target\n1,mcse,10,5,0.2\n2,mcse,10,5,0.4"
 
-fake_project <- function(plan = fake_plan, code = fake_code, name = "fake") {
+fake_project <- function(plan = fake_plan, code = fake_code, name = "fake", ...) {
   folder <- tempfile("project-")
   for (part in c("plan", "studies")) dir.create(file.path(folder, part), recursive = TRUE)
   write_code(folder, code, name)
-  write_plan(folder, plan, name)
+  write_plan(folder, plan, name, ...)
 }
 
 write_code <- function(folder, code, name = "fake") {
   writeLines(code, file.path(folder, "studies", paste0(name, ".R")))
 }
 
-## Every row's data are made by number(), and its sample size rule is square_root,
-## unless the plan says otherwise
-write_plan <- function(folder, plan, name = "fake") {
+## A plan needs only the columns a test is about; the others are added, in the right
+## order: data made by number(), the rule square_root, and blanks. `complete = FALSE`
+## writes the plan as it is.
+write_plan <- function(folder, plan, name = "fake", complete = TRUE) {
   file <- file.path(folder, "plan", paste0(name, ".csv"))
-  lines <- strsplit(plan, "\n")[[1]]
-  if (!grepl("^[^\n]*data,", plan)) {
-    lines <- paste0(c("data,", rep("number,", length(lines) - 1)), lines)
-  }
-  if (!grepl("sample_size_rule", lines[1])) {
-    rule <- ifelse(grepl(",none,", lines[-1]), "", "square_root")
-    lines <- paste0(lines, ",", c("sample_size_rule", rule))
-  }
-  writeLines(lines, file)
+  writeLines(plan, file)
+  if (!complete) return(file)
+  plan <- utils::read.csv(file, colClasses = "character", check.names = FALSE)
+  none <- plan$precision_measure == "none"
+  added <- list(
+    data = "number", sample_size_rule = ifelse(none, "", "square_root"),
+    precision_target = "", measured_together = ""
+  )
+  for (column in setdiff(names(added), names(plan))) plan[[column]] <- added[[column]]
+  design <- setdiff(names(plan), c("data", how_much))
+  utils::write.csv(plan[c("data", design, how_much)], file, row.names = FALSE, quote = FALSE)
   file
 }
 
