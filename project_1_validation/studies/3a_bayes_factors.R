@@ -2,13 +2,17 @@
 ##  Study 3a: are the Bayes factors right?
 ##  What is expected and why: docs/validation_tests.md, study 3a
 ##
-##  The plan (plan/3a_bayes_factors.csv) has a row per prior, size and part. The
-##  data come from the prior itself, and the Bayes factor is for x1.
-##    half_without_x1   part A, calibration: half the datasets come from the model
-##                      without x1, so its posterior probability should be 1/2 on
-##                      average
-##    all_with_x1       part B: every Bayes factor computed five times, to see
-##                      whether bridge sampling's reported error is the real spread
+##  A row of the plan (plan/3a_bayes_factors.csv) is one prior and size, in part A or B.
+##  Part A, are they right?
+##    1. data from the prior, half of them without x1           half_without_x1()
+##    2. the Bayes factor for x1                                analyse()
+##    3. enough datasets to know the mean probability           mcse_of_posterior()
+##    4. that mean is 1/2, and the calibration slope 1          calibration()
+##  Part B, how much noise is in them?
+##    1. data from the prior                                    all_with_x1()
+##    2. the same Bayes factor five times                       analyse()
+##    3. enough datasets to know the size of the noise          mcse_of_spread()
+##    4. the noise, next to the error that is reported          noise()
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
@@ -18,7 +22,6 @@ source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/flatcor.R", local = TRUE)
-source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -60,108 +63,65 @@ analyse <- function(data, design, dataset) {
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Part A: how precise is the mean posterior probability now? (`precision_measure` in the plan)
-mcse_of_posterior <- function(rows) mean_posterior(rows)$mcse
+## Part A: of the mean posterior probability (`precision_measure` in the plan)
+mcse_of_posterior <- function(rows) mcse_of_mean(probability_without_x1(rows$log_bf))
 
-## The posterior probability of the model without x1, 1 / (1 + BF10), averaged over
-## the datasets: expected 1/2, its prior probability (Schad et al., 2023)
-mean_posterior <- function(rows) {
-  rows |>
-    mutate(posterior_without_x1 = plogis(-log_bf)) |>
-    group_by(method, k, n) |>
-    summarise(
-      datasets = n(), quantity = "data-averaged posterior", expected = 0.5,
-      estimate = mean(posterior_without_x1), mcse = sd(posterior_without_x1) / sqrt(n()),
-      .groups = "drop"
-    ) |>
-    mutate(distance_in_mcse = (estimate - expected) / mcse)
-}
+## 1 / (1 + BF10): the models with and without x1 are equally likely beforehand
+probability_without_x1 <- function(log_bf) plogis(-log_bf)
 
-## Part B: how precise is the ratio of real and reported error now?
-## (`precision_measure` in the plan)
-mcse_of_spread <- function(rows) spread_of_runs(rows)$mcse
+mcse_of_mean <- function(x) sd(x) / sqrt(length(x))
 
-## The spread over the runs (pooled SD) against the reported error (root mean
-## square): expected ratio 1. Its MCSE is the relative SE of a pooled SD.
-spread_of_runs <- function(rows) {
-  rows |>
-    group_by(method, k, n, runs, dataset) |>
-    summarise(variance = var(log_bf), squared_error = mean(error^2), .groups = "drop") |>
-    group_by(method, k, n, runs) |>
-    summarise(
-      datasets = n(), pooled_sd = sqrt(mean(variance)),
-      reported_error = sqrt(mean(squared_error)), .groups = "drop"
-    ) |>
-    mutate(
-      quantity = "spread of repeated log BFs / reported error", expected = 1,
-      estimate = pooled_sd / reported_error, mcse = estimate / sqrt(2 * datasets * (runs - 1)),
-      distance_in_mcse = (estimate - expected) / mcse
-    )
+## Part B: of the SD of repeated log Bayes factors, as a share of that SD
+## (`precision_measure` in the plan). Measured from the variances of the datasets,
+## because some datasets give far more noise than others.
+mcse_of_spread <- function(rows) {
+  variances <- vapply(split(rows$log_bf, rows$dataset), var, 1)
+  mcse_of_mean(variances) / mean(variances) / 2 # the SD is a square root: half the relative error
 }
 
 
 ## ---- The results tables ----------------------------------------------------------------
 
 summarise_study <- function(rows) {
-  calibration <- filter(rows, data == "half_without_x1")
-  repeats <- filter(rows, data == "all_with_x1")
-  tables <- list(
-    data_averaged_posterior = mean_posterior(calibration),
-    calibration_bins = calibration_bins(calibration),
-    calibration_line = calibration_line(calibration),
-    repeated_runs = spread_of_runs(repeats)
-  )
-  c(tables, list(
-    bridge_shortfall = bridge_shortfall(repeats),
-    beyond_reference = beyond_reference(bind_rows(tables)),
-    diagnostics = calibration |>
+  list(
+    calibration = rows |>
+      filter(data == "half_without_x1") |>
       group_by(method, k, n) |>
-      summarise(
-        datasets = n(), median_error = median(error), largest_error = max(error),
-        fits_with_divergences = sum(divergent > 0), divergent_transitions = sum(divergent),
-        .groups = "drop"
-      )
-  ))
+      group_modify(~ calibration(.x)) |>
+      ungroup() |>
+      mutate(distance_in_mcse = (estimate - expected) / mcse),
+    noise = rows |>
+      filter(data == "all_with_x1") |>
+      group_by(method, k, n, runs) |>
+      group_modify(~ noise(.x)) |>
+      ungroup()
+  )
 }
 
-## Descriptive: the share of datasets without x1 per bin of log BF10, against the
-## mean of 1 / (1 + BF10) there. Bins with fewer than 10 datasets are left out.
-calibration_bins <- function(rows) {
-  edges <- c(-Inf, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 3, 4, 6, Inf)
-  rows |>
-    mutate(bin = cut(log_bf, edges), predicted = plogis(-log_bf)) |>
-    group_by(method, k, n, bin) |>
-    summarise(
-      datasets = n(), quantity = "share without x1, per bin of log BF10",
-      expected = mean(predicted), estimate = mean(without_x1),
-      mcse = sqrt(sum(predicted * (1 - predicted))) / n(), .groups = "drop"
-    ) |>
-    filter(datasets >= 10) |>
-    mutate(bin = as.character(bin), distance_in_mcse = (estimate - expected) / mcse)
+## Part A. The mean probability is off when all Bayes factors are too high or too low
+## (Schad et al., 2023). The slope, of a logistic line of "without x1" on log BF01, is below 1
+## when the evidence is too strong in both directions, and above 1 when it is too weak.
+calibration <- function(rows) {
+  probability <- probability_without_x1(rows$log_bf)
+  # extreme Bayes factors give fitted probabilities of 0 or 1: harmless
+  line <- suppressWarnings(glm(without_x1 ~ I(-log_bf), family = binomial, data = rows))
+  slope <- summary(line)$coefficients[2, ]
+  tibble(
+    datasets = nrow(rows), divergent = sum(rows$divergent), largest_error = max(rows$error),
+    quantity = c("mean probability without x1", "calibration slope"), expected = c(0.5, 1),
+    estimate = c(mean(probability), slope[["Estimate"]]),
+    mcse = c(mcse_of_mean(probability), slope[["Std. Error"]])
+  )
 }
 
-## Descriptive: a logistic line of "without x1" on log BF01, expected intercept 0
-## and slope 1. Only datasets with a Bayes factor near 1 inform it.
-calibration_line <- function(rows) {
-  rows |>
-    group_by(method, k, n) |>
-    group_modify(function(rows, key) {
-      # extreme Bayes factors give fitted probabilities of 0 or 1: harmless
-      fit <- suppressWarnings(glm(without_x1 ~ I(-log_bf), family = binomial, data = rows))
-      coefficients <- summary(fit)$coefficients
-      tibble(
-        datasets = nrow(rows), quantity = c("calibration intercept", "calibration slope"),
-        expected = c(0, 1), estimate = coefficients[, 1], mcse = coefficients[, 2]
-      )
-    }) |>
-    ungroup() |>
-    mutate(distance_in_mcse = (estimate - expected) / mcse)
-}
-
-## One factor over every row of part B: study 3b corrects its reported errors with it
-bridge_shortfall <- function(rows) {
-  per_dataset <- rows |>
-    group_by(method, k, n, dataset) |>
-    summarise(variance = var(log_bf), squared_error = mean(error^2), .groups = "drop")
-  sqrt(mean(per_dataset$variance)) / sqrt(mean(per_dataset$squared_error))
+## Part B. The SD of repeated log Bayes factors (pooled over the datasets), and how many
+## times larger it is than the error bridge sampling reports (root mean square)
+noise <- function(rows) {
+  sd_of_log_bf <- sqrt(mean(vapply(split(rows$log_bf, rows$dataset), var, 1)))
+  reported_error <- sqrt(mean(rows$error^2))
+  tibble(
+    datasets = n_distinct(rows$dataset), divergent = sum(rows$divergent), sd_of_log_bf,
+    relative_mcse_of_sd = mcse_of_spread(rows), reported_error,
+    times_reported = sd_of_log_bf / reported_error
+  )
 }

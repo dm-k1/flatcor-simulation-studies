@@ -30,7 +30,7 @@ There are two ways to have enough:
 | 2a posterior | a mean rank that is 5% off would show | estimated | MCSE ≤ 0.01275, from 500 datasets |
 | 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
-| 3a, part B | a reported error that is 10% off would show | estimated | MCSE ≤ 0.051, from 50 datasets of 5 runs |
+| 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
 | 3b.1, 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
 | 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
 | 3b.6, 3b.8, 3b.9 | the slope is known to 10% | estimated | MCSE ≤ 5.1% of the slope, from 50 datasets per *n* |
@@ -141,12 +141,16 @@ MCSE is measured, and the method that is furthest from the target decides.
 </details>
 
 <details>
-<summary><b>3a: MCSE at most 0.0255 and 0.051</b> (estimated)</summary>
+<summary><b>3a: MCSE at most 0.0255, and 20% of the noise</b> (estimated)</summary>
 
 - **Part A:** the average posterior probability of the model without *x*₁ should be 1/2.
   Delta = 10% of that = 0.05, target 0.05 / 1.96 = 0.0255.
-- **Part B:** the real spread of repeated Bayes factors divided by the reported error should be
-  1. Delta = 0.1, target 0.1 / 1.96 = 0.051.
+- **Part B:** the SD of repeated log Bayes factors, with an MCSE of at most 20% of that SD. So the 95%
+  margin is about 40%. That is wide, but the question is only how large the noise is, roughly: in an
+  earlier run it was about 1% of the Bayes factor, and 1.4% would change nothing.
+  Some datasets give far more noise than others, so the MCSE is measured from the variances of the
+  datasets. In that run 20% would have taken 4 to 25 datasets per row; 10% up to 100, at
+  five Bayes factors each.
 </details>
 
 <details>

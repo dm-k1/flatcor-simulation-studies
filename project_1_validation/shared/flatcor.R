@@ -29,30 +29,21 @@ fit_model <- function(formula, data, prior, seed, draws) {
 }
 
 ## One row: the log Bayes factor of model a against model b, its approximate
-## Monte Carlo SE (`error`), and per model what it was made from. `variables` and
-## `chains` hold tables: every variable's summary, and the sampler per chain.
+## Monte Carlo SE (`error`), and per model what it was made from
 result_row <- function(fit_a, fit_b, bridge_a, bridge_b, log_bf) {
   a <- model_row(fit_a, bridge_a)
   b <- model_row(fit_b, bridge_b)
-  both <- function(table) {
-    list(rbind(cbind(model = "a", a[[table]][[1]]), cbind(model = "b", b[[table]][[1]])))
-  }
-  tables <- c("variables", "chains")
   dplyr::bind_cols(
     log_bf = log_bf, error = sqrt(a$error^2 + b$error^2), divergent = a$divergent + b$divergent,
-    dplyr::rename_with(a[setdiff(names(a), tables)], ~ paste0(.x, "_a")),
-    dplyr::rename_with(b[setdiff(names(b), tables)], ~ paste0(.x, "_b")),
-    tibble::tibble(variables = both("variables"), chains = both("chains"))
+    dplyr::rename_with(a, ~ paste0(.x, "_a")), dplyr::rename_with(b, ~ paste0(.x, "_b"))
   )
 }
 
 model_row <- function(fit, bridge) {
-  chains <- sampler_by_chain(fit)
   tibble::tibble(
     k = ncol(brms::standata(fit)$X) - 1L,
     r_squared = summary(lm(formula(fit)$formula, fit$data))$r.squared,
     log_ml = bridge$logml, error = bridgesampling::error_measures(bridge)$cv,
-    divergent = sum(chains$divergent), bridge_iterations = bridge$niter,
-    variables = list(summary_of_draws(all_draws_of(fit))), chains = list(chains)
+    divergent = divergent_transitions(fit), bridge_iterations = bridge$niter
   )
 }

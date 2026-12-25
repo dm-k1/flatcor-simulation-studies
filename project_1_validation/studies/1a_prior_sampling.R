@@ -56,7 +56,7 @@ analyse <- function(data, design, dataset) {
   draws <- lapply(colnames(values), function(variable) matrix(values[, variable], ncol = 4))
   tibble(
     seed, variable = colnames(values), ess = vapply(draws, effective_draws, 1),
-    divergent = sum(sampler_by_chain(fit)$divergent), draws
+    divergent = divergent_transitions(fit), draws
   )
 }
 

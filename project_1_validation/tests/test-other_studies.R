@@ -198,12 +198,38 @@ test_that("3a: half the datasets of part A lack x1, and the spread is that of th
   expect_equal(vapply(without, `[[`, NA, "without_x1"), odd)
   expect_equal(vapply(without, function(data) data$slopes[[1]] == 0, NA), odd)
 
-  rows <- expand.grid(run = 1:5, dataset = 1:50, method = "flat_r", k = 3, n = 50, runs = 5)
+  # every dataset has the same noise, twice what is reported: known exactly
+  rows <- expand.grid(run = 1:5, dataset = 1:50)
   rows$log_bf <- rows$dataset + rows$run
   rows$error <- sd(1:5) / 2
-  expect_equal(study$spread_of_runs(rows)$estimate, 2)
-  expect_equal(study$mcse_of_spread(rows), 2 / sqrt(2 * 50 * 4))
-  expect_equal(study$bridge_shortfall(rows), 2)
+  rows$divergent <- 0
+  noise <- study$noise(rows)
+  expect_equal(c(noise$datasets, noise$sd_of_log_bf, noise$times_reported), c(50, sd(1:5), 2))
+  expect_equal(study$mcse_of_spread(rows), 0)
+  # noise that differs between datasets: the MCSE is the spread over many simulations
+  many <- withr::with_seed(1, replicate(1000, {
+    sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
+    rows <- data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
+    c(sqrt(mean(tapply(rows$log_bf, rows$dataset, var))), study$mcse_of_spread(rows))
+  }))
+  expect_equal(mean(many[2, ]), sd(many[1, ]) / mean(many[1, ]), tolerance = 0.1)
+})
+
+test_that("3a: calibration finds right Bayes factors, too high ones and too strong ones", {
+  study <- open_plan("3a_bayes_factors")$study
+  # probabilities of 1/2 on average, and models that follow them
+  right <- withr::with_seed(1, {
+    log_bf <- rnorm(5000, sd = 2)
+    data.frame(log_bf, without_x1 = runif(5000) < plogis(-log_bf), error = 0.01, divergent = 0)
+  })
+  off <- function(rows) {
+    table <- study$calibration(rows)
+    (table$estimate - table$expected) / table$mcse
+  }
+  expect_lt(max(abs(off(right))), 3)
+  expect_lt(off(transform(right, log_bf = log_bf + log(1.5)))[1], -5)
+  expect_lt(off(transform(right, log_bf = 1.5 * log_bf))[2], -5)
+  expect_gt(off(transform(right, log_bf = log_bf / 1.5))[2], 5)
 })
 
 test_that("every plan has the same first columns, and every study the same parts", {

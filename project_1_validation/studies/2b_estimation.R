@@ -67,7 +67,7 @@ analyse <- function(data, design, dataset) {
 with_flatcor <- function(formula, data, prior, seed) {
   fit <- fit_model(formula, data, prior, seed, draws)
   slopes <- posterior::as_draws_matrix(fit)[, paste0("b_", all.vars(formula)[-1])]
-  of_draws(slopes, divergent = sum(sampler_by_chain(fit)$divergent))
+  of_draws(slopes, divergent = divergent_transitions(fit))
 }
 
 with_bayesfactor <- function(formula, data, scale, seed) {

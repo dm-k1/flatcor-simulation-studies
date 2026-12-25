@@ -149,16 +149,25 @@ Only the score decides when there is enough. The others explain it. The final ta
 
 **Design:** prior (4) × setting (*k* = 3, *n* = 50; *k* = 8, *n* = 200) = 8 cells; each prior generates its own data and computes its own Bayes factor for *x*₁. Data: data from the prior, intercept 0 and noise SD 1, half the datasets from the model without *x*₁.
 
-| Part | Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
-|------------|------------|------------|------------|------------|------------|------------|
-| A | **data-averaged posterior**: the mean over the datasets of P(without *x*₁ \| data) = 1 / (1 + BF₁₀) | ½, the prior probability of the model without *x*₁ | **calibration** (Schad et al., 2023): if the Bayes factors are right, the posterior model probabilities, averaged over data drawn from the prior, return the prior model probabilities | SD over the datasets / √*n*<sub>sim</sub> | .05: 10% of ½ | measured |
-| A | share of datasets without *x*₁, per bin of log BF₁₀ | the mean of 1 / (1 + BF₁₀) in the bin | the same, per Bayes factor: P(without *x*₁ \| BF₁₀) = 1 / (1 + BF₁₀) | the Monte Carlo SD of the share under calibration | — (descriptive; the figure) | those of the data-averaged posterior |
-| A | calibration intercept and slope | 0 and 1 | the same, as a logistic line of "without *x*₁" on log BF₀₁ | SE of the coefficient | — (descriptive) | the same |
-| B | spread of repeated log BFs / reported error | 1 | bridgesampling's approximate error should be the real spread (Gronau et al., 2020: repeat with fresh posterior draws) | relative SE of a pooled SD | .1: 10% of 1 | measured (datasets of 5 runs each) |
+**Part A: are they right?** Half the datasets come from the model without *x*₁, and both models are equally likely beforehand.
 
-Also shown: bridge sampling's approximate errors and Stan's divergent transitions. Bins of log BF₁₀ run from −2.5 to 6, finer near 0, where most datasets fall; bins with fewer than 10 datasets are left out.
+| Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
+|------------|------------|------------|------------|------------|------------|
+| **mean probability without *x*₁** (the data-averaged posterior): the mean over the datasets of 1 / (1 + BF₁₀) | ½ | **calibration** (Schad et al., 2023): averaged over data drawn from the prior, the posterior model probabilities return the prior ones | SD over the datasets / √*n*<sub>sim</sub> | .05: 10% of ½ | measured |
+| slope of a logistic line of "without *x*₁" on log BF₀₁ | 1 | P(without *x*₁ \| BF₁₀) = 1 / (1 + BF₁₀) for every Bayes factor: below 1 the evidence is too strong, above 1 too weak | SE of the coefficient | — | the same |
 
-**Why the data-averaged posterior decides, and the line describes.** Both test the same thing, but they learn from different datasets. The data-averaged posterior uses every dataset's posterior probability in full, also an extreme one (.001 or .999). A logistic line learns only from datasets whose Bayes factor is near 1, as only there is it uncertain which model made the data; where Bayes factors are extreme, few datasets inform it. The first 50 datasets per cell gave the line SEs of .38–1.35: a Δ of .1 for its intercept and slope would ask for 2,800 to 35,000 datasets per cell (63,000 in all; joint flat partial r at *k* = 8 alone 35,000, as only 4 of its 50 datasets had |log BF₁₀| < 1.5), against 130 to 300 per cell for the data-averaged posterior. The data-averaged posterior cannot see Bayes factors too loud on one side and too timid on the other, which cancel in the mean; the bins and the line show that pattern, and are reported with their Monte Carlo errors. Repeating a dataset's computation does not help the line: bridge sampling's noise (about .005 on the log Bayes factor) is far below the line's, which comes from each dataset adding a single yes or no.
+**Both are needed.** Simulated with the Bayes factors of an earlier run, 300 datasets and 1% false alarms: Bayes factors that are all 1.5 times too high were noticed by the mean 99% of the time and never by the slope. Log Bayes factors 1.5 times too large, so evidence that is too strong in both directions, were noticed by the mean 7% of the time and by the slope 66%. Evidence that is too weak (divided by 1.5) is often missed: 10% and 29%.
+
+**Why the mean decides when there is enough.** It uses every dataset in full. The slope learns only from datasets whose Bayes factor is near 1, because only there is it uncertain which model made the data; a Δ of .1 for the slope would take thousands of datasets per cell.
+
+**Part B: how much noise is in them?** The same Bayes factor five times for each dataset, with fresh posterior draws (as Gronau et al., 2020, recommend).
+
+| Quantity | Expected | Why | MCSE | *n*<sub>sim</sub> |
+|------------|------------|------------|------------|------------|
+| SD of the repeated log Bayes factors, pooled over the datasets | small: .01 is a Bayes factor 1% off | it describes the noise of the draws and of bridge sampling | from the variances of the datasets, as a share of the SD | measured, until 20% of the SD |
+| that SD / the reported error | 1 | bridgesampling's approximate error should be the real spread | — | the same |
+
+Shown with them: Stan's divergent transitions and the largest reported error.
 
 ------------------------------------------------------------------------
 

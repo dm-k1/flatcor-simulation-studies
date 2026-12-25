@@ -46,7 +46,7 @@ analyse <- function(data, design, dataset) {
     seed,
     variable = names(truth), true_value = unname(truth), rank = as.vector(ranks),
     ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
-    divergent = sampler_by_chain(fit)$divergent
+    divergent = divergent_transitions(fit)
   )
 }
 

@@ -16,7 +16,7 @@ models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 
 ## Runs a fit with the compiled models above, and deletes the files CmdStan
 ## leaves, which would fill a worker's disk. Without the warning about divergent
-## transitions: sampler_by_chain() counts them.
+## transitions: divergent_transitions() counts them.
 clean_fit <- function(fit) {
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
@@ -47,34 +47,10 @@ use_own_tbb <- function() {
 
 ## ---- What is kept of a fit -------------------------------------------------------------
 
-## The sampler per chain
-sampler_by_chain <- function(fit) {
+## The number of divergent transitions, over all chains
+divergent_transitions <- function(fit) {
   per_chain <- rstan::get_sampler_params(fit$fit, inc_warmup = FALSE)
-  times <- rstan::get_elapsed_time(fit$fit)
-  max_treedepth <- 10L # Stan's default
-  data.frame(
-    chain = seq_along(per_chain),
-    divergent = vapply(per_chain, function(x) as.integer(sum(x[, "divergent__"])), 1L),
-    max_treedepth_hits = vapply(per_chain, function(x) {
-      sum(x[, "treedepth__"] >= max_treedepth)
-    }, 1L),
-    max_treedepth = max_treedepth,
-    ebfmi = unname(rstan::get_bfmi(fit$fit)),
-    step_size = vapply(per_chain, function(x) x[[1, "stepsize__"]], 1),
-    mean_leapfrog_steps = vapply(per_chain, function(x) mean(x[, "n_leapfrog__"]), 1),
-    warmup_seconds = unname(times[, "warmup"]),
-    sampling_seconds = unname(times[, "sample"])
-  )
-}
-
-## The summary of every variable
-summary_of_draws <- function(draws) {
-  as.data.frame(posterior::summarise_draws(
-    posterior::as_draws(draws),
-    "mean", "median", "sd", "mad",
-    ~ posterior::quantile2(.x, probs = c(0.025, 0.05, 0.95, 0.975)),
-    "rhat", "ess_bulk", "ess_tail"
-  ))
+  sum(vapply(per_chain, function(chain) sum(chain[, "divergent__"]), 1))
 }
 
 ## R-squared of each draw: f^2 / (1 + f^2), with f^2 = b' Sigma b / sigma^2.

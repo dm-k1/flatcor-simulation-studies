@@ -10,7 +10,7 @@ What each study does, in plain words. For the exact design and the references, s
 | [1b](#1b-does-the-bayes-factor-stay-the-same-in-other-units) | Does the Bayes factor stay the same in other units? |
 | [2a](#2a-is-the-posterior-computed-correctly) | Is the posterior computed correctly? |
 | [2b](#2b-how-close-are-the-estimates-to-a-known-truth) | How close are the estimates to a known truth? |
-| 3a | Are the Bayes factors right? |
+| [3a](#3a-are-the-bayes-factors-right) | Are the Bayes factors right? |
 | 3b | Do the Bayes factors meet the criteria for default priors? |
 
 Every study file has the same four parts:
@@ -103,3 +103,28 @@ ourselves, so we know how far off every estimate is.
 
 **There is no pass or fail here.** A prior that pulls estimates towards zero is biased, but its
 intervals are narrower. That pays off when most slopes are zero, and less when they are not.
+
+## 3a. Are the Bayes factors right?
+
+If flatcor says that *x*₁ matters with a probability of 80%, that should be true in 80% of such
+cases.
+
+**Part A: are they right?**
+
+1. **Make datasets for which we know the answer.** The odd ones come from a model without *x*₁, the
+   even ones from a model with it. The effects are drawn from flatcor's own prior.
+2. **Calculate the Bayes factor for *x*₁,** and turn it into the probability that *x*₁ is not in the
+   model.
+3. **Average those probabilities.** Half the datasets are without *x*₁, so the mean should be 0.5.
+   Repeat until that mean is known well enough.
+4. **Compare the probabilities with the truth, dataset by dataset** (the calibration slope). This
+   shows what a mean cannot: evidence that is too strong in both directions.
+
+**Part B: how much noise is in them?**
+
+5. **Calculate the same Bayes factor five times,** with new draws each time, for 15 datasets or
+   more.
+6. **Compare the real differences** with the error that bridge sampling reports.
+
+**It is fine when** the mean probability is 0.5 and the slope is 1, given their MCSEs, and the noise is
+small: an SD of .01 means that a Bayes factor is about 1% off.
