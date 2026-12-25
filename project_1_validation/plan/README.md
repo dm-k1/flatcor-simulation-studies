@@ -62,20 +62,22 @@ draws that this is at most .01, because then chance rarely gives a larger gap:
 
     n = (1.63 / 0.01)^2 = 26,569 draws
 
-- **The 1 percentage point is our choice.** All 40 checks together take about 1 core
+- **The 1 percentage point is our choice.** All 36 checks together take about 1 core
   hour.
-- **Stan's draws are related to each other**, so 10,000 of them tell us as much as a smaller or
-  larger number of independent ones: the effective draws. In a trial one run of 10,000 gave
-  3,562 to 22,052, depending on the check. That is why this is measured and not a fixed
-  number of runs.
-- **Where the prior is compared with the recipe**, its 200,000 draws add some chance of their
-  own: 1.63 × √(1/*n* + 1/200,000). Then .01 takes about 30,600 effective draws.
+- **Stan's draws are related to each other**, so 10,000 of them tell us as much as another number
+  of independent ones: the effective draws. That number differs along the curve. In a trial,
+  the quartiles had about half of what the middle had. The smallest of the three quartiles
+  counts.
+- **One quantity is compared with a recipe**: *R*² of independent flat partial r with several
+  predictors, which has no formula. The recipe's 200,000 draws add some chance of their own:
+  1.63 × √(1/*n* + 1/200,000). Then .01 takes about 30,600 effective draws. Everything else is
+  compared with an exact distribution.
 - **The rule looks only at precision**, never at whether the prior looks right. So it cannot
   stop at a convenient moment.
-- **1 in 100 is still above it by chance.** The 40 checks look at 130 quantities, so about one
-  gap above its limit is expected when every prior is right. In a trial it was one.
-- **It is an approximation.** The number of effective draws is itself an estimate (the bulk
-  ESS), and it is made for a mean, not for the KS distance.
+- **1 in 100 is still above it by chance.** The 36 checks look at 108 quantities, so about one
+  gap above its limit is expected when every prior is right.
+- **It is an approximation.** The number of effective draws is itself an estimate, and it is
+  taken at three points, not along the whole curve.
 
 One run starts, and the function `chance_gap()` says what gap chance explains now. That gap also
 halves with four times the draws, so the same `square_root` rule estimates the number of

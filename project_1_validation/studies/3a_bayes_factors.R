@@ -27,19 +27,12 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 ## Part A: the odd datasets come from the model without x1
 half_without_x1 <- function(design, dataset) {
   without_x1 <- dataset %% 2 == 1
-  data <- data_from_prior(
-    design$method, design$k, design$n,
-    purpose = "calibration", dataset = dataset, without_x1 = without_x1
-  )
-  c(data, part = "calibration", without_x1 = without_x1)
+  c(data_from_prior(design, dataset, without_x1), without_x1 = without_x1)
 }
 
 ## Part B
 all_with_x1 <- function(design, dataset) {
-  data <- data_from_prior(
-    design$method, design$k, design$n, purpose = "repeats", dataset = dataset
-  )
-  c(data, part = "repeats", without_x1 = FALSE)
+  c(data_from_prior(design, dataset), without_x1 = FALSE)
 }
 
 
@@ -53,13 +46,13 @@ analyse <- function(data, design, dataset) {
   without <- reformulate(colnames(data$x)[-1], response = "y")
 
   bind_rows(lapply(seq_len(design$runs), function(run) {
-    id <- paste("3a", data$part, design$method, design$k, design$n, dataset, run)
+    seed <- seed_of(paste("fit, run", run), design, dataset)
     bind_cols(
       tibble(
-        id, seed = seed_of(id), run, without_x1 = data$without_x1,
+        seed, run, without_x1 = data$without_x1,
         true_r_squared = data$r_squared, true_x1 = data$slopes[[1]]
       ),
-      bayes_factor_of(with, without, frame, design$method, seed_of(id))
+      bayes_factor_of(with, without, frame, design$method, seed)
     )
   }))
 }

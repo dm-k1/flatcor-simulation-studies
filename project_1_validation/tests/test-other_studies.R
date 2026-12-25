@@ -22,13 +22,11 @@ test_that("every plan's data function gives data of the row's size", {
 test_that("1a: the gap is the largest one between the distributions, next to chance's", {
   study <- open_plan("1a_prior_sampling")$study
   x <- withr::with_seed(1, matrix(runif(40000), ncol = 40))
-  check <- tibble::tibble(distribution = "beta")
-  expected <- study$expected_of(list(distribution = "beta", beta_a = 1))
-  fair <- study$compare(x, expected, check)$gaps
-  expect_lt(fair$gap, fair$chance_gap)
-  shifted <- study$compare(x * 0.97, expected, check)$gaps
-  expect_equal(shifted$gap, 0.03, tolerance = 0.2)
-  expect_gt(shifted$gap, shifted$chance_gap)
+  check <- list(distribution = "beta", beta_a = 1)
+  expect_lt(study$largest_gap(x, check), study$gap_by_chance(40000, "beta"))
+  expect_equal(study$largest_gap(x * 0.97, check), 0.03, tolerance = 0.2)
+  expect_equal(study$largest_gap(2 * x - 1, list(distribution = "uniform")),
+               study$largest_gap(x, check))
 })
 
 test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with more runs", {
@@ -40,7 +38,7 @@ test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with
 
   run <- function(seed) withr::with_seed(seed, matrix(runif(4000), 1000))
   rows <- tibble::tibble(variable = "R-squared", distribution = "beta", draws = lapply(1:4, run))
-  expect_equal(unname(study$chance_gap(rows)), 1.63 / sqrt(16000), tolerance = 0.05)
+  expect_equal(unname(study$chance_gap(rows)), 1.63 / sqrt(16000), tolerance = 0.1)
   # the rule does not look at whether the draws are right
   wrong <- rows
   wrong$draws <- lapply(rows$draws, function(x) x / 2)
@@ -57,13 +55,52 @@ test_that("1a: every prior has the same checks, with the right expected distribu
   partial <- unique(plan[plan$quantity != "R_squared", c("method", "k", "correlation")])
   expect_equal(nrow(partial), 16)
 
-  # the recipe is a second route to the same distribution, so it checks the plan's `beta_a`
-  known <- r_squared[r_squared$distribution == "beta" & r_squared$k > 1, ]
+  # drawing each prior in R, without Stan, gives the plan's `distribution` and `beta_a`
+  known <- plan[plan$distribution != "recipe" & plan$k > 1, ]
   for (i in seq_len(nrow(known))) {
-    p <- opened$study$expected_of(known[i, ])$cdf(opened$study$recipe_of(known[i, ]))
-    expect_lt(abs(mean(p) - 0.5), 0.004)
-    expect_lt(abs(sd(p) - sqrt(1 / 12)), 0.004)
+    check <- known[i, ]
+    covariance <- opened$study$covariance_of(opened$study$prior_only(check, 1)$x)
+    slopes <- withr::with_seed(i, {
+      draw_coefficients_from_prior(1e5, covariance, prior = check$method)
+    })
+    x <- if (check$quantity == "R_squared") {
+      attr(slopes, "R_squared")
+    } else {
+      opened$study$partial_correlations(slopes, covariance)[, 2]
+    }
+    # chance stays below this in 99.9% of cases
+    expect_lt(opened$study$largest_gap(as.vector(x), check), 1.95 / sqrt(1e5))
   }
+})
+
+test_that("1a: the results table has every check, with right draws below chance's gap", {
+  opened <- open_plan("1a_prior_sampling")
+  study <- opened$study
+  checks <- opened$plan[!duplicated(opened$plan[c("quantity", "distribution")]), ]
+  rows <- dplyr::bind_rows(lapply(seq_len(nrow(checks)), function(i) {
+    check <- checks[i, ]
+    covariance <- study$covariance_of(study$prior_only(check, 1)$x)
+    slopes <- withr::with_seed(i, draw_coefficients_from_prior(20000, covariance, check$method))
+    x <- if (check$quantity == "R_squared") {
+      cbind(R_squared = as.vector(attr(slopes, "R_squared")))
+    } else {
+      study$partial_correlations(slopes, covariance)
+    }
+    runs <- lapply(1:2, function(run) matrix(x[seq_len(10000) + 10000 * (run - 1), 1], ncol = 4))
+    tibble::tibble(check, variable = colnames(x)[1], divergent = 1, draws = runs)
+  }))
+  gaps <- study$summarise_study(rows)$gaps
+  expect_equal(nrow(gaps), 4)
+  expect_equal(gaps$runs, rep(2, 4))
+  expect_equal(gaps$divergent, rep(2, 4))
+  expect_true(all(gaps$gap < gaps$chance_gap))
+})
+
+test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior", {
+  study <- open_plan("1a_prior_sampling")$study
+  at <- seq(-0.99, 0.99, by = 0.01)
+  expect_equal(study$share_of_beta(1.5, 3)(at), punif(at, -1, 1), tolerance = 1e-4)
+  expect_equal(study$share_of_beta(4, 8)(at), punif(at, -1, 1), tolerance = 1e-4)
 })
 
 test_that("2a: uniform ranks give the expected mean and SD", {
@@ -78,6 +115,7 @@ test_that("2b: each measure has its own target", {
   rows <- expand.grid(dataset = 1:20, method = study$methods, stringsAsFactors = FALSE)
   rows <- cbind(
     rows, k = 2, n = 50, correlation = 0, others = "sparse", slope_x1 = 0.2,
+    measured_together = "one kind",
     precision_target_bias = 1, precision_target_coverage = 2, precision_target_prediction = 3
   )
   rows$estimate <- 0.2 + rows$dataset / 100
@@ -97,7 +135,7 @@ test_that("2b: each measure has its own target", {
 
 test_that("3a: half the datasets of part A lack x1, and the spread is that of the runs", {
   study <- open_plan("3a_bayes_factors")$study
-  design <- list(method = "flat_r", k = 3, n = 50)
+  design <- list(data = "half_without_x1", method = "flat_r", k = 3, n = 50)
   without <- lapply(1:4, function(i) study$half_without_x1(design, i))
   odd <- c(TRUE, FALSE, TRUE, FALSE)
   expect_equal(vapply(without, `[[`, NA, "without_x1"), odd)
@@ -120,4 +158,40 @@ test_that("every plan has the same first columns, and every study the same parts
     parts <- gsub("^## ---- | -+$", "", grep("^## ----", code, value = TRUE))
     expect_identical(parts, c("The data", "One dataset", "How precise", "The results tables"))
   }
+})
+
+test_that("a seed depends on the master seed, its use, the design and the dataset", {
+  study <- open_plan("1b_invariance")$study
+  design <- list(method = "flat_r", n = 60, blank = NA)
+  seed <- study$seed_of("fit", design, 1)
+  expect_identical(study$seed_of("fit", design[1:2], 1), seed) # blanks do not count
+  others <- c(
+    study$seed_of("data", design, 1), study$seed_of("fit", design, 2),
+    study$seed_of("fit", list(method = "flat_r", n = 61), 1),
+    study$seed_of("fit", study$without(design, "method"), 1)
+  )
+  expect_length(unique(c(seed, others)), 5)
+  study$master_seed <- 1L
+  expect_false(study$seed_of("fit", design, 1) == seed)
+})
+
+test_that("every method gets the same data, and only priors' own effects differ", {
+  for (name in c("1b_invariance", "2b_estimation", "3b_default_criteria", "2a_posterior")) {
+    opened <- open_plan(name)
+    plan <- opened$plan
+    designs <- lapply(seq_len(nrow(plan)), function(i) design_of(plan, i))
+    same <- vapply(designs, function(d) task_name(opened$study$without(d, "method")), "")
+    for (i in which(duplicated(same))) {
+      data <- function(i) opened$study[[plan$data[i]]](designs[[i]], 2)
+      shared <- if (name == "2a_posterior") c("x", "noise_sd") else TRUE
+      expect_identical(data(i)[shared], data(match(same[i], same))[shared])
+    }
+  }
+  # another R-squared, the same predictors
+  study <- open_plan("3b_default_criteria")$study
+  design <- list(
+    data = "set_r_squared", method = "flat_r", k = 3, n = 20, k_small = 0, item = "3b.2"
+  )
+  x <- function(r_squared) study$set_r_squared(c(design, r_squared = r_squared), 1)$x
+  expect_identical(x(0.9), x(0.99))
 })

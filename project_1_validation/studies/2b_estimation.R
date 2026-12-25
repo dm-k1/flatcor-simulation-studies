@@ -17,7 +17,7 @@ source("project_1_validation/shared/flatcor.R", local = TRUE)
 source("project_1_validation/shared/summaries.R", local = TRUE)
 
 draws <- 1000 # per chain
-methods <- c(names(names_in_seeds), "OLS")
+methods <- c(flatcor_priors, "JZS default", "Zellner-Siow", "OLS")
 
 
 ## ---- The data --------------------------------------------------------------------------
@@ -26,15 +26,11 @@ methods <- c(names(names_in_seeds), "OLS")
 ## 0.3, the rest 0) or "dense" (all 0.1)
 known_slopes <- function(design, dataset) {
   k <- design$k
-  id <- sprintf(
-    "known-slopes-k%d-n%d-rho%.1f-%s-slope%.1f-r%d",
-    k, design$n, design$correlation, design$others, design$slope_x1, dataset
-  )
   others <- if (design$others == "sparse") c(0.3, rep(0, k - 2)) else rep(0.1, k - 1)
   slopes <- c(design$slope_x1, others)
-  with_stream_of(id, {
+  with_seed_of("data", without(design, "method"), dataset, code = {
     x <- correlated_predictors(design$n, k, design$correlation)
-    list(id = id, x = x, y = drop(x %*% slopes) + rnorm(design$n), slopes = slopes)
+    list(x = x, y = drop(x %*% slopes) + rnorm(design$n), slopes = slopes)
   })
 }
 
@@ -46,18 +42,19 @@ known_slopes <- function(design, dataset) {
 analyse <- function(data, design, dataset) {
   frame <- data.frame(data$x, y = data$y)
   formula <- reformulate(colnames(data$x), response = "y")
+  seed <- seed_of("fit", design, dataset)
   fitted <- switch(design$method,
-    `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, paste(data$id, "JZS")),
-    `Zellner-Siow` = with_bayesfactor(formula, frame, 1, paste(data$id, "ZS")),
+    `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, seed),
+    `Zellner-Siow` = with_bayesfactor(formula, frame, 1, seed),
     OLS = with_least_squares(formula, frame),
-    with_flatcor(formula, frame, design$method, seed_of(data$id, names_in_seeds[[design$method]]))
+    with_flatcor(formula, frame, design$method, seed)
   )
 
   covariance <- matrix(design$correlation, design$k, design$k)
   diag(covariance) <- 1
   error <- fitted$slopes - data$slopes
   tibble(
-    id = data$id, estimate = fitted$slopes[[1]],
+    seed, estimate = fitted$slopes[[1]],
     lower = fitted$interval[1], upper = fitted$interval[2],
     prediction_error = drop(t(error) %*% covariance %*% error),
     divergent = fitted$divergent, variables = list(fitted$variables)
@@ -70,8 +67,8 @@ with_flatcor <- function(formula, data, prior, seed) {
   of_draws(slopes, all_draws_of(fit), divergent = sum(sampler_by_chain(fit)$divergent))
 }
 
-with_bayesfactor <- function(formula, data, scale, id) {
-  posterior <- with_stream_of(id, as.matrix(BayesFactor::lmBF(
+with_bayesfactor <- function(formula, data, scale, seed) {
+  posterior <- withr::with_seed(seed, as.matrix(BayesFactor::lmBF(
     formula, data,
     rscaleCont = scale, posterior = TRUE, iterations = 4 * draws, progress = FALSE
   )))
@@ -113,9 +110,7 @@ mcse_of_estimates <- function(rows) {
 estimates_of <- function(rows) {
   rows |>
     group_by(k, n, correlation, others) |>
-    group_modify(function(rows, cell) {
-      bind_rows(bias_and_coverage(rows), prediction(rows, cell))
-    }) |>
+    group_modify(~ bind_rows(bias_and_coverage(.x), prediction(.x))) |>
     ungroup() |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
 }
@@ -148,16 +143,15 @@ mcse_of_proportion <- function(p, n) {
 }
 
 ## The mean prediction error, as a share of least squares'. The MCSE is from
-## resampling datasets, the same ones for every method; every cell has its own
-## random stream.
-prediction <- function(rows, cell) {
+## resampling datasets, the same ones for every method; every kind of data has
+## its own seed.
+prediction <- function(rows) {
   in_all <- names(which(table(rows$dataset) == length(methods))) # none failed
   rows <- rows |>
     filter(dataset %in% in_all) |>
     arrange(dataset)
   errors <- split(rows$prediction_error, rows$method)
-  label <- with(cell, sprintf("k = %d, n = %d, rho = %.1f, %s", k, n, correlation, others))
-  resamples <- with_stream_of(paste("2b-bootstrap", label), {
+  resamples <- with_seed_of("bootstrap", rows[1, "measured_together"], code = {
     replicate(1000, sample(length(errors$OLS), replace = TRUE), simplify = FALSE)
   })
   bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
