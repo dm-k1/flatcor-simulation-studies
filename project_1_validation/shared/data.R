@@ -87,14 +87,25 @@ data_set_r_squared <- function(n, k, r_squared) {
   })
 }
 
-## Fixed predictors for drawing the prior without data (1a): one; three with
-## correlation .4; eight uncorrelated. The model ignores the outcome.
-data_prior_only <- function(name, k, n, correlation) {
-  id <- c(one = "one", three_correlated = "three-correlated", eight = "eight")[[name]]
+## Fixed predictors for drawing the prior without data (1a), with the same
+## correlation between every pair. The model ignores the outcome.
+data_prior_only <- function(k, n, correlation) {
+  name <- predictors_name(k, correlation)
   list(
-    x = with_stream_of(paste0("prior-only-", id), correlated_predictors(n, k, correlation)),
+    x = with_stream_of(
+      paste0("prior-only-", sub("_", "-", name)), correlated_predictors(n, k, correlation)
+    ),
     y = with_stream_of(paste0("prior-only-outcome-", name), rnorm(n))
   )
+}
+
+## The names of 1a's predictors in the seeds
+predictors_name <- function(k, correlation) {
+  names <- c(
+    `1 0` = "one", `3 0` = "three_uncorrelated", `3 0.4` = "three_correlated",
+    `8 0` = "eight", `8 0.4` = "eight_correlated"
+  )
+  names[[paste(k, correlation)]]
 }
 
 ## The effect drawn from the prior being tested (2a, 3a):

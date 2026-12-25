@@ -22,10 +22,29 @@ test_that("every plan's data function gives data of the row's size", {
 test_that("1a: more runs of a row make its percentiles more precise", {
   study <- open_plan("1a_prior_sampling")$study
   run <- function(seed) withr::with_seed(seed, matrix(runif(1000), 250))
-  rows <- tibble::tibble(quantity = "R-squared", draws = lapply(1:4, run))
+  rows <- tibble::tibble(variable = "R-squared", draws = lapply(1:4, run))
   expect_length(study$mcse_of_percentiles(rows), 5)
   ratio <- max(study$mcse_of_percentiles(rows)) / max(study$mcse_of_percentiles(rows[1, ]))
   expect_equal(ratio, 1 / 2, tolerance = 0.2)
+})
+
+test_that("1a: every prior has the same checks, with the right expected distribution", {
+  opened <- open_plan("1a_prior_sampling")
+  plan <- opened$plan
+  settings <- unique(plan[c("k", "correlation")])
+  expect_equal(paste(settings$k, settings$correlation), c("1 0", "3 0", "3 0.4", "8 0", "8 0.4"))
+  r_squared <- plan[plan$quantity == "R_squared", ]
+  expect_true(all(table(r_squared$prior, paste(r_squared$k, r_squared$correlation)) == 1))
+  partial <- unique(plan[plan$quantity != "R_squared", c("prior", "k", "correlation")])
+  expect_equal(nrow(partial), 16)
+
+  # the recipe is a second route to the same distribution, so it checks the plan's `a`
+  known <- r_squared[r_squared$expected == "beta" & r_squared$k > 1, ]
+  for (i in seq_len(nrow(known))) {
+    p <- opened$study$expected_of(known[i, ])$cdf(opened$study$recipe_of(known[i, ]))
+    expect_lt(abs(mean(p) - 0.5), 0.004)
+    expect_lt(abs(sd(p) - sqrt(1 / 12)), 0.004)
+  }
 })
 
 test_that("2a: uniform ranks give the expected mean and SD", {

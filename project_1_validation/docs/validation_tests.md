@@ -40,7 +40,7 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 
 | Data set | File | One dataset | Used by | Why this data |
 |------------------|------------------|------------------|------------------|------------------|
-| **Prior-only designs** | `prior_only_designs.R` | fixed predictors, *n* = 60: one; three with correlation .4; eight uncorrelated (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few correlated (the direction is defined relative to their covariance), and more |
+| **Prior-only predictors** | `data_prior_only()` in `data.R` | fixed predictors, *n* = 60: one; three and eight, each uncorrelated and with correlation .4 (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
 | **Ordinary regression** | `ordinary_regression.R` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
 | **Data from the prior** | `from_the_prior.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; with *x*₁ = "reduced", *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
 | **Known slopes** | `known_slopes.R` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
@@ -66,21 +66,22 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 
 ## 1a. Does the software draw the prior it claims?
 
-flatcor's brms model with the data switched off (`sample_prior = "only"`) should draw exactly the prior.
+flatcor's brms model without data (`sample_prior = "only"`) can only draw from the prior. What is calculated from those draws should follow the distribution the prior claims. Nothing is estimated here.
 
-**Design:** prior (4) × predictor design (one, three correlated, eight) = 12 settings. Data: the prior-only designs.
+**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and what it should follow (40 rows).
 
-| Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
-|------------|------------|------------|------------|------------|------------|
-| 5th, 25th, 50th, 75th, 95th percentile of *r*² (one predictor) | those of Beta(*a*, 1) | the prior is *R*² \~ Beta(*a*, 1) | `posterior::mcse_quantile()` (allows for autocorrelated draws) | 10% of the quantity's SD under the prior | measured: the chains are lengthened until every percentile reaches its target |
-| the same of *R*² (three, eight predictors) | those of Beta(*a*, 1) | the same | the same | the same | the same |
-| the same of each partial correlation (three predictors) | those of the prior as a recipe (`draw_coefficients_from_prior()`) | a second, independent route to the same prior | the same, plus the recipe's own | the same | the same |
-| **independent flat partial r** only: the same of each partial correlation (three predictors) | those of the exact U(−1, 1) | each partial correlation is flat on (−1, 1) by definition, so its marginal is known exactly (this and the recipe above) | the same | the same | the same |
-| **independent flat partial r** only: the same of *R*² (three, eight predictors) | those of the recipe's *R*² (the `R_squared` attribute of `draw_coefficients_from_prior(prior = "independent_partial_r")`) | its *R*² has no closed form for *k* > 1, so the recipe is the reference | the same, plus the recipe's own | the same | the same |
+| Quantity | Settings | Should follow (`expected`) | Why |
+|------------|------------|------------|------------|
+| *R*² | all, for joint flat partial r, flat R and flat R²; one predictor for independent flat partial r | `beta`: Beta(*a*, 1), with *a* = *k*/2, ½ and 1; ½ for independent flat partial r | the prior is *R*² \~ Beta(*a*, 1); with one predictor *R*² = *r*² with *r* flat on (−1, 1) |
+| *R*² | independent flat partial r with three and eight predictors | `recipe` | its *R*² has no closed form for *k* > 1 |
+| each partial correlation | all with three and eight predictors | `recipe` | a second, independent route to the same prior |
+| each partial correlation | the same, for independent flat partial r | `uniform`: U(−1, 1) | each is flat by definition |
 
-**Independent flat partial r in 1a.** It has no Beta(*a*, 1) shape for *R*². With one predictor, *R*² = *r*² with *r* flat on (−1, 1), so *R*² \~ Beta(½, 1), the quantity is compared with that as for the other priors. With three and eight predictors, *R*² is compared with the recipe's draws. The pass rule is the same as for the other quantities.
+The **recipe** draws the same prior in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
 
-Also shown: the KS distance of each quantity to its expected distribution, next to its .01 critical value, as a description of the whole distribution.
+**Compared:** the 5th, 25th, 50th, 75th and 95th percentile, with `posterior::mcse_quantile()` as MCSE (it allows for autocorrelated draws; for the recipe its own MCSE is added). **Δ** is 10% of the quantity's SD, so the MCSE must be at most 0.051 SD. A check starts with one run of four chains (10,000 draws) and gets another run until all its percentiles are precise enough.
+
+Also shown: the KS distance of each quantity to its expected distribution, next to its .01 critical value, as a description of the whole distribution; and Stan's divergent transitions.
 
 ------------------------------------------------------------------------
 
