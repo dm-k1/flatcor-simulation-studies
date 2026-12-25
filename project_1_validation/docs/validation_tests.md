@@ -79,7 +79,7 @@ flatcor's brms model without data (`sample_prior = "only"`) can only draw from t
 
 The **recipe** draws the same prior in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
 
-**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A check starts with one run of four chains (10,000 draws) and gets more until chance explains at most 1 percentage point (.01), so a larger gap is not chance ([`plan/README.md`](../plan/README.md)).
+**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A check starts with one run of four chains (10,000 draws) and gets more until chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 130 here ([`plan/README.md`](../plan/README.md)).
 
 Also shown: the 5th, 25th, 50th, 75th and 95th percentile next to the expected ones, with `posterior::mcse_quantile()` as MCSE (for the recipe its own is added); and Stan's divergent transitions.
 

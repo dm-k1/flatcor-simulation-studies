@@ -49,12 +49,12 @@ point apart where they differ most.
 
 Draws from exactly the right prior show a gap too, by chance. With *n* independent draws
 it stays below 1.63 / √*n* in 99% of cases (the critical value of the KS test). We want so many
-draws that this is at most .01, because then a larger gap is not chance:
+draws that this is at most .01, because then chance rarely gives a larger gap:
 
     n = (1.63 / 0.01)^2 = 26,569 draws
 
-- **The 1 percentage point is our choice.** It is small enough to see any difference that
-  matters, and takes a few minutes.
+- **The 1 percentage point is our choice.** All 40 checks together take about 1 core
+  hour.
 - **Stan's draws are related to each other**, so 10,000 of them tell us as much as a smaller or
   larger number of independent ones: the effective draws. In a trial one run of 10,000 gave
   3,562 to 22,052, depending on the check. That is why this is measured and not a fixed
@@ -63,6 +63,8 @@ draws that this is at most .01, because then a larger gap is not chance:
   own: 1.63 × √(1/*n* + 1/200,000). Then .01 takes about 30,600 effective draws.
 - **The rule looks only at precision**, never at whether the prior looks right. So it cannot
   stop at a convenient moment.
+- **1 in 100 is still above it by chance.** The 40 checks look at 130 quantities, so about one
+  gap above its limit is expected when every prior is right. In a trial it was one.
 - **It is an approximation.** The number of effective draws is itself an estimate (the bulk
   ESS), and it is made for a mean, not for the KS distance.
 
