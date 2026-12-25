@@ -62,8 +62,8 @@ draws that this is at most .01, because then chance rarely gives a larger gap:
 
     n = (1.63 / 0.01)^2 = 26,569 draws
 
-- **The 1 percentage point is our choice.** All 36 checks together take about 1 core
-  hour.
+- **The 1 percentage point is our choice.** All 36 checks together take about
+  20 core minutes.
 - **Stan's draws are related to each other**, so 10,000 of them tell us as much as another number
   of independent ones: the effective draws. That number differs along the curve. In a trial,
   the quartiles had about half of what the middle had. The smallest of the three quartiles
