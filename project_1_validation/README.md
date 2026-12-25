@@ -6,9 +6,9 @@ of its four priors works correctly within the Bayesian framework.
 A paper with the argument for the priors and their derivations is in
 preparation.
 
-> The results in `results/` are those of the full v2 run (tag
+> The results in `results/` are those of the v2 run, made by an earlier version of this code (tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
-> the earlier v1 results are at tag
+> v1 is at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
 
 ## The four priors
@@ -58,14 +58,14 @@ Carlo errors; nothing is judged pass or fail per row.
 
 ## Reading order
 
-The table of the four priors above is enough to follow the validation. The
-derivations will be in the paper's appendix A, which is what "appendix A"
-means in these documents.
+The table of the four priors above is enough to follow the validation. The derivations will be in the
+paper's appendix A, which is what "appendix A" means in these documents.
 
 | | Document | What it is |
 |---|---|---|
-| 1 | [`docs/validation_tests.md`](docs/validation_tests.md) | **What the validation tests**: per study its design, what is tested, what is expected and why, with what Monte Carlo error and how many datasets, and the data sets |
-| 2 | a separate private repository | **The results**, shown: per study its question, its estimates against what is expected, and figures (a separate repository that reads this one's results files) |
+| 1 | [`studies/README.md`](studies/README.md) | **The six studies, step by step**, in plain words |
+| 2 | [`plan/README.md`](plan/README.md) | **How many datasets**, and where each number comes from |
+| 3 | [`docs/validation_tests.md`](docs/validation_tests.md) | **The exact definitions**: every design, what is expected and why, the data sets and the references |
 
 ## Names used
 
@@ -105,28 +105,21 @@ means in these documents.
 
 ## Running it
 
-From the repository's root (its README, "Running a project"):
+From the repository's root (its README, "Running it"):
 
 ```bash
-VALIDATION_SMOKE=1 Rscript run_all.R project_1_validation   # a corner of every study, about 10 minutes
-Rscript run_all.R project_1_validation                      # the studies
-Rscript run_all.R project_1_validation 3a                   # one study
+Rscript run.R      # every study
+Rscript run.R 3a   # one study
 ```
-
-The results go to [`results/`](results/): each study's results
-(`results/studies/study_<study>.rds`) and every dataset's rows
-(`results/per_dataset/`). The figures and the notebook that show them live
-in a separate private repository.
 
 ## What's where
 
-Paths in this project's code are relative to this folder; `engine/` is the
-repository's engine, next to it.
-
 | Path | What it is |
 |---|---|
-| `settings/` | This project's answers to the engine: its settings (the package under test, the packages every step loads, the cores a batch keeps busy), the stopping rule, and the dry run's seams |
-| `shared/` | What the studies share: the comparison methods and the data generators (`data/`; what each is and which study needs it: `docs/validation_tests.md`, "The data sets") |
-| `studies/` | The six studies, one folder each: a `README.md` (the question, how to run it, where its results go), `design.R` (the design, and what the study declares), `code.R` and `steps.R` (its pipeline steps). A new study is a new folder; no other file changes. Each study: [1a](studies/1a_prior_sampling/README.md), [1b](studies/1b_invariance/README.md), [2a](studies/2a_posterior/README.md), [2b](studies/2b_estimation/README.md), [3a](studies/3a_bayes_factors/README.md), [3b](studies/3b_default_criteria/README.md) |
-| `results/` | Each study's metrics and setup, `studies/study_<study>.rds` (layer 2); every dataset's numbers and everything else computed, `per_dataset/` (layer 1, its README lists the files and columns); the record of runs, `RUNS.md` |
-| `docs/` | What the validation tests (`validation_tests.md`) |
+| `plan/` | A table per study: every row is a task |
+| `studies/` | An R file per study, read from top to bottom: the data, one dataset, how precise, the results tables |
+| `shared/` | What several studies use: seeds, data from the priors, fitting with flatcor, and Bayes factors |
+| `models/` | The Stan models that brms writes for flatcor's priors, and `compile.R`, which compiles them before a run |
+| `tests/` | The studies' tests, without fits |
+| `docs/` | The exact definitions |
+| `results/` | The v2 run's results, and its record (`RUNS.md`); a new run adds a final table per study in `per_dataset/` |

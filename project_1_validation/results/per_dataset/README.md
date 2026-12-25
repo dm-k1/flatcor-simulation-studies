@@ -1,4 +1,15 @@
-# Per-dataset results (layer 1)
+# Per-dataset results
+
+**A run of the present code** writes one final table per study, `<study>.csv` (such as
+`1b_invariance.csv`): a row per result, with the master seed, the task, the dataset and the design.
+There are none yet. What the columns mean is in each study's R file, and
+[`scheduler/README.md`](../../../scheduler/README.md) says how to make any of those datasets again.
+
+**The files here now (`study_*`) are those of the v2 run**, made by the code of tag
+[`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results). The rest of this
+page is about them; the R files it names are in that tag.
+
+## The v2 run's files
 
 One row per dataset (and prior or method) of every study, with everything
 the run computed: the numbers the metrics in `../studies/` are made from,
@@ -7,7 +18,7 @@ file (`engine/results/per_dataset_files.R`); the metrics are then computed from 
 files as they are written here, so they can be redone from them.
 
 The validation's metrics (layer 2) are exactly those of
-`docs/validation_tests.md`. Anything else (comparisons between priors,
+`docs/validation_tests.md` in that tag. Anything else (comparisons between priors,
 other summaries) is a secondary analysis of these files, outside the
 validation.
 
