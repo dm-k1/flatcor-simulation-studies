@@ -2,7 +2,7 @@ test_that("a task runs until its MCSE is at most the target, and not further", {
   plan <- fake_project()
   progress <- quiet_run(plan)
   expect_identical(progress$status, c("done", "done"))
-  expect_true(all(progress$mcse <= progress$target))
+  expect_true(all(progress$precision <= progress$precision_target))
   expect_true(all(progress$asked_for > 10))
   rows <- read_results(plan)
   expect_equal(as.vector(table(rows$n)), progress$asked_for)
@@ -14,9 +14,9 @@ test_that("a task runs until its MCSE is at most the target, and not further", {
   expect_equal(written$asked_for, progress$asked_for)
 })
 
-test_that("a count task gets exactly its datasets and is not measured", {
+test_that("a task without a precision measure gets exactly its datasets and is not measured", {
   code <- sub("mcse <- .*?\n", "mcse <- function(rows) stop('measured')\n", fake_code)
-  plan <- fake_project("n,stop,first,batch\n1,count,7,3", code)
+  plan <- fake_project("n,precision_measure,first,batch\n1,none,7,3", code)
   progress <- quiet_run(plan)
   expect_identical(progress$status, "done")
   expect_equal(progress$asked_for, 7)
@@ -27,42 +27,53 @@ test_that("tasks measured together are measured on all their rows and extended t
   code <- paste(fake_code, "
     together <- function(rows) {
       stopifnot(setequal(rows$n, c(1, 2)), setequal(rows$task, c('number_n1', 'number_n2')))
-      data.frame(mcse = c(0, 10 / nrow(rows)), target = c(0.1, 0.5))
+      data.frame(precision = c(0, 10 / nrow(rows)), target = c(0.1, 0.5))
     }")
   plan <- fake_project(
-    "n,stop,first,batch,measured_together\n1,together,4,2,slope\n2,together,6,3,slope", code
+    "n,precision_measure,first,batch,measured_together\n1,together,4,2,slope\n2,together,6,3,slope",
+    code
   )
   progress <- quiet_run(plan)
   expect_identical(progress$status, c("done", "done"))
-  # mcse 1 of 0.5: each needs 4 times its datasets
+  # precision 1 of 0.5: each needs 4 times its datasets
   expect_equal(progress$asked_for, c(16, 24))
 })
 
 test_that("rows have the columns of the plan, which are not saved with the batches", {
-  plan <- fake_project("n,size,stop,first,batch,target\n1,big,mcse,4,2,100")
+  plan <- fake_project("n,size,precision_measure,first,batch,precision_target\n1,big,mcse,4,2,100")
   quiet_run(plan)
   expect_identical(read_results(plan)$size, rep("big", 4))
   expect_named(read_batch(plan, "number_n1_big", 1)$rows, c("n", "value", "dataset"))
 })
 
-test_that("how many more is a function that can be swapped", {
-  plan <- fake_project("n,stop,first,batch,target\n1,mcse,10,5,0.2")
-  expect_equal(by_square_root(0.2, 0.1, 50), 200)
-  asked <- NULL
-  one_batch <- function(mcse, target, datasets) {
-    asked <<- c(asked, datasets)
-    datasets + 1
+test_that("the sample size rule is a function that can be swapped in the plan", {
+  expect_equal(sample_size_rules$square_root(0.2, 0.1, 50), 200)
+  withr::local_options(asked = NULL)
+  code <- paste(fake_code, "
+    one_batch <- function(precision, target, datasets) {
+      options(asked = c(getOption('asked'), datasets))
+      datasets + 1
+    }
+    no_number <- function(precision, target, datasets) NA")
+  with_rule <- function(rule) {
+    fake_project(paste0(
+      "n,precision_measure,precision_target,sample_size_rule,first,batch\n",
+      "1,mcse,0.2,", rule, ",10,5"
+    ), code)
   }
-  progress <- quiet_run(plan, datasets_needed = one_batch)
+  progress <- quiet_run(with_rule("one_batch"))
   expect_identical(progress$status, "done")
-  expect_equal(asked, seq(10, progress$asked_for - 5, by = 5)) # one batch at a time
-  wrong <- quiet_run(fake_project(), datasets_needed = function(...) NA)
-  expect_match(wrong$status, "datasets_needed.. did not give one number")
+  # one batch at a time
+  expect_equal(getOption("asked"), seq(10, progress$asked_for - 5, by = 5))
+  expect_match(quiet_run(with_rule("no_number"))$status, "no_number.. did not give one number")
+  # not in the study and not the scheduler's, although R has a function max()
+  expect_error(quiet_run(with_rule("max")), "sample size rule max")
+  expect_error(quiet_run(with_rule("")), "`sample_size_rule` must be blank")
 })
 
 test_that("the results do not depend on the batch size or on the other rows", {
-  one <- fake_project("n,stop,first,batch\n1,count,7,7")
-  other <- fake_project("n,stop,first,batch\n5,count,2,1\n1,count,7,2")
+  one <- fake_project("n,precision_measure,first,batch\n1,none,7,7")
+  other <- fake_project("n,precision_measure,first,batch\n5,none,2,1\n1,none,7,2")
   quiet_run(one)
   quiet_run(other)
   rows <- read_results(other)
@@ -98,7 +109,10 @@ test_that("the order in which batches come back, lost batches and stops change n
   code <- sub("analyse <- function(data, design, dataset) ", paste(
     "analyse <- function(data, design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
   ), fake_code, fixed = TRUE)
-  rows <- "n,stop,first,batch,target,measured_together\n1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
+  rows <- paste0(
+    "n,precision_measure,first,batch,precision_target,measured_together\n",
+    "1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
+  )
   whole <- fake_project(rows, code)
   quiet_run(whole)
 
@@ -138,7 +152,7 @@ test_that("the order in which batches come back, lost batches and stops change n
 })
 
 test_that("a group whose last batches come back during a budget stop is still measured", {
-  plan <- fake_project("n,stop,first,batch,target\n1,mcse,4,4,100")
+  plan <- fake_project("n,precision_measure,first,batch,precision_target\n1,mcse,4,4,100")
   slow <- sub("rnorm(1, sd = n)", "{ Sys.sleep(0.02); rnorm(1, sd = n) }", fake_code, fixed = TRUE)
   write_code(project_of(plan), slow)
   expect_identical(quiet_run(plan, budget = 0.01 / 3600)$status, "done")

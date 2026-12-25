@@ -5,7 +5,9 @@ failing <- function(when) {
 }
 
 test_that("failed datasets do not count: others take their place, and the error is saved", {
-  plan <- fake_project("n,stop,first,batch\n1,count,6,3", failing("dataset %in% c(2, 7)"))
+  plan <- fake_project(
+    "n,precision_measure,first,batch\n1,none,6,3", failing("dataset %in% c(2, 7)")
+  )
   progress <- quiet_run(plan)
   expect_identical(progress$status, "done")
   expect_equal(progress$failed, 2)
@@ -25,7 +27,9 @@ test_that("a task is not measured before it has its first number of successful d
 })
 
 test_that("a task with too many failures is set aside and the others go on", {
-  plan <- fake_project("n,stop,first,batch\n1,count,20,2\n2,count,4,2", failing("design$n == 1"))
+  plan <- fake_project(
+    "n,precision_measure,first,batch\n1,none,20,2\n2,none,4,2", failing("design$n == 1")
+  )
   progress <- quiet_run(plan, max_failed = 3)
   expect_match(progress$status[1], "set aside: too many")
   expect_identical(progress$status[2], "done")
@@ -35,7 +39,7 @@ test_that("a task with too many failures is set aside and the others go on", {
 test_that("failed datasets are run again only when asked", {
   flag <- tempfile()
   code <- failing(sprintf("dataset == 2 && !file.exists('%s')", flag))
-  plan <- fake_project("n,stop,first,batch\n1,count,4,2", code)
+  plan <- fake_project("n,precision_measure,first,batch\n1,none,4,2", code)
   quiet_run(plan)
   expect_equal(read_results(plan)$dataset, c(1, 3, 4, 5))
   file.create(flag)
@@ -82,11 +86,13 @@ test_that("a measuring function that fails or gives no MCSE never counts as done
     quiet_run(fake_project(plan, paste(fake_code, "\nmcse <- function(rows)", body)))$status[1]
   }
   expect_match(status_with("stop('oops')"), "set aside: oops")
-  expect_match(status_with("NA_real_"), "no usable MCSE")
-  expect_match(status_with("'0.1'"), "no usable MCSE")
-  expect_match(status_with("NULL"), "no usable MCSE")
-  expect_match(status_with("data.frame(mcse = 1)"), "no usable MCSE")
-  expect_match(status_with("0.1", "n,stop,first,batch\n1,mcse,2,2"), "there is no target")
+  expect_match(status_with("NA_real_"), "no usable precision")
+  expect_match(status_with("'0.1'"), "no usable precision")
+  expect_match(status_with("NULL"), "no usable precision")
+  expect_match(status_with("data.frame(precision = 1)"), "no usable precision")
+  expect_match(
+    status_with("0.1", "n,precision_measure,first,batch\n1,mcse,2,2"), "there is no target"
+  )
 })
 
 test_that("changed code or design stops the run before anything runs or is overwritten", {

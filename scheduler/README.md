@@ -15,14 +15,15 @@ the tasks that are measured together, most often one.
 
 ## A plan
 
-The columns before `stop` are the design. `stop` and the columns after it say how much
-to run, so changing a target leaves saved batches valid.
+The columns before `precision_measure` are the design. That column and the ones after it
+say how much to run, so changing a rule or a target leaves saved batches valid.
 
 | Column | Meaning |
 |---|---|
 | `data` | The study's function that makes one dataset |
-| `stop` | The study's function that measures how precise the results are, such as `mcse`. `count`: exactly `first` datasets, nothing is measured |
-| `target` | The largest MCSE that is precise enough |
+| `precision_measure` | The study's function that measures how precise the results are now, such as `mcse`. `none`: exactly `first` datasets, nothing is measured |
+| `precision_target` | How precise is enough: the measure must be at most this |
+| `sample_size_rule` | The function that says how many datasets would reach the target, such as `square_root`. Blank where nothing is measured |
 | `first`, `batch` | Datasets before the first measurement, and per batch |
 | `measured_together` | Tasks with the same text here are measured as one group |
 
@@ -32,8 +33,9 @@ to run, so changing a target leaves saved batches valid.
 
 - the function named in `data`, such as `growing_k(design, dataset)`: makes one dataset
 - `analyse(data, design, dataset)`: a data frame with the results of that dataset
-- the function named in `stop`, such as `mcse(rows)`: the MCSE of each quantity now. For a
-  target that depends on the results: a data frame with columns `mcse` and `target`
+- the function named in `precision_measure`, such as `mcse(rows)`: a number per quantity,
+  smaller when more precise. For a target that depends on the results: a data frame with
+  columns `precision` and `target`
 - `summarise_study(rows)`: the results tables, for `summarise_plan()`
 
 `rows` holds the results of all datasets so far, with `dataset`, `task` and the columns
@@ -41,14 +43,20 @@ of the plan.
 
 ## When is it enough?
 
-A batch comes back, the study's function says how precise the results are now, and
-`datasets_needed(mcse, target, datasets)` how many datasets would reach the target. The
-default is `datasets * (mcse / target)^2`: an MCSE is SD / √datasets, so half the MCSE
-takes four times the datasets. The SD is only an estimate, so the group is measured again
-when the new batches are back. For another rule, give `run_plans()` your own function:
+Two functions, both named in the plan, are asked in turn when the batches of a group are back:
+
+1. `precision_measure(rows)`: how precise are the results now? If that is at most
+   `precision_target`, the group is done.
+2. `sample_size_rule(precision, target, datasets)`: if not, how many datasets would reach
+   the target?
+
+The scheduler has one rule of its own, `square_root`: `datasets * (precision / target)^2`. An
+MCSE is SD / √datasets, so half the MCSE takes four times the datasets. The SD is only an
+estimate, so the group is measured again when the new batches are back. For another rule,
+write a function in the study's file and put its name in the plan:
 
 ```r
-run_plans(..., datasets_needed = function(mcse, target, datasets) datasets + 10)
+one_batch_more <- function(precision, target, datasets) datasets + 1   # rounded up to a batch
 ```
 
 ## Looking at results

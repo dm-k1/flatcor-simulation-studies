@@ -88,7 +88,7 @@ fit_model <- function(formula, data, prior, seed) {
 
 ## ---- Part A: calibration ----------------------------------------------------------------
 
-## How precise is the mean posterior probability now? (`stop` in the plan)
+## How precise is the mean posterior probability now? (`precision_measure` in the plan)
 mcse_of_posterior <- function(rows) mean_posterior(rows)$mcse
 
 ## The posterior probability of the model without x1, 1 / (1 + BF10), averaged over
@@ -142,7 +142,7 @@ calibration_line <- function(rows) {
 
 ## ---- Part B: bridge sampling's error ----------------------------------------------------
 
-## How precise is the ratio of real and reported error now? (`stop` in the plan)
+## How precise is the ratio of real and reported error now? (`precision_measure` in the plan)
 mcse_of_spread <- function(rows) spread_of_runs(rows)$mcse
 
 ## The spread over the runs (pooled SD) against the reported error (root mean

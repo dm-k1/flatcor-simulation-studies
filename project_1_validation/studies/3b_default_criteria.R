@@ -134,12 +134,14 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
 
 ## ---- The slopes -------------------------------------------------------------------------
 
-## How precise is the slope of one group now? (`stop` in the plan.) A direction's
-## target is a share of the slope itself (`share_of_slope`), at least `target`.
+## How precise is the slope of one group now? (`precision_measure` in the plan.) A
+## direction's target is a share of the slope itself
+## (`precision_target_share_of_slope`), at least `precision_target`.
 mcse_of_slope <- function(rows) {
   slope <- slope_of_medians(rows)
-  target <- max(rows$target[1], rows$share_of_slope[1] * abs(slope$estimate), na.rm = TRUE)
-  data.frame(mcse = slope$mcse, target)
+  share <- rows$precision_target_share_of_slope[1]
+  target <- max(rows$precision_target[1], share * abs(slope$estimate), na.rm = TRUE)
+  data.frame(precision = slope$mcse, target)
 }
 
 ## Slope of the median log BF against log n, with a bootstrap MCSE from resampling
