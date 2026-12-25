@@ -12,7 +12,7 @@ Every plan has the same three blocks:
 |---|---|
 | The same in every study | `data`, `method`, `k` (predictors), `n` |
 | What only this study varies | 1a: `correlation`, `quantity`, `distribution`, `beta_a`. 2b: `correlation`, `others`, `slope_x1`. 3a: `runs`. 3b: `k_small`, `item`, `setting`, `growth`, `r_squared` |
-| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 2b has a target for each of its three measures, and 3b one as a share of the slope |
+| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 3b has a target as a share of the slope |
 
 There are two ways to have enough:
 
@@ -28,7 +28,7 @@ There are two ways to have enough:
 | 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
 | 1b invariance | the size of the changes is known well enough | estimated | MCSE of their SD ≤ 10% of that SD, from 50 datasets |
 | 2a posterior | a mean rank that is 5% off would show | estimated | MCSE ≤ 0.01275, from 500 datasets |
-| 2b estimation | coverage is known to 1%, bias and prediction error to 10% | both | 475 datasets, then MCSE ≤ 0.01, 0.051 and 0.051 |
+| 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
 | 3a, part B | a reported error that is 10% off would show | estimated | MCSE ≤ 0.051, from 50 datasets of 5 runs |
 | 3b.1, 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
@@ -42,8 +42,8 @@ For an MCSE we first choose Δ, the smallest deviation that should show. An esti
 MCSEs of its true value in 95% of cases, so the MCSE must be at most **Δ / 1.96**.
 
 Δ is a choice. Here it is 10% of the expected value, a common limit for the bias in
-simulation studies, at the loose end (5% is the stricter one). 2a uses the 5%, because
-its fits take only a second. The reasons and references:
+simulation studies, at the loose end (5% is the stricter one). 2a and 2b
+use the 5%, for the reasons below. The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
 An MCSE shrinks with the square root of the number of datasets. So the `sample_size_rule` is
@@ -111,7 +111,8 @@ The mean change is far more precise than needed with this many datasets.
 
 If the posterior is right, every rank from 0 to 99 is equally likely. Scaled to 0–1 their mean is
 0.5 and their SD 0.2915. We want to know the mean rank to within delta = 5% of 0.5 = 0.025, so
-between 0.475 and 0.525. That is a margin around the middle, not a coverage. The MCSE must then
+between 0.475 and 0.525. That is a margin around the middle, not a coverage. It is 5% and not the
+10% of the other studies because these fits take only a second. The MCSE must then
 be at most 0.025 / 1.96 = 0.01275.
 
 Because that SD is known, so is the number of datasets:
@@ -125,15 +126,18 @@ ranks that are not spread evenly, which the results table shows too.
 </details>
 
 <details>
-<summary><b>2b: 475 datasets, then three targets</b> (both)</summary>
+<summary><b>2b: the MCSE of the interval score, from 475 datasets</b> (estimated)</summary>
 
-- **Coverage** of the 95% interval: an MCSE of 0.01, a common convention. If the coverage is
-  .95, that takes .95 × .05 / 0.01² = 475 datasets. So every task starts there.
-- **Bias** of *x*₁, as a share of its true slope: delta = 0.1, target 0.1 / 1.96 = 0.051.
-- **Prediction error** as a share of that of least squares: the same, 0.051.
+The main result is each method's interval score as a share of that of least squares (OLS). Its
+MCSE is measured, and the method that is furthest from the target decides.
 
-How much the last two vary is not known beforehand, so they are measured. The seven
-methods get the same datasets, and the one furthest from its target decides.
+- **Target:** delta = 5% of OLS's score, so 0.05 / 1.96 = 0.0255. The 10% of the other studies would hide
+  too much, because most methods differ from OLS by only 3 to 15%.
+- **It takes few datasets,** because the seven methods get the same ones and most of the noise
+  cancels out. In a pilot with 10 predictors the hardest case needed about 200.
+- **So the starting number is there for the coverage:** an MCSE of 0.01, a common convention.
+  For a coverage of .95 that takes .95 × .05 / 0.01² = 475 datasets. The bias of *x*₁ is then known to
+  about 12% of its slope in the hardest case.
 </details>
 
 <details>

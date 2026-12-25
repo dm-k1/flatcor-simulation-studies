@@ -2,10 +2,14 @@
 ##  Study 2b: how close are the estimates to a known truth?
 ##  What is expected and why: docs/validation_tests.md, study 2b
 ##
-##  The plan (plan/2b_estimation.csv) has a row per kind of data and method:
-##  flatcor's four priors, the defaults JZS and Zellner-Siow, and least squares. The
-##  seven methods get the same datasets and are measured together, because the
-##  prediction error is compared with that of least squares.
+##  A row of the plan (plan/2b_estimation.csv) is one method on one kind of data:
+##  flatcor's four priors, the defaults JZS and Zellner-Siow, and least squares (OLS).
+##    1. data with known slopes                                 known_slopes()
+##    2. every slope's estimate and 95% interval                analyse()
+##    3. enough datasets to know the interval score             mcse_of_score()
+##    4. each method against OLS; bias and coverage             summarise_study()
+##  The seven methods get the same datasets and are measured together, because they are
+##  compared with OLS.
 ## =====================================================================
 library(flatcor)
 library(dplyr)
@@ -14,7 +18,6 @@ source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/flatcor.R", local = TRUE)
-source("project_1_validation/shared/summaries.R", local = TRUE)
 
 draws <- 1000 # per chain
 methods <- c(flatcor_priors, "JZS default", "Zellner-Siow", "OLS")
@@ -37,13 +40,14 @@ known_slopes <- function(design, dataset) {
 
 ## ---- One dataset -----------------------------------------------------------------------
 
-## x1's estimate and 95% interval by one method, and the error in predicting new
-## data, (b - beta)' Sigma (b - beta)
+## A row per slope, with everything the results are calculated from: the true value, the
+## estimate (posterior mean), its SD (OLS: standard error) and the 95% interval. The same in
+## every row of a fit: the error in predicting new data, (b - beta)' Sigma (b - beta).
 analyse <- function(data, design, dataset) {
   frame <- data.frame(data$x, y = data$y)
   formula <- reformulate(colnames(data$x), response = "y")
   seed <- seed_of("fit", design, dataset)
-  fitted <- switch(design$method,
+  slopes <- switch(design$method,
     `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, seed),
     `Zellner-Siow` = with_bayesfactor(formula, frame, 1, seed),
     OLS = with_least_squares(formula, frame),
@@ -52,19 +56,18 @@ analyse <- function(data, design, dataset) {
 
   covariance <- matrix(design$correlation, design$k, design$k)
   diag(covariance) <- 1
-  error <- fitted$slopes - data$slopes
+  error <- slopes$estimate - data$slopes
   tibble(
-    seed, estimate = fitted$slopes[[1]],
-    lower = fitted$interval[1], upper = fitted$interval[2],
-    prediction_error = drop(t(error) %*% covariance %*% error),
-    divergent = fitted$divergent, variables = list(fitted$variables)
+    seed,
+    slope = colnames(data$x), truth = data$slopes, slopes,
+    prediction_error = drop(t(error) %*% covariance %*% error)
   )
 }
 
 with_flatcor <- function(formula, data, prior, seed) {
   fit <- fit_model(formula, data, prior, seed, draws)
   slopes <- posterior::as_draws_matrix(fit)[, paste0("b_", all.vars(formula)[-1])]
-  of_draws(slopes, all_draws_of(fit), divergent = sum(sampler_by_chain(fit)$divergent))
+  of_draws(slopes, divergent = sum(sampler_by_chain(fit)$divergent))
 }
 
 with_bayesfactor <- function(formula, data, scale, seed) {
@@ -72,93 +75,62 @@ with_bayesfactor <- function(formula, data, scale, seed) {
     formula, data,
     rscaleCont = scale, posterior = TRUE, iterations = 4 * draws, progress = FALSE
   )))
-  of_draws(posterior[, all.vars(formula)[-1]], posterior::as_draws_matrix(posterior))
+  of_draws(posterior[, all.vars(formula)[-1]], divergent = NA)
 }
 
 with_least_squares <- function(formula, data) {
   fit <- lm(formula, data)
-  table <- cbind(summary(fit)$coefficients, confint(fit))
-  colnames(table) <- c("mean", "sd", "t", "p", "q2.5", "q97.5")
-  list(
-    slopes = coef(fit)[-1], interval = unname(confint(fit)["x1", ]), divergent = NA,
-    variables = data.frame(variable = rownames(table), table, row.names = NULL)
+  interval <- unname(confint(fit)[-1, ])
+  tibble(
+    estimate = unname(coef(fit)[-1]), sd = unname(sqrt(diag(vcov(fit)))[-1]),
+    lower = interval[, 1], upper = interval[, 2], divergent = NA
   )
 }
 
-of_draws <- function(slopes, all_draws, divergent = NA) {
-  slopes <- unclass(slopes)
-  list(
-    slopes = colMeans(slopes), interval = quantile(slopes[, 1], c(0.025, 0.975), names = FALSE),
-    divergent = divergent, variables = summary_of_draws(all_draws)
+of_draws <- function(slopes, divergent) {
+  slopes <- unname(unclass(slopes))
+  tibble(
+    estimate = colMeans(slopes), sd = apply(slopes, 2, sd),
+    lower = apply(slopes, 2, quantile, 0.025, names = FALSE),
+    upper = apply(slopes, 2, quantile, 0.975, names = FALSE), divergent
   )
 }
 
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## How precise are the bias, the coverage and the prediction error of every
-## method now? (`precision_measure` in the plan) Each has its own target.
-mcse_of_estimates <- function(rows) {
-  table <- estimates_of(rows)
-  targets <- c(
-    bias = rows$precision_target_bias[1], coverage = rows$precision_target_coverage[1],
-    prediction = rows$precision_target_prediction[1]
-  )
-  data.frame(precision = table$mcse, target = unname(targets[table$measure]))
+## Of every method's interval score as a share of OLS's (`precision_measure` in the plan)
+mcse_of_score <- function(rows) against_ols(per_fit(rows), "interval_score")$mcse
+
+## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width, plus a
+## penalty of 2 / 0.05 = 40 times the distance by which it misses the true value. Lower is
+## better.
+interval_score <- function(lower, upper, truth) {
+  missed_by <- pmax(lower - truth, truth - upper, 0)
+  (upper - lower) + 2 / 0.05 * missed_by
 }
 
-estimates_of <- function(rows) {
+## A row per fit: the means over all its slopes
+per_fit <- function(rows) {
   rows |>
-    group_by(k, n, correlation, others) |>
-    group_modify(~ bind_rows(bias_and_coverage(.x), prediction(.x))) |>
-    ungroup() |>
-    mutate(distance_in_mcse = (estimate - expected) / mcse)
-}
-
-bias_and_coverage <- function(rows) {
-  truth <- rows$slope_x1[1]
-  per_method <- rows |>
-    group_by(method = factor(method, methods)) |>
+    group_by(method, dataset) |>
     summarise(
-      datasets = n(), bias = (mean(estimate) - truth) / truth,
-      bias_mcse = sd(estimate) / sqrt(n()) / truth, covered = mean(lower <= truth & truth <= upper)
+      interval_score = mean(interval_score(lower, upper, truth)), width = mean(upper - lower),
+      prediction_error = first(prediction_error), divergent = first(divergent), .groups = "drop"
     )
-  bind_rows(
-    transmute(
-      per_method, method = as.character(method), measure = "bias",
-      quantity = "bias of x1 (share of its slope)", expected = 0, estimate = bias, mcse = bias_mcse
-    ),
-    transmute(
-      per_method, method = as.character(method), measure = "coverage",
-      quantity = "coverage of x1's 95% interval", expected = 0.95, estimate = covered,
-      mcse = mcse_of_proportion(covered, datasets)
-    )
-  )
 }
 
-## The Agresti-Coull adjusted proportion: a share of 0 or 1 does not get an MCSE of 0
-mcse_of_proportion <- function(p, n) {
-  adjusted <- (p * n + 2) / (n + 4)
-  sqrt(adjusted * (1 - adjusted) / (n + 4))
-}
-
-## The mean prediction error, as a share of least squares'. The MCSE is from
-## resampling datasets, the same ones for every method; every kind of data has
-## its own seed.
-prediction <- function(rows) {
-  in_all <- names(which(table(rows$dataset) == length(methods))) # none failed
-  rows <- rows |>
-    filter(dataset %in% in_all) |>
-    arrange(dataset)
-  errors <- split(rows$prediction_error, rows$method)
-  resamples <- with_seed_of("bootstrap", rows[1, "measured_together"], code = {
-    replicate(1000, sample(length(errors$OLS), replace = TRUE), simplify = FALSE)
-  })
+## The mean of a column as a share of OLS's mean, on the datasets that no method failed
+## on. The MCSE is that of a ratio of two means over the same datasets.
+against_ols <- function(fits, column) {
+  complete <- names(which(table(fits$dataset) == length(methods)))
+  fits <- arrange(filter(fits, dataset %in% complete), dataset)
+  values <- split(fits[[column]], fits$method)
   bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
-    ratio <- function(i) mean(errors[[method]][i]) / mean(errors$OLS[i])
+    ratio <- mean(values[[method]]) / mean(values$OLS)
     tibble(
-      method, measure = "prediction", quantity = "prediction error / OLS", expected = 1,
-      estimate = ratio(seq_along(errors$OLS)), mcse = sd(vapply(resamples, ratio, numeric(1)))
+      method, expected = 1, estimate = ratio,
+      mcse = sd(values[[method]] - ratio * values$OLS) / sqrt(length(values$OLS)) / mean(values$OLS)
     )
   }))
 }
@@ -166,17 +138,48 @@ prediction <- function(rows) {
 
 ## ---- The results tables ----------------------------------------------------------------
 
+## The interval score is the main result; the others explain it
 summarise_study <- function(rows) {
-  estimates <- estimates_of(rows)
-  list(
-    estimates = select(estimates, -measure),
-    beyond_reference = beyond_reference(estimates, by = c("quantity", "method")),
-    divergences = rows |>
-      filter(method %in% flatcor_priors) |>
-      group_by(method) |>
-      summarise(
-        fits = n(), fits_with_divergences = sum(divergent > 0),
-        divergent_transitions = sum(divergent)
-      )
+  estimates <- rows |>
+    group_by(k, n, correlation, others) |>
+    group_modify(function(rows, kind) {
+      fits <- per_fit(rows)
+      bind_rows(
+        "interval score / OLS" = against_ols(fits, "interval_score"),
+        "interval width / OLS" = against_ols(fits, "width"),
+        "prediction error / OLS" = against_ols(fits, "prediction_error"),
+        "bias of x1 (share of its slope)" = bias(filter(rows, slope == "x1")),
+        "coverage of x1's 95% interval" = coverage(filter(rows, slope == "x1")),
+        .id = "quantity"
+      ) |>
+        left_join(
+          summarise(fits, datasets = n(), divergent = sum(divergent), .by = method),
+          by = "method"
+        )
+    }) |>
+    ungroup() |>
+    mutate(distance_in_mcse = (estimate - expected) / mcse)
+  list(estimates = estimates)
+}
+
+bias <- function(x1) {
+  summarise(
+    x1,
+    expected = 0, mcse = sd(estimate / truth) / sqrt(n()), estimate = mean(estimate / truth) - 1,
+    .by = method
   )
+}
+
+coverage <- function(x1) {
+  summarise(
+    x1,
+    expected = 0.95, estimate = mean(lower <= truth & truth <= upper),
+    mcse = mcse_of_proportion(estimate, n()), .by = method
+  )
+}
+
+## The Agresti-Coull adjusted proportion: a share of 0 or 1 does not get an MCSE of 0
+mcse_of_proportion <- function(p, n) {
+  adjusted <- (p * n + 2) / (n + 4)
+  sqrt(adjusted * (1 - adjusted) / (n + 4))
 }

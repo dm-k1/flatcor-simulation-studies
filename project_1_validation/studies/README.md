@@ -9,7 +9,7 @@ What each study does, in plain words. For the exact design and the references, s
 | [1a](#1a-does-flatcor-draw-the-prior-it-claims) | Does flatcor draw the prior it claims? |
 | [1b](#1b-does-the-bayes-factor-stay-the-same-in-other-units) | Does the Bayes factor stay the same in other units? |
 | [2a](#2a-is-the-posterior-computed-correctly) | Is the posterior computed correctly? |
-| 2b | How close are the estimates to a known truth? |
+| [2b](#2b-how-close-are-the-estimates-to-a-known-truth) | How close are the estimates to a known truth? |
 | 3a | Are the Bayes factors right? |
 | 3b | Do the Bayes factors meet the criteria for default priors? |
 
@@ -81,3 +81,25 @@ a given dataset, so we make the truth ourselves (simulation-based calibration).
 **It is fine when** the mean rank is 0.5 and the SD of the ranks is 0.2915, given their MCSEs. A mean
 rank that differs: the estimates are too high or too low. An SD that is too large: the posterior is too
 narrow, so too certain. Too small: it is too wide.
+
+## 2b. How close are the estimates to a known truth?
+
+How good are flatcor's estimates next to those of other methods? This time we choose the truth
+ourselves, so we know how far off every estimate is.
+
+1. **Make a dataset with known slopes.** There are 16 kinds of data: 2 or 10 predictors, 50 or 200
+   people, correlated or not. The slope of *x*₁ is always 0.2; the others are mostly zero, or all
+   small.
+2. **Analyse the same dataset with seven methods:** flatcor's four priors, JZS, Zellner–Siow and
+   ordinary least squares (OLS).
+3. **Write down every slope:** the estimate, its SD and its 95% interval.
+4. **Score every interval:** its width, plus 40 times the distance by which it misses the true
+   slope. So an interval scores well when it is narrow and still contains the truth. The score of
+   a dataset is the mean over all its slopes.
+5. **Repeat for at least 475 datasets,** and compare each method's mean score with that of OLS.
+   Below 1 is better than OLS.
+6. **Explain the score** with the width of the intervals, the prediction error, and the bias and
+   coverage of *x*₁.
+
+**There is no pass or fail here.** A prior that pulls estimates towards zero is biased, but its
+intervals are narrower. That pays off when most slopes are zero, and less when they are not.
