@@ -24,11 +24,14 @@ test_that("a task without a precision measure gets exactly its datasets and is n
 })
 
 test_that("tasks measured together are measured on all their rows and extended together", {
-  code <- paste(fake_code, "
+  code <- paste(
+    fake_code,
+    "
     together <- function(rows) {
       stopifnot(setequal(rows$n, c(1, 2)), setequal(rows$task, c('number_n1', 'number_n2')))
       data.frame(precision = c(0, 10 / nrow(rows)), target = c(0.1, 0.5))
-    }")
+    }"
+  )
   plan <- fake_project(
     "n,precision_measure,first,batch,measured_together\n1,together,4,2,slope\n2,together,6,3,slope",
     code
@@ -49,17 +52,25 @@ test_that("rows have the columns of the plan, which are not saved with the batch
 test_that("the sample size rule is a function that can be swapped in the plan", {
   expect_equal(sample_size_rules$square_root(0.2, 0.1, 50), 200)
   withr::local_options(asked = NULL)
-  code <- paste(fake_code, "
+  code <- paste(
+    fake_code,
+    "
     one_batch <- function(precision, target, datasets) {
       options(asked = c(getOption('asked'), datasets))
       datasets + 1
     }
-    no_number <- function(precision, target, datasets) NA")
+    no_number <- function(precision, target, datasets) NA"
+  )
   with_rule <- function(rule) {
-    fake_project(paste0(
-      "n,precision_measure,precision_target,sample_size_rule,first,batch\n",
-      "1,mcse,0.2,", rule, ",10,5"
-    ), code)
+    fake_project(
+      paste0(
+        "n,precision_measure,precision_target,sample_size_rule,first,batch\n",
+        "1,mcse,0.2,",
+        rule,
+        ",10,5"
+      ),
+      code
+    )
   }
   progress <- quiet_run(with_rule("one_batch"))
   expect_identical(progress$status, "done")
@@ -89,11 +100,17 @@ test_that("a run that is stopped halfway ends with the same results", {
   on.exit(assign("save_batch", save, envir = globalenv()))
   for (attempt in 1:50) {
     left <- attempt
-    assign("save_batch", function(batch, file) {
-      if (left == 0) stop("halted")
-      left <<- left - 1
-      save(batch, file)
-    }, envir = globalenv())
+    assign(
+      "save_batch",
+      function(batch, file) {
+        if (left == 0) {
+          stop("halted")
+        }
+        left <<- left - 1
+        save(batch, file)
+      },
+      envir = globalenv()
+    )
     if (!inherits(try(quiet_run(halted), silent = TRUE), "try-error")) break
   }
   expect_gt(attempt, 3)
@@ -106,9 +123,14 @@ test_that("a run that is stopped halfway ends with the same results", {
 })
 
 test_that("the order in which batches come back, lost batches and stops change nothing", {
-  code <- sub("analyse <- function(data, design, dataset) ", paste(
-    "analyse <- function(data, design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
-  ), fake_code, fixed = TRUE)
+  code <- sub(
+    "analyse <- function(data, design, dataset) ",
+    paste(
+      "analyse <- function(data, design, dataset) if (dataset %in% c(2, 11)) stop('no fit') else "
+    ),
+    fake_code,
+    fixed = TRUE
+  )
   rows <- paste0(
     "n,precision_measure,first,batch,precision_target,measured_together\n",
     "1,mcse,10,5,0.25,a\n2,mcse,6,4,0.25,a"
@@ -119,30 +141,41 @@ test_that("the order in which batches come back, lost batches and stops change n
   # three batches at the same time, back in any order; some are lost, some runs stop
   start <- start_workers
   on.exit(assign("start_workers", start, envir = globalenv()))
-  assign("start_workers", function(workers) {
-    here <- start(0)
-    out <- list()
-    list(
-      size = 3, stop = function() NULL,
-      start = function(batch) out[[length(out) + 1]] <<- batch,
-      next_back = function() {
-        if (runif(1) < 0.15) stop("halted")
-        pick <- sample(length(out), 1)
-        batch <- out[[pick]]
-        out[[pick]] <<- NULL
-        if (runif(1) < 0.2) return(list(id = batch$id, lost = "crash"))
-        here$start(batch)
-        here$next_back()
-      }
-    )
-  }, envir = globalenv())
+  assign(
+    "start_workers",
+    function(workers) {
+      here <- start(0)
+      out <- list()
+      list(
+        size = 3,
+        stop = function() NULL,
+        start = function(batch) out[[length(out) + 1]] <<- batch,
+        next_back = function() {
+          if (runif(1) < 0.15) {
+            stop("halted")
+          }
+          pick <- sample(length(out), 1)
+          batch <- out[[pick]]
+          out[[pick]] <<- NULL
+          if (runif(1) < 0.2) {
+            return(list(id = batch$id, lost = "crash"))
+          }
+          here$start(batch)
+          here$next_back()
+        }
+      )
+    },
+    envir = globalenv()
+  )
   halts <- 0
   for (trial in 1:8) {
     set.seed(trial)
     plan <- fake_project(rows, code)
     for (attempt in 1:100) {
       progress <- try(quiet_run(plan, max_lost = 100), silent = TRUE)
-      if (!inherits(progress, "try-error")) break
+      if (!inherits(progress, "try-error")) {
+        break
+      }
       halts <- halts + 1
     }
     expect_identical(progress$status, c("done", "done"))
@@ -194,8 +227,12 @@ test_that("two plans share a run, and must have different names", {
 })
 
 test_that("another master seed gives other numbers, in the study's own seeds too", {
-  code <- sub("draw(design$n)", "digest::digest2int('a name', seed = master_seed) + draw(design$n)",
-              fake_code, fixed = TRUE)
+  code <- sub(
+    "draw(design$n)",
+    "digest::digest2int('a name', seed = master_seed) + draw(design$n)",
+    fake_code,
+    fixed = TRUE
+  )
   values <- function(seed) {
     plan <- fake_project(code = code)
     quiet_run(plan, seed = seed)

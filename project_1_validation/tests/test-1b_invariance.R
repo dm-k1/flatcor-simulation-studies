@@ -13,8 +13,10 @@ test_that("rescaling and recoding keep the model space: the fit stays as good", 
 
 test_that("the changes are per dataset, and their size shows when their mean is 0", {
   rows <- expand.grid(
-    dataset = 1:3, version = c("original", "rescaled", "recoded"),
-    bayes_factor = c("all predictors", "x1"), stringsAsFactors = FALSE
+    dataset = 1:3,
+    version = c("original", "rescaled", "recoded"),
+    bayes_factor = c("all predictors", "x1"),
+    stringsAsFactors = FALSE
   )
   rows <- rows[!(rows$bayes_factor == "x1" & rows$version == "recoded"), ]
   rows$method <- "flat_r"
@@ -22,9 +24,14 @@ test_that("the changes are per dataset, and their size shows when their mean is 
   change <- ifelse(rows$version == "rescaled", (rows$dataset - 2) / 5, 0.1)
   rows$log_bf <- rows$dataset + ifelse(rows$version == "original", 0, change)
   changes <- study$summarise_study(rows)$changes
-  expect_equal(paste(changes$bayes_factor, changes$version), c(
-    "all predictors recoded", "all predictors rescaled", "x1 rescaled"
-  ))
+  expect_equal(
+    paste(changes$bayes_factor, changes$version),
+    c(
+      "all predictors recoded",
+      "all predictors rescaled",
+      "x1 rescaled"
+    )
+  )
   expect_equal(changes$estimate, c(0.1, 0, 0))
   expect_equal(changes$sd_of_change, c(0, 0.2, 0.2))
   expect_equal(changes$largest_change, c(0.1, 0.2, 0.2))

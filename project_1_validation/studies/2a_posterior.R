@@ -44,7 +44,9 @@ analyse <- function(data, design, dataset) {
 
   tibble(
     seed,
-    variable = names(truth), true_value = unname(truth), rank = as.vector(ranks),
+    variable = names(truth),
+    true_value = unname(truth),
+    rank = as.vector(ranks),
     ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
     divergent = divergent_transitions(fit)
   )
@@ -52,10 +54,17 @@ analyse <- function(data, design, dataset) {
 
 fit_model <- function(formula, data, prior, seed) {
   clean_fit(flatcor_brm(
-    formula, data,
-    prior = prior, other_priors = proper_priors(),
-    backend = "cmdstanr", chains = 1, warmup = 1000, iter = 1000 + draws,
-    seed = seed, refresh = 0, silent = 2
+    formula,
+    data,
+    prior = prior,
+    other_priors = proper_priors(),
+    backend = "cmdstanr",
+    chains = 1,
+    warmup = 1000,
+    iter = 1000 + draws,
+    seed = seed,
+    refresh = 0,
+    silent = 2
   ))
 }
 
@@ -84,8 +93,11 @@ summarise_study <- function(rows) {
   ranks <- rows |>
     group_by(method, k, n, variable) |>
     reframe(
-      datasets = n(), divergent = sum(divergent), lowest_ess = min(ess),
-      quantity = c("mean rank", "SD of the ranks"), expected = c(0.5, even_sd),
+      datasets = n(),
+      divergent = sum(divergent),
+      lowest_ess = min(ess),
+      quantity = c("mean rank", "SD of the ranks"),
+      expected = c(0.5, even_sd),
       estimate = c(mean(scaled(rank)), sd(scaled(rank))),
       mcse = c(sd(scaled(rank)), even_sd * sqrt((even_kurtosis - 1) / 4)) / sqrt(datasets)
     ) |>

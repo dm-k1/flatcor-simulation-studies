@@ -35,8 +35,11 @@ start_workers <- function(workers, logs = file.path("cache", "logs", "workers"))
     size = workers,
     start = function(batch) {
       controller$push(
-        command = do.call(run_batch, work), data = list(work = batch$work), globals = code,
-        packages = attached, name = batch$id
+        command = do.call(run_batch, work),
+        data = list(work = batch$work),
+        globals = code,
+        packages = attached,
+        name = batch$id
       )
     },
     next_back = function() {

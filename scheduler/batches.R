@@ -23,7 +23,8 @@ run_dataset <- function(make_data, analyse, design, dataset, seed) {
       data <- make_data(design, dataset)
       list(data = data, rows = analyse(data, design, dataset))
     },
-    .rng_kind = "Mersenne-Twister", .rng_normal_kind = "Inversion",
+    .rng_kind = "Mersenne-Twister",
+    .rng_normal_kind = "Inversion",
     .rng_sample_kind = "Rejection"
   )
 }
@@ -32,22 +33,31 @@ run_dataset <- function(make_data, analyse, design, dataset, seed) {
 ## others. This is all a worker does. It gets only what it is given, so both
 ## functions use `::`.
 run_batch <- function(make_data, analyse, design, datasets, seeds) {
-  results <- Map(function(dataset, seed) {
-    started <- proc.time()[["elapsed"]]
-    rows <- tryCatch(run_dataset(make_data, analyse, design, dataset, seed)$rows, error = identity)
-    error <- if (inherits(rows, "error")) {
-      rlang::cnd_message(rows)
-    } else if (!is.data.frame(rows)) {
-      "analyse() did not return a data frame"
-    } else if (any(c("dataset", "task") %in% names(rows))) {
-      "analyse() returned a column `dataset` or `task`: the scheduler adds these"
-    } else {
-      NA_character_
-    }
-    if (is.na(error)) rows$dataset <- rep(dataset, nrow(rows))
-    seconds <- proc.time()[["elapsed"]] - started
-    list(rows = if (is.na(error)) rows, info = data.frame(dataset, seed, seconds, error))
-  }, datasets, seeds)
+  results <- Map(
+    function(dataset, seed) {
+      started <- proc.time()[["elapsed"]]
+      rows <- tryCatch(
+        run_dataset(make_data, analyse, design, dataset, seed)$rows,
+        error = identity
+      )
+      error <- if (inherits(rows, "error")) {
+        rlang::cnd_message(rows)
+      } else if (!is.data.frame(rows)) {
+        "analyse() did not return a data frame"
+      } else if (any(c("dataset", "task") %in% names(rows))) {
+        "analyse() returned a column `dataset` or `task`: the scheduler adds these"
+      } else {
+        NA_character_
+      }
+      if (is.na(error)) {
+        rows$dataset <- rep(dataset, nrow(rows))
+      }
+      seconds <- proc.time()[["elapsed"]] - started
+      list(rows = if (is.na(error)) rows, info = data.frame(dataset, seed, seconds, error))
+    },
+    datasets,
+    seeds
+  )
   rows <- lapply(results, `[[`, "rows")
   list(
     # results that do not fit in one table are saved as they are: measuring reports it
@@ -60,9 +70,14 @@ run_batch <- function(make_data, analyse, design, datasets, seeds) {
 ## Not one per batch, so the batch size does not change the results. A study may
 ## set seeds of its own as well, from the same master seed (load_study()).
 seeds_of <- function(master_seed, study, task, datasets) {
-  seeds <- vapply(paste(study, task, datasets), function(name) {
-    digest::digest2int(name, seed = as.integer(master_seed))
-  }, 1L, USE.NAMES = FALSE)
+  seeds <- vapply(
+    paste(study, task, datasets),
+    function(name) {
+      digest::digest2int(name, seed = as.integer(master_seed))
+    },
+    1L,
+    USE.NAMES = FALSE
+  )
   abs(seeds) %% .Machine$integer.max
 }
 
@@ -82,7 +97,9 @@ batch_file <- function(folder, number) file.path(folder, sprintf("batch_%03d.rds
 batch_files <- function(folder) list.files(folder, "^batch_[0-9]+[.]rds$", full.names = TRUE)
 
 save_batch <- function(batch, file) {
-  if (file.exists(file)) stop(file, " exists already: is another run using this study?")
+  if (file.exists(file)) {
+    stop(file, " exists already: is another run using this study?")
+  }
   write_whole(file, function(partial) saveRDS(batch, partial))
 }
 
@@ -112,8 +129,13 @@ open_study <- function(plan_file, seed = NULL, retry_failed = FALSE) {
   seed <- seed %||% saved %||% 0
   if (!is.null(saved) && saved != seed) {
     stop(
-      folder, " has batches with master seed ", saved, ", not ", seed,
-      ". Move or delete that folder to run the study with another seed.", call. = FALSE
+      folder,
+      " has batches with master seed ",
+      saved,
+      ", not ",
+      seed,
+      ". Move or delete that folder to run the study with another seed.",
+      call. = FALSE
     )
   }
   asked_file <- file.path(folder, "asked_for.csv")
@@ -127,7 +149,10 @@ open_study <- function(plan_file, seed = NULL, retry_failed = FALSE) {
     }
     group <- if (is.na(row$measured_together)) row$task else row$measured_together
     task <- list(
-      name = row$task, study = name, folder = file.path(folder, row$task), row = row,
+      name = row$task,
+      study = name,
+      folder = file.path(folder, row$task),
+      row = row,
       design = design_of(plan, i),
       group = paste0(name, "/", group),
       batch = row$batch,
@@ -138,8 +163,12 @@ open_study <- function(plan_file, seed = NULL, retry_failed = FALSE) {
   })
   names(tasks) <- paste0(name, "/", plan$task)
   list(
-    name = name, plan_file = plan_file, seed = seed, folder = folder,
-    functions = load_study(plan_file, seed), tasks = tasks,
+    name = name,
+    plan_file = plan_file,
+    seed = seed,
+    folder = folder,
+    functions = load_study(plan_file, seed),
+    tasks = tasks,
     progress_file = file.path(project, "progress", paste0(name, ".csv")),
     results_file = file.path(project, "results", "per_dataset", paste0(name, ".csv"))
   )
@@ -170,7 +199,9 @@ datasets_missing <- function(task) setdiff(datasets_used(task), task$datasets$da
 ## A task's results: the rows of its datasets, with the columns of its plan row
 rows_of <- function(task) {
   rows <- dplyr::bind_rows(lapply(batch_files(task$folder), function(file) readRDS(file)$rows))
-  if (nrow(rows) == 0) return(NULL)
+  if (nrow(rows) == 0) {
+    return(NULL)
+  }
   rows <- rows[rows$dataset %in% datasets_used(task), ]
   rows <- rows[order(rows$dataset), ]
   from_plan <- task$row[setdiff(names(task$row), names(rows))]
@@ -217,7 +248,9 @@ read_results <- function(study) results_of(open_study(plan_file_of(study)))
 
 results_of <- function(opened) {
   short <- sum(vapply(opened$tasks, function(task) length(datasets_missing(task)) > 0, NA))
-  if (short > 0) warning(short, " tasks do not have all their datasets yet", call. = FALSE)
+  if (short > 0) {
+    warning(short, " tasks do not have all their datasets yet", call. = FALSE)
+  }
   dplyr::bind_rows(lapply(opened$tasks, rows_of))
 }
 

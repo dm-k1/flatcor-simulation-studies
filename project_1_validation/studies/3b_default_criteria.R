@@ -49,7 +49,8 @@ set_r_squared <- function(design, dataset) {
 ## one is true for "alternative" (x1 is what it adds), the smaller one otherwise.
 nested_models <- function(design, dataset) {
   q <- design$k - design$k_small
-  slopes <- switch(design$setting,
+  slopes <- switch(
+    design$setting,
     `x3 null next to two real` = c(0.3, 0.2, 0),
     `x1 real` = c(0.5, rep(0, q)),
     `intercept only` = rep(0, q),
@@ -90,7 +91,9 @@ normal_regression <- function(design, dataset, slopes) {
 
 ## The log Bayes factor of model a against model b
 analyse <- function(data, design, dataset) {
-  if (design$data == "sample_covariance") return(prior_against_limit(data, design, dataset))
+  if (design$data == "sample_covariance") {
+    return(prior_against_limit(data, design, dataset))
+  }
 
   frame <- data.frame(y = data$y, data$x)
   model_a <- formula_of(data$a)
@@ -117,7 +120,9 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
   scale <- c(`JZS default` = sqrt(2) / 4, `Zellner-Siow` = 1)[[method]]
   against_intercept <- function(model) {
     k <- length(attr(terms(model), "term.labels"))
-    if (k == 0) return(tibble(k, r_squared = 0, log_bf_intercept = 0, error = 0))
+    if (k == 0) {
+      return(tibble(k, r_squared = 0, log_bf_intercept = 0, error = 0))
+    }
     r_squared <- summary(lm(model, data))$r.squared
     bf <- BayesFactor::linearReg.R2stat(nrow(data), k, r_squared, rscale = scale, simple = FALSE)
     tibble(k, r_squared, log_bf_intercept = bf$bf, error = bf$properror)
@@ -127,9 +132,11 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
   bind_cols(
     tibble(
       log_bf = a$log_bf_intercept - b$log_bf_intercept,
-      error = sqrt(a$error^2 + b$error^2), divergent = 0
+      error = sqrt(a$error^2 + b$error^2),
+      divergent = 0
     ),
-    rename_with(a, ~ paste0(.x, "_a")), rename_with(b, ~ paste0(.x, "_b"))
+    rename_with(a, ~ paste0(.x, "_a")),
+    rename_with(b, ~ paste0(.x, "_b"))
   )
 }
 
@@ -140,7 +147,8 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
 prior_against_limit <- function(data, design, dataset, draws = 26569) {
   first_coefficient <- function(covariance, seed) {
     withr::with_seed(
-      seed, draw_coefficients_from_prior(draws, covariance, prior = design$method)[, 1]
+      seed,
+      draw_coefficients_from_prior(draws, covariance, prior = design$method)[, 1]
     )
   }
   population <- matrix(0.5, design$k, design$k)
@@ -150,7 +158,8 @@ prior_against_limit <- function(data, design, dataset, draws = 26569) {
   with_sample <- first_coefficient(sample, seed)
   with_population <- first_coefficient(population, seed_of("draws, population", design, dataset))
   tibble(
-    seed, gap = suppressWarnings(unname(ks.test(with_sample, with_population)$statistic)),
+    seed,
+    gap = suppressWarnings(unname(ks.test(with_sample, with_population)$statistic)),
     chance_gap = 1.63 * sqrt(2 / draws)
   )
 }
@@ -197,9 +206,14 @@ summarise_study <- function(rows) {
       filter(item == "3b.1") |>
       group_by(method, k, n) |>
       summarise(
-        datasets = n(), divergent = sum(divergent), quantity = "log BF at n = k + 1",
-        expected = 0, estimate = mean(log_bf), mcse = sd(log_bf) / sqrt(n()),
-        distance_in_mcse = (estimate - expected) / mcse, .groups = "drop"
+        datasets = n(),
+        divergent = sum(divergent),
+        quantity = "log BF at n = k + 1",
+        expected = 0,
+        estimate = mean(log_bf),
+        mcse = sd(log_bf) / sqrt(n()),
+        distance_in_mcse = (estimate - expected) / mcse,
+        .groups = "drop"
       ),
     information_consistency = rows |> # 3b.2: should increase with R-squared
       filter(item == "3b.2") |>
@@ -208,7 +222,9 @@ summarise_study <- function(rows) {
     medians = grows |> # what the slopes are made from
       group_by(item, setting, growth, method, k_small, k, n) |>
       summarise(
-        datasets = n(), divergent = sum(divergent), median_log_bf = median(log_bf_true),
+        datasets = n(),
+        divergent = sum(divergent),
+        median_log_bf = median(log_bf_true),
         .groups = "drop"
       ),
     intrinsic_consistency = rows |> # 3b.7: below chance's gap for a large n
@@ -225,7 +241,8 @@ slope_against_expected <- function(rows) {
   q <- if (rows$data[1] == "nested_models") rows$k[1] - rows$k_small[1] else NA
   bind_cols(group, q = q, datasets = nrow(rows), slope_of_medians(rows)) |>
     mutate(
-      expected = expected_slope(item, method, q), distance_in_mcse = (estimate - expected) / mcse
+      expected = expected_slope(item, method, q),
+      distance_in_mcse = (estimate - expected) / mcse
     )
 }
 
@@ -234,8 +251,10 @@ slope_against_expected <- function(rows) {
 ## independent_partial_r is no Beta, but near zero it is flat on the q partial
 ## correlations, so its mass within a small R grows like R^q, as for a = q / 2.
 expected_slope <- function(item, method, q) {
-  switch(item,
-    `3b.3` = , `3b.4` = q / 2,
+  switch(
+    item,
+    `3b.3` = ,
+    `3b.4` = q / 2,
     `3b.5` = switch(method, flat_r = 1 / 2, flat_r_squared = 1, q / 2),
     NA_real_
   )

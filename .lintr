@@ -1,20 +1,32 @@
+# Air handles layout, so purely stylistic linters are off.
+# What's left catches likely bugs: T/F, 1:length(x), == NA, ...
+# object_usage_linter is off too: files are sourced together, so a function in one
+# file uses objects defined in another, which reads as a false "no visible binding".
+# Names may end in a capital symbol, as written in the docs: log_BF10, R_squared.
 linters: linters_with_defaults(
-    line_length_linter(100),
-    object_length_linter(40),
     object_name_linter(styles = c("snake_case", "symbols"), regexes = c(
       symbol_suffix = "^[a-z][a-z0-9_]*_[A-Z][A-Za-z0-9]*(_[a-z0-9]+)*$",
       random_seed = "^\\.Random\\.seed$"
     )),
+    brace_linter = NULL,
+    commas_linter = NULL,
     commented_code_linter = NULL,
-    object_usage_linter = NULL
+    function_left_parentheses_linter = NULL,
+    indentation_linter = NULL,
+    infix_spaces_linter = NULL,
+    line_length_linter = NULL,
+    object_length_linter = NULL,
+    object_usage_linter = NULL,
+    paren_body_linter = NULL,
+    quotes_linter = NULL,
+    spaces_inside_linter = NULL,
+    spaces_left_parentheses_linter = NULL,
+    trailing_blank_lines_linter = NULL,
+    trailing_whitespace_linter = NULL,
+    whitespace_linter = NULL
   )
 exclusions: list(
     "cache", "renv",
     "project_1_validation/shared/standalone-bayes-factor.R" # a copy from dmk
   )
 encoding: "UTF-8"
-# object_usage_linter is off: the pipeline (_targets.R) sources the files
-# together, so a function in one file uses objects defined in another, and
-# dplyr refers to columns by name; both read as false "no visible binding".
-# Names may end in a capital symbol: a statistic (log_BF10, with_total_R),
-# as written in the docs.

@@ -46,7 +46,9 @@ rescaled <- function(data) {
 recoded <- function(data) {
   list(
     x = cbind(
-      x1 = data$x[, 1] + data$x[, 2], x2 = data$x[, 1] - data$x[, 2], x3 = data$x[, 3]
+      x1 = data$x[, 1] + data$x[, 2],
+      x2 = data$x[, 1] - data$x[, 2],
+      x3 = data$x[, 3]
     ),
     y = data$y
   )
@@ -114,11 +116,16 @@ summarise_study <- function(rows) {
   changes <- changes_of(rows) |>
     group_by(method, bayes_factor, version) |>
     summarise(
-      datasets = n(), quantity = "mean change in log BF", expected = 0,
-      estimate = mean(change), mcse = sd(change) / sqrt(n()),
+      datasets = n(),
+      quantity = "mean change in log BF",
+      expected = 0,
+      estimate = mean(change),
+      mcse = sd(change) / sqrt(n()),
       distance_in_mcse = (estimate - expected) / mcse,
-      sd_of_change = sd(change), relative_mcse_of_sd = relative_mcse(change),
-      largest_change = max(abs(change)), .groups = "drop"
+      sd_of_change = sd(change),
+      relative_mcse_of_sd = relative_mcse(change),
+      largest_change = max(abs(change)),
+      .groups = "drop"
     )
   list(changes = changes)
 }

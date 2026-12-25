@@ -1,12 +1,18 @@
 test_that("text stays text, numbers are doubles, and blank cells are left out of the design", {
-  file <- write_plan(project_of(fake_project()), paste(
-    "part,truth,n,q,precision_measure,first,batch,precision_target",
-    "a b,true,100000,,none,2,1,0.1", "c,true,50,0.5,none,2,1,", sep = "\n"
-  ))
+  file <- write_plan(
+    project_of(fake_project()),
+    paste(
+      "part,truth,n,q,precision_measure,first,batch,precision_target",
+      "a b,true,100000,,none,2,1,0.1",
+      "c,true,50,0.5,none,2,1,",
+      sep = "\n"
+    )
+  )
   plan <- read_plan(file)
   expect_identical(plan$truth, c("true", "true"))
   expect_identical(
-    design_of(plan, 1), list(data = "number", part = "a b", truth = "true", n = 100000)
+    design_of(plan, 1),
+    list(data = "number", part = "a b", truth = "true", n = 100000)
   )
   expect_identical(plan$task, c("number_a-b_true_n100000", "number_c_true_n50_q0.5"))
 })

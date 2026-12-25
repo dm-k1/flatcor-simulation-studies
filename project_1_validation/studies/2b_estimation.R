@@ -47,7 +47,8 @@ analyse <- function(data, design, dataset) {
   frame <- data.frame(data$x, y = data$y)
   formula <- reformulate(colnames(data$x), response = "y")
   seed <- seed_of("fit", design, dataset)
-  slopes <- switch(design$method,
+  slopes <- switch(
+    design$method,
     `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, seed),
     `Zellner-Siow` = with_bayesfactor(formula, frame, 1, seed),
     OLS = with_least_squares(formula, frame),
@@ -59,7 +60,9 @@ analyse <- function(data, design, dataset) {
   error <- slopes$estimate - data$slopes
   tibble(
     seed,
-    slope = colnames(data$x), truth = data$slopes, slopes,
+    slope = colnames(data$x),
+    truth = data$slopes,
+    slopes,
     prediction_error = drop(t(error) %*% covariance %*% error)
   )
 }
@@ -71,10 +74,17 @@ with_flatcor <- function(formula, data, prior, seed) {
 }
 
 with_bayesfactor <- function(formula, data, scale, seed) {
-  posterior <- withr::with_seed(seed, as.matrix(BayesFactor::lmBF(
-    formula, data,
-    rscaleCont = scale, posterior = TRUE, iterations = 4 * draws, progress = FALSE
-  )))
+  posterior <- withr::with_seed(
+    seed,
+    as.matrix(BayesFactor::lmBF(
+      formula,
+      data,
+      rscaleCont = scale,
+      posterior = TRUE,
+      iterations = 4 * draws,
+      progress = FALSE
+    ))
+  )
   of_draws(posterior[, all.vars(formula)[-1]], divergent = NA)
 }
 
@@ -82,17 +92,22 @@ with_least_squares <- function(formula, data) {
   fit <- lm(formula, data)
   interval <- unname(confint(fit)[-1, ])
   tibble(
-    estimate = unname(coef(fit)[-1]), sd = unname(sqrt(diag(vcov(fit)))[-1]),
-    lower = interval[, 1], upper = interval[, 2], divergent = NA
+    estimate = unname(coef(fit)[-1]),
+    sd = unname(sqrt(diag(vcov(fit)))[-1]),
+    lower = interval[, 1],
+    upper = interval[, 2],
+    divergent = NA
   )
 }
 
 of_draws <- function(slopes, divergent) {
   slopes <- unname(unclass(slopes))
   tibble(
-    estimate = colMeans(slopes), sd = apply(slopes, 2, sd),
+    estimate = colMeans(slopes),
+    sd = apply(slopes, 2, sd),
     lower = apply(slopes, 2, quantile, 0.025, names = FALSE),
-    upper = apply(slopes, 2, quantile, 0.975, names = FALSE), divergent
+    upper = apply(slopes, 2, quantile, 0.975, names = FALSE),
+    divergent
   )
 }
 
@@ -115,8 +130,11 @@ per_fit <- function(rows) {
   rows |>
     group_by(method, dataset) |>
     summarise(
-      interval_score = mean(interval_score(lower, upper, truth)), width = mean(upper - lower),
-      prediction_error = first(prediction_error), divergent = first(divergent), .groups = "drop"
+      interval_score = mean(interval_score(lower, upper, truth)),
+      width = mean(upper - lower),
+      prediction_error = first(prediction_error),
+      divergent = first(divergent),
+      .groups = "drop"
     )
 }
 
@@ -129,7 +147,9 @@ against_ols <- function(fits, column) {
   bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
     ratio <- mean(values[[method]]) / mean(values$OLS)
     tibble(
-      method, expected = 1, estimate = ratio,
+      method,
+      expected = 1,
+      estimate = ratio,
       mcse = sd(values[[method]] - ratio * values$OLS) / sqrt(length(values$OLS)) / mean(values$OLS)
     )
   }))
@@ -165,7 +185,9 @@ summarise_study <- function(rows) {
 bias <- function(x1) {
   summarise(
     x1,
-    expected = 0, mcse = sd(estimate / truth) / sqrt(n()), estimate = mean(estimate / truth) - 1,
+    expected = 0,
+    mcse = sd(estimate / truth) / sqrt(n()),
+    estimate = mean(estimate / truth) - 1,
     .by = method
   )
 }
@@ -173,8 +195,10 @@ bias <- function(x1) {
 coverage <- function(x1) {
   summarise(
     x1,
-    expected = 0.95, estimate = mean(lower <= truth & truth <= upper),
-    mcse = mcse_of_proportion(estimate, n()), .by = method
+    expected = 0.95,
+    estimate = mean(lower <= truth & truth <= upper),
+    mcse = mcse_of_proportion(estimate, n()),
+    .by = method
   )
 }
 
