@@ -196,8 +196,8 @@ measure <- function(run, tasks) {
     seeds_of(run$seed, study$name, tasks[[1]]$group, 0), study$functions[[name]](rows)
   )
   if (!is.data.frame(now)) {
-    targets <- unlist(lapply(tasks, function(task) task$row[["precision_target"]]))
-    now <- list(precision = now, target = if (length(targets) > 0) min(targets))
+    targets <- vapply(tasks, function(task) as.numeric(task$row$precision_target), 1)
+    now <- list(precision = now, target = min(targets))
   }
   numbers <- c(now$precision, now$target)
   if (length(now$precision) == 0 || length(now$target) == 0 || !is.numeric(numbers) ||

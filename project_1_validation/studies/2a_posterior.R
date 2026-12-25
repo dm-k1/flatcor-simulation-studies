@@ -18,24 +18,24 @@ draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 
 
-## ---- The data (`data` in the plan) ------------------------------------------------------
+## ---- The data --------------------------------------------------------------------------
 
 ## Slopes, intercept and noise SD drawn from the prior the model gets
 from_prior <- function(design, dataset) {
   data_from_prior(
-    design$prior, design$k, design$n,
+    design$method, design$k, design$n,
     purpose = "sbc", dataset = dataset, draw_intercept_and_sd = TRUE
   )
 }
 
 
-## ---- What is done with one dataset ------------------------------------------------------
+## ---- One dataset -----------------------------------------------------------------------
 
 ## A row each for x1's slope, sigma and R-squared: the true value and its rank
 analyse <- function(data, design, dataset) {
-  id <- paste("2a", design$prior, design$k, dataset)
+  id <- paste("2a", design$method, design$k, dataset)
   formula <- reformulate(colnames(data$x), response = "y")
-  fit <- fit_model(formula, data.frame(y = data$y, data$x), design$prior, seed_of(id))
+  fit <- fit_model(formula, data.frame(y = data$y, data$x), design$method, seed_of(id))
 
   truth <- c(b_x1 = data$slopes[[1]], sigma = data$noise_sd, R_squared = data$r_squared)
   posterior <- posterior::subset_draws(all_draws_of(fit), variable = names(truth))
@@ -63,11 +63,17 @@ fit_model <- function(formula, data, prior, seed) {
 }
 
 
-## ---- Over the datasets ------------------------------------------------------------------
+## ---- How precise -----------------------------------------------------------------------
+
+## Not measured: how much a rank varies is known beforehand, so the number of
+## datasets is fixed (`precision_measure` is none; plan/README.md)
+
+
+## ---- The results tables ----------------------------------------------------------------
 
 summarise_study <- function(rows) {
   ranks <- rows |>
-    group_by(prior, k, n, variable) |>
+    group_by(method, k, n, variable) |>
     group_modify(~ rank_summaries(.x$rank, .x$max_rank[1])) |>
     ungroup() |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
@@ -75,8 +81,8 @@ summarise_study <- function(rows) {
     ranks = ranks,
     beyond_reference = beyond_reference(ranks),
     divergences = rows |>
-      distinct(prior, k, n, dataset, divergent) |>
-      group_by(prior, k, n) |>
+      distinct(method, k, n, dataset, divergent) |>
+      group_by(method, k, n) |>
       summarise(
         fits = n(), fits_with_divergences = sum(divergent > 0),
         divergent_transitions = sum(divergent), .groups = "drop"

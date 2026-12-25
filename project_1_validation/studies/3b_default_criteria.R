@@ -17,56 +17,80 @@ library(dplyr)
 source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/flatcor.R", local = TRUE)
 source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
-draws <- 10000 # per chain: for bridge sampling ten times those for estimation
 
-## The names the seeds are made from
-labels <- c(
-  independent_partial_r = "independent flat partial r", joint_partial_r = "joint flat partial r",
-  flat_r = "flat R", flat_r_squared = "flat R-squared",
-  `JZS default` = "JZS default", `Zellner-Siow` = "Zellner-Siow"
-)
-priors <- names(labels)[1:4]
-
-
-## ---- The data (`data` in the plan) ------------------------------------------------------
+## ---- The data --------------------------------------------------------------------------
 
 ## Each gives the data (x, y), the predictors of the two models that are compared
 ## (a against b), and the name of the comparison, which its seed is made from
 
-## 3b.1, 3b.2: a set sample R-squared; the whole model against the intercept
+## 3b.1, 3b.2: a set sample R-squared, from a fitted part plus a residual orthogonal
+## to it (at n = k + 1 there is none, and R-squared is 1). The whole model against
+## the intercept.
 set_r_squared <- function(design, dataset) {
-  data <- data_set_r_squared(design$n, design$k_large, design$r_squared)
-  id <- paste("3b-formula", design$method, design$k_large, design$r_squared)
-  list(x = data$x, y = data$y, a = colnames(data$x), b = character(), id = id)
+  n <- design$n
+  k <- design$k
+  to_length_1 <- function(v) v / sqrt(sum(v^2))
+  data <- with_stream_of(sprintf("set-r-squared-k%d-n%d", k, n), {
+    x <- correlated_predictors(n, k, 0)
+    centred <- sweep(x, 2, colMeans(x))
+    fitted <- to_length_1(drop(centred %*% rnorm(k)))
+    residual <- if (n > k + 1) to_length_1(qr.resid(qr(cbind(1, centred)), rnorm(n))) else 0
+    list(x = x, y = sqrt(design$r_squared) * fitted + sqrt(1 - design$r_squared) * residual)
+  })
+  id <- paste("3b-formula", design$method, k, design$r_squared)
+  c(data, list(a = colnames(data$x), b = character(), id = id))
 }
 
-## 3b.3 to 3b.6: the smaller model against the larger one
+## 3b.3 to 3b.6: the smaller model against the larger one, noise SD 1. The larger
+## one is true for "alternative" (x1 is what it adds), the smaller one otherwise.
 nested_models <- function(design, dataset) {
-  q <- design$k_large - design$k_small
-  data <- data_nested_models(c(design, q = q), dataset)
-  columns <- colnames(data$larger)
+  q <- design$k - design$k_small
+  slopes <- switch(design$setting,
+    `x3 null next to two real` = c(0.3, 0.2, 0),
+    `x1 real` = c(0.5, rep(0, q)),
+    `intercept only` = rep(0, q),
+    alternative = c(0.15, 0.2, 0)
+  )
+  name <- sprintf("nested-%s-q%d-n%d-r%d", design$setting, q, design$n, dataset)
+  data <- normal_regression(name, design$n, slopes)
+  columns <- colnames(data$x)
   smaller <- if (design$setting == "alternative") columns[2:3] else head(columns, design$k_small)
   id <- paste("3b-rate", design$setting, q, design$n, dataset, design$method)
-  list(x = data$larger, y = data$y, a = smaller, b = columns, id = id)
+  c(data, list(a = smaller, b = columns, id = id))
 }
 
-## 3b.8, 3b.9: the same, with more predictors as n grows
+## 3b.8, 3b.9: the same, with more predictors as n grows (`growth`). No slope is
+## real, or three of 0.3 are; the smaller model is true.
 growing_k <- function(design, dataset) {
-  data <- data_growing_k(design, design$truth, dataset)
-  columns <- colnames(data$predictors)
-  stopifnot(length(columns) == design$k_large) # the plan's k is the data's
+  slopes <- c(rep(0.3, design$k_small), rep(0, design$k - design$k_small))
+  growth <- c(`k = n / 4` = "quarter", `k = sqrt(n)` = "root")[[design$growth]]
+  truth <- truth_in_seeds[[design$setting]]
+  name <- sprintf("growing-k-n%d-%s-%s-r%d", design$n, growth, truth, dataset)
+  data <- normal_regression(name, design$n, slopes)
+  columns <- colnames(data$x)
   id <- paste(
-    "3b-growing", design$growth, design$n, design$truth, dataset, labels[[design$method]]
+    "3b-growing", design$growth, design$n, truth, dataset, names_in_seeds[[design$method]]
   )
-  smaller <- head(columns, design$k_small)
-  list(x = data$predictors, y = data$outcome, a = smaller, b = columns, id = id)
+  c(data, list(a = head(columns, design$k_small), b = columns, id = id))
+}
+
+## `setting` of growing_k as the names of its seeds have it
+truth_in_seeds <- c(`no effects` = "null", `three real` = "true")
+
+## Uncorrelated predictors, one per slope, and noise with SD 1
+normal_regression <- function(name, n, slopes) {
+  with_stream_of(name, {
+    x <- correlated_predictors(n, length(slopes), 0)
+    list(x = x, y = drop(x %*% slopes) + rnorm(n))
+  })
 }
 
 
-## ---- What is done with one dataset ------------------------------------------------------
+## ---- One dataset -----------------------------------------------------------------------
 
 ## The log Bayes factor of model a against model b
 analyse <- function(data, design, dataset) {
@@ -75,7 +99,7 @@ analyse <- function(data, design, dataset) {
   model_b <- formula_of(data$b)
   seed <- seed_of(data$id)
 
-  result <- if (design$method %in% priors) {
+  result <- if (design$method %in% flatcor_priors) {
     bayes_factor_of(model_a, model_b, frame, design$method, seed)
   } else {
     reference_bayes_factor(model_a, model_b, frame, design$method)
@@ -87,26 +111,6 @@ analyse <- function(data, design, dataset) {
 
 formula_of <- function(columns) {
   reformulate(if (length(columns) == 0) "1" else columns, response = "y")
-}
-
-## flatcor's priors: fit both models, get both marginal likelihoods, divide them
-bayes_factor_of <- function(model_a, model_b, data, prior, seed) {
-  fit_a <- fit_model(model_a, data, prior, seed)
-  fit_b <- fit_model(model_b, data, prior, seed + 1)
-  bridge_a <- bridge_sampler(bridgestan_density(fit_a, dir = models_folder()), seed = seed)
-  bridge_b <- bridge_sampler(bridgestan_density(fit_b, dir = models_folder()), seed = seed + 1)
-  log_bf <- bayes_factor(bridge_a, bridge_b, log = TRUE)$bf
-  result_row(fit_a, fit_b, bridge_a, bridge_b, log_bf)
-}
-
-fit_model <- function(formula, data, prior, seed) {
-  clean_fit(flatcor_brm(
-    formula, data,
-    prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
-    backend = "cmdstanr", chains = 4, cores = 4, warmup = 1000, iter = 1000 + draws,
-    control = list(adapt_delta = 0.95), seed = seed, refresh = 0, silent = 2,
-    sig_figs = 18 # with fewer digits a draw near R = 1 is rounded to the bound
-  ))
 }
 
 ## The two defaults to compare with: no Stan, but the BayesFactor package's
@@ -132,7 +136,7 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
 }
 
 
-## ---- The slopes -------------------------------------------------------------------------
+## ---- How precise -----------------------------------------------------------------------
 
 ## How precise is the slope of one group now? (`precision_measure` in the plan.) A
 ## direction's target is a share of the slope itself
@@ -162,16 +166,19 @@ slope_of_medians <- function(rows) {
 
 bootstrap_name <- function(row) {
   if (row$data == "growing_k") {
-    return(paste("3b-bootstrap-growing", row$truth, row$growth, match(row$method, names(labels))))
+    return(paste(
+      "3b-bootstrap-growing", truth_in_seeds[[row$setting]], row$growth,
+      match(row$method, names(names_in_seeds))
+    ))
   }
   label <- if (row$item == "3b.6") "alternative-slope" else "rates"
   paste0("3b-bootstrap-", label, " ", paste(
-    row$item, row$setting, row$k_large - row$k_small, row$method
+    row$item, row$setting, row$k - row$k_small, row$method
   ))
 }
 
 
-## ---- The results tables -----------------------------------------------------------------
+## ---- The results tables ----------------------------------------------------------------
 
 ## 3b.1 and 3b.2 are about one dataset each, so their errors are bridge
 ## sampling's own, which are too small: `bridge_shortfall` is the factor that
@@ -183,7 +190,7 @@ summarise_study <- function(rows, bridge_shortfall = 1) {
   matching <- formula |>
     filter(item == "3b.1") |>
     transmute(
-      method, k = k_large, n, divergent, quantity = "3b.1 log BF at n = k + 1",
+      method, k, n, divergent, quantity = "3b.1 log BF at n = k + 1",
       expected = 0, estimate = log_bf, mcse = error,
       distance_in_mcse = (estimate - expected) / mcse
     )
@@ -193,8 +200,8 @@ summarise_study <- function(rows, bridge_shortfall = 1) {
 
   slopes <- rows |>
     filter(data != "set_r_squared") |>
-    mutate(q = k_large - k_small) |>
-    group_by(data, item, setting, growth, truth, method, measured_together) |>
+    mutate(q = k - k_small) |>
+    group_by(data, method, item, setting, growth, measured_together) |>
     group_modify(function(group, key) {
       # q is one number for a rate; for growing k it differs with n
       q <- if (key$data == "nested_models") group$q[1] else NA
@@ -221,11 +228,11 @@ summarise_study <- function(rows, bridge_shortfall = 1) {
     alternative = alternative_medians(rows),
     growing_medians = rows |>
       filter(data == "growing_k") |>
-      group_by(truth, growth, n, method) |>
+      group_by(method, n, setting, growth) |>
       summarise(median_log_bf = median(log_bf_true), .groups = "drop"),
     intrinsic_consistency = intrinsic_consistency(),
     divergences = rows |>
-      filter(method %in% priors) |>
+      filter(method %in% flatcor_priors) |>
       group_by(method) |>
       summarise(
         bayes_factors = n(), with_divergences = sum(divergent > 0),
@@ -275,11 +282,12 @@ intrinsic_consistency <- function(n_draws = 26569, sizes = c(30, 300, 100000)) {
         x <- matrix(rnorm(n * 3), n) %*% chol(population)
         values <- first_coefficient(crossprod(scale(x, scale = FALSE)) / n, prior)
         tibble(
-          prior, n, ks_distance = suppressWarnings(unname(ks.test(values, limit)$statistic)),
+          method = prior, n,
+          ks_distance = suppressWarnings(unname(ks.test(values, limit)$statistic)),
           critical_at_01 = 1.63 * sqrt(2 / n_draws)
         )
       })
     }))
   }
-  bind_rows(lapply(priors, one_prior))
+  bind_rows(lapply(flatcor_priors, one_prior))
 }

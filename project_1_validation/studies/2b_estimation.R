@@ -13,24 +13,33 @@ library(dplyr)
 source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/flatcor.R", local = TRUE)
 source("project_1_validation/shared/summaries.R", local = TRUE)
 
 draws <- 1000 # per chain
-priors <- c( # and their names in the seeds
-  independent_partial_r = "independent flat partial r", joint_partial_r = "joint flat partial r",
-  flat_r = "flat R", flat_r_squared = "flat R-squared"
-)
-methods <- c(names(priors), "JZS default", "Zellner-Siow", "OLS")
+methods <- c(names(names_in_seeds), "OLS")
 
 
-## ---- The data (`data` in the plan) ------------------------------------------------------
+## ---- The data --------------------------------------------------------------------------
 
+## Fixed true slopes, noise SD 1: x1's is given; the others are "sparse" (one of
+## 0.3, the rest 0) or "dense" (all 0.1)
 known_slopes <- function(design, dataset) {
-  data_known_slopes(design$k, design$n, design$rho, design$others, design$slope_x1, dataset)
+  k <- design$k
+  id <- sprintf(
+    "known-slopes-k%d-n%d-rho%.1f-%s-slope%.1f-r%d",
+    k, design$n, design$correlation, design$others, design$slope_x1, dataset
+  )
+  others <- if (design$others == "sparse") c(0.3, rep(0, k - 2)) else rep(0.1, k - 1)
+  slopes <- c(design$slope_x1, others)
+  with_stream_of(id, {
+    x <- correlated_predictors(design$n, k, design$correlation)
+    list(id = id, x = x, y = drop(x %*% slopes) + rnorm(design$n), slopes = slopes)
+  })
 }
 
 
-## ---- What is done with one dataset ------------------------------------------------------
+## ---- One dataset -----------------------------------------------------------------------
 
 ## x1's estimate and 95% interval by one method, and the error in predicting new
 ## data, (b - beta)' Sigma (b - beta)
@@ -41,10 +50,10 @@ analyse <- function(data, design, dataset) {
     `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, paste(data$id, "JZS")),
     `Zellner-Siow` = with_bayesfactor(formula, frame, 1, paste(data$id, "ZS")),
     OLS = with_least_squares(formula, frame),
-    with_flatcor(formula, frame, design$method, seed_of(data$id, priors[[design$method]]))
+    with_flatcor(formula, frame, design$method, seed_of(data$id, names_in_seeds[[design$method]]))
   )
 
-  covariance <- matrix(design$rho, design$k, design$k)
+  covariance <- matrix(design$correlation, design$k, design$k)
   diag(covariance) <- 1
   error <- fitted$slopes - data$slopes
   tibble(
@@ -56,18 +65,9 @@ analyse <- function(data, design, dataset) {
 }
 
 with_flatcor <- function(formula, data, prior, seed) {
-  fit <- fit_model(formula, data, prior, seed)
+  fit <- fit_model(formula, data, prior, seed, draws)
   slopes <- posterior::as_draws_matrix(fit)[, paste0("b_", all.vars(formula)[-1])]
   of_draws(slopes, all_draws_of(fit), divergent = sum(sampler_by_chain(fit)$divergent))
-}
-
-fit_model <- function(formula, data, prior, seed) {
-  clean_fit(flatcor_brm(
-    formula, data,
-    prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
-    backend = "cmdstanr", chains = 4, cores = 4, warmup = 1000, iter = 1000 + draws,
-    control = list(adapt_delta = 0.95), seed = seed, refresh = 0, silent = 2, sig_figs = 18
-  ))
 }
 
 with_bayesfactor <- function(formula, data, scale, id) {
@@ -97,11 +97,11 @@ of_draws <- function(slopes, all_draws, divergent = NA) {
 }
 
 
-## ---- Over the datasets ------------------------------------------------------------------
+## ---- How precise -----------------------------------------------------------------------
 
 ## How precise are the bias, the coverage and the prediction error of every
 ## method now? (`precision_measure` in the plan) Each has its own target.
-mcse <- function(rows) {
+mcse_of_estimates <- function(rows) {
   table <- estimates_of(rows)
   targets <- c(
     bias = rows$precision_target_bias[1], coverage = rows$precision_target_coverage[1],
@@ -112,7 +112,7 @@ mcse <- function(rows) {
 
 estimates_of <- function(rows) {
   rows |>
-    group_by(k, n, rho, others) |>
+    group_by(k, n, correlation, others) |>
     group_modify(function(rows, cell) {
       bind_rows(bias_and_coverage(rows), prediction(rows, cell))
     }) |>
@@ -156,7 +156,7 @@ prediction <- function(rows, cell) {
     filter(dataset %in% in_all) |>
     arrange(dataset)
   errors <- split(rows$prediction_error, rows$method)
-  label <- with(cell, sprintf("k = %d, n = %d, rho = %.1f, %s", k, n, rho, others))
+  label <- with(cell, sprintf("k = %d, n = %d, rho = %.1f, %s", k, n, correlation, others))
   resamples <- with_stream_of(paste("2b-bootstrap", label), {
     replicate(1000, sample(length(errors$OLS), replace = TRUE), simplify = FALSE)
   })
@@ -169,13 +169,16 @@ prediction <- function(rows, cell) {
   }))
 }
 
+
+## ---- The results tables ----------------------------------------------------------------
+
 summarise_study <- function(rows) {
   estimates <- estimates_of(rows)
   list(
     estimates = select(estimates, -measure),
     beyond_reference = beyond_reference(estimates, by = c("quantity", "method")),
     divergences = rows |>
-      filter(method %in% names(priors)) |>
+      filter(method %in% flatcor_priors) |>
       group_by(method) |>
       summarise(
         fits = n(), fits_with_divergences = sum(divergent > 0),

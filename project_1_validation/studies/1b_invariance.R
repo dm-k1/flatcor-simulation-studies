@@ -12,18 +12,21 @@ library(dplyr)
 source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/flatcor.R", local = TRUE)
 source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
-draws <- 10000 # per chain: for bridge sampling ten times those for estimation
 
+## ---- The data --------------------------------------------------------------------------
 
-## ---- The data (`data` in the plan) ------------------------------------------------------
-
-## One dataset, in three versions
+## An ordinary regression like the package's example, in three versions: predictors
+## with correlation .4, slopes 0.3, 0.2 and 0, noise SD 1
 ordinary_regression <- function(design, dataset) {
-  stopifnot(design$n == 60, design$k == 3) # these data have one size
-  original <- data_ordinary_regression(dataset)
+  stopifnot(design$k == 3) # three slopes
+  original <- with_stream_of(sprintf("example-r%d", dataset), {
+    x <- correlated_predictors(design$n, design$k, 0.4)
+    list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + rnorm(design$n))
+  })
   list(original = original, rescaled = rescaled(original), recoded = recoded(original))
 }
 
@@ -46,16 +49,16 @@ recoded <- function(data) {
 }
 
 
-## ---- What is done with one dataset ------------------------------------------------------
+## ---- One dataset -----------------------------------------------------------------------
 
 ## Five Bayes factors
 analyse <- function(data, design, dataset) {
   log_bf <- function(version, against, comparison, label) {
     frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
-    id <- paste("1b", design$prior, dataset, label, version)
+    id <- paste("1b", design$method, dataset, label, version)
     bind_cols(
-      tibble(prior = design$prior, bayes_factor = comparison, version, id, seed = seed_of(id)),
-      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$prior, seed_of(id))
+      tibble(bayes_factor = comparison, version, id, seed = seed_of(id)),
+      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$method, seed_of(id))
     )
   }
 
@@ -70,53 +73,33 @@ analyse <- function(data, design, dataset) {
   )
 }
 
-## Fit both models, get both marginal likelihoods, and divide them
-bayes_factor_of <- function(with, without, data, prior, seed) {
-  fit_a <- fit_model(with, data, prior, seed)
-  fit_b <- fit_model(without, data, prior, seed + 1)
-  bridge_a <- bridge_sampler(bridgestan_density(fit_a, dir = models_folder()), seed = seed)
-  bridge_b <- bridge_sampler(bridgestan_density(fit_b, dir = models_folder()), seed = seed + 1)
-  log_bf <- bayes_factor(bridge_a, bridge_b, log = TRUE)$bf
-  result_row(fit_a, fit_b, bridge_a, bridge_b, log_bf)
-}
 
-fit_model <- function(formula, data, prior, seed) {
-  clean_fit(flatcor_brm(
-    formula, data,
-    prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
-    backend = "cmdstanr", chains = 4, cores = 4, warmup = 1000, iter = 1000 + draws,
-    control = list(adapt_delta = 0.95), seed = seed, refresh = 0, silent = 2,
-    sig_figs = 18 # with fewer digits a draw near R = 1 is rounded to the bound
-  ))
-}
-
-
-## ---- Over the datasets ------------------------------------------------------------------
+## ---- How precise -----------------------------------------------------------------------
 
 ## Per dataset: the log Bayes factor after rescaling or recoding, minus the
 ## original one. `mcse`: from bridge sampling's own errors, which are too small:
 ## `bridge_shortfall` is the factor that study 3a finds (1: not corrected).
 changes_of <- function(rows, bridge_shortfall = 1) {
-  key <- c("prior", "dataset", "bayes_factor")
+  key <- c("method", "dataset", "bayes_factor")
   original <- rows[rows$version == "original", c(key, "log_bf", "error")]
   rows |>
     filter(version != "original") |>
     inner_join(original, by = key, suffix = c("", "_original")) |>
     transmute(
-      prior, dataset, bayes_factor,
+      method, dataset, bayes_factor,
       quantity = paste("change in log BF,", version), expected = 0,
       estimate = log_bf - log_bf_original,
       mcse = bridge_shortfall * sqrt(error^2 + error_original^2),
       distance_in_mcse = (estimate - expected) / mcse
     ) |>
-    arrange(prior, dataset, bayes_factor, quantity)
+    arrange(method, dataset, bayes_factor, quantity)
 }
 
 ## The mean change. Its MCSE comes from the spread over the datasets, so it holds
 ## every source of noise.
 mean_changes <- function(changes) {
   changes |>
-    group_by(prior, bayes_factor, quantity) |>
+    group_by(method, bayes_factor, quantity) |>
     summarise(
       datasets = n(), expected = 0, mcse = sd(estimate) / sqrt(n()), estimate = mean(estimate),
       .groups = "drop"
@@ -125,7 +108,10 @@ mean_changes <- function(changes) {
 }
 
 ## How precise is each mean change now? (`precision_measure` in the plan)
-mcse <- function(rows) mean_changes(changes_of(rows))$mcse
+mcse_of_change <- function(rows) mean_changes(changes_of(rows))$mcse
+
+
+## ---- The results tables ----------------------------------------------------------------
 
 summarise_study <- function(rows, bridge_shortfall = 1) {
   changes <- changes_of(rows, bridge_shortfall)

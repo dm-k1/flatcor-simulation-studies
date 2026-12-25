@@ -3,7 +3,8 @@
 ##
 ##  <project>/plan/<study>.csv      one row per task. The columns before
 ##                                  `precision_measure` are the design; that
-##                                  one and what follows say how much to run
+##                                  one and what follows (`how_much`) say how
+##                                  much to run
 ##  <project>/studies/<study>.R     its functions, in the order they are used:
 ##                                    the one named in `data`(design, dataset)
 ##                                    analyse(data, design, dataset)
@@ -29,15 +30,19 @@ read_plan <- function(file) {
   plan
 }
 
+## The columns on how much to run: the same in every plan, blank where not used. After
+## them a study may have its own, which only its own functions use.
+how_much <- c(
+  "precision_measure", "precision_target", "sample_size_rule", "first", "batch",
+  "measured_together"
+)
+
 check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
-  needed <- c("data", "precision_measure", "sample_size_rule", "first", "batch")
-  if (!all(needed %in% names(plan))) wrong("needs the columns ", toString(needed))
-  if (any(match(needed[-1], names(plan)) < match("data", names(plan)))) {
-    wrong("`data` must be before `precision_measure`")
-  }
-  if (any(match(needed[-(1:2)], names(plan)) < match("precision_measure", names(plan)))) {
-    wrong("the columns on how much to run must be after `precision_measure`")
+  start <- match("precision_measure", names(plan))
+  if (names(plan)[1] != "data") wrong("the first column must be `data`")
+  if (!identical(names(plan)[start + seq_along(how_much) - 1], how_much)) {
+    wrong("after the design, the columns must be ", toString(how_much), ", in this order")
   }
   if (nrow(plan) == 0) wrong("has no rows")
   if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
@@ -51,9 +56,8 @@ check_plan <- function(plan, file) {
     is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
   }, NA)
   if (!all(whole)) wrong("`first` and `batch` must be whole numbers, 1 or more")
-  together <- plan[["measured_together"]] %||% NA
-  how <- unique(data.frame(together, plan$precision_measure, plan$sample_size_rule))
-  if (anyDuplicated(how$together[!is.na(how$together)])) {
+  how <- unique(plan[c("measured_together", "precision_measure", "sample_size_rule")])
+  if (anyDuplicated(how$measured_together[!is.na(how$measured_together)])) {
     wrong("tasks measured together need the same `precision_measure` and `sample_size_rule`")
   }
 }

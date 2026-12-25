@@ -29,7 +29,7 @@ Where σ is known in advance (coverage, the ranks of 2a), *n*<sub>sim</sub> is c
 
 ## The data sets
 
-Every dataset is made by one generator in `project_1_validation/shared/data/`, from its own random stream seeded by its ID (`engine/seeds.R`), so the same ID always gives the same data, on any machine and in any order.
+Every dataset is made by the function that the plan names in `data`, from its own random stream seeded by its ID (`engine/seeds.R`), so the same ID always gives the same data, on any machine and in any order.
 
 **Randomness.** Every random number in the validation follows from one seed, `root_seed` in `engine/seeds.R` (it is 0), and a name. Everything random has a name that says what it is: a dataset's name is its data set, cell and replication; a Stan fit's name is its dataset's name and the prior; a bootstrap's name is what it bootstraps. The name and the root seed are hashed (`digest::digest2int`) to a seed, used in one of two ways:
 
@@ -38,15 +38,15 @@ Every dataset is made by one generator in `project_1_validation/shared/data/`, f
 
 targets' own seed, with which it seeds R before each step, is the root seed too, and a batch that the scheduler runs is seeded the same way, from its name and the root seed, with R's default generator, so nothing random is left outside it. The same name always gives the same numbers, on any machine, in any order, on any number of workers and however many datasets a cell gets. More datasets for a cell add new replication numbers, so new names: finished work is never drawn again, and a batch computed again gives the same result. The smoke test and the dry run use the same names for the corner of the design they run. **To run the validation again with fresh random numbers,** change `root_seed` and commit: every step then reruns, and every results file records the root seed it was made with. With 0, every number is the same as in v1 (the hash's seed was 0 there). One detail: in 2a the fits of one batch share one Stan seed (SBC takes one seed per batch), so changing 2a's batch size changes its seeds. Results can still differ in the last digits between processors with the same seeds.
 
-| Data set | File | One dataset | Used by | Why this data |
+| Data set | Function | One dataset | Used by | Why this data |
 |------------------|------------------|------------------|------------------|------------------|
-| **Prior-only predictors** | `data_prior_only()` in `data.R` | fixed predictors, *n* = 60: one; three and eight, each uncorrelated and with correlation .4 (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
-| **Ordinary regression** | `ordinary_regression.R` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
-| **Data from the prior** | `from_the_prior.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; with *x*₁ = "reduced", *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
-| **Known slopes** | `known_slopes.R` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
-| **Set R²** | `set_r_squared.R` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
-| **Nested models** | `nested_models.R` | standard normal predictors for a smaller and a larger model (the larger adds *q* null predictors, or, for the alternative, a real *x*₁ = 0.15), noise SD 1 | 3b.3–3b.6 | the rate at which the Bayes factor for the true model grows with *n* |
-| **Growing *k*** | `growing_k.R` | *k* = *n*/4 or √*n* standard normal predictors (at most 90); no slope (null true), or 3 slopes of 0.3 | 3b.8, 3b.9 | consistency when the number of predictors grows with *n* |
+| **Prior-only predictors** | `prior_only()` | fixed predictors, *n* = 60: one; three and eight, each uncorrelated and with correlation .4 (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
+| **Ordinary regression** | `ordinary_regression()` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
+| **Data from the prior** | `from_prior()` (2a), `half_without_x1()` and `all_with_x1()` (3a), through `data_from_prior()` in `shared/data.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; with *x*₁ = "reduced", *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
+| **Known slopes** | `known_slopes()` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
+| **Set R²** | `set_r_squared()` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
+| **Nested models** | `nested_models()` | standard normal predictors for a smaller and a larger model (the larger adds *q* null predictors, or, for the alternative, a real *x*₁ = 0.15), noise SD 1 | 3b.3–3b.6 | the rate at which the Bayes factor for the true model grows with *n* |
+| **Growing *k*** | `growing_k()` | *k* = *n*/4 or √*n* standard normal predictors (at most 90); no slope (null true), or 3 slopes of 0.3 | 3b.8, 3b.9 | consistency when the number of predictors grows with *n* |
 
 **Data from the prior, in detail.** One dataset = predictors × coefficients + noise:
 
@@ -68,9 +68,9 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 
 flatcor's brms model without data (`sample_prior = "only"`) can only draw from the prior. What is calculated from those draws should follow the distribution the prior claims. Nothing is estimated here.
 
-**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and what it should follow (40 rows).
+**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and the distribution it should follow (40 rows).
 
-| Quantity | Settings | Should follow (`expected`) | Why |
+| Quantity | Settings | Should follow (`distribution`) | Why |
 |------------|------------|------------|------------|
 | *R*² | all, for joint flat partial r, flat R and flat R²; one predictor for independent flat partial r | `beta`: Beta(*a*, 1), with *a* = *k*/2, ½ and 1; ½ for independent flat partial r | the prior is *R*² \~ Beta(*a*, 1); with one predictor *R*² = *r*² with *r* flat on (−1, 1) |
 | *R*² | independent flat partial r with three and eight predictors | `recipe` | its *R*² has no closed form for *k* > 1 |

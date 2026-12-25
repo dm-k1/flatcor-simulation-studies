@@ -125,11 +125,11 @@ open_study <- function(plan_file, seed = NULL, retry_failed = FALSE) {
     before <- if (row$precision_measure != "none" && started) {
       asked$datasets[match(row$task, asked$task)]
     }
-    together <- row[["measured_together"]]
+    group <- if (is.na(row$measured_together)) row$task else row$measured_together
     task <- list(
       name = row$task, study = name, folder = file.path(folder, row$task), row = row,
       design = design_of(plan, i),
-      group = paste0(name, "/", if (length(together) && !is.na(together)) together else row$task),
+      group = paste0(name, "/", group),
       batch = row$batch,
       wanted = max(row$first, before, na.rm = TRUE)
     )
@@ -228,9 +228,9 @@ save_results <- function(study) {
   opened <- open_study(plan_file_of(study))
   rows <- results_of(opened)
   plan <- names(opened$tasks[[1]]$row)
-  how_much <- plan[match("precision_measure", plan):length(plan)]
+  not_design <- plan[match("precision_measure", plan):length(plan)]
   first <- c("task", "dataset", intersect(plan, names(rows)))
-  rows <- rows[setdiff(unique(c(first, names(rows))), setdiff(how_much, "task"))]
+  rows <- rows[setdiff(unique(c(first, names(rows))), setdiff(not_design, "task"))]
   rows <- cbind(master_seed = rep(opened$seed, nrow(rows)), rows[!vapply(rows, is.list, NA)])
   write_whole(opened$results_file, function(partial) {
     utils::write.csv(rows, partial, row.names = FALSE, na = "")
