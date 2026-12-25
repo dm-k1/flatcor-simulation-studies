@@ -1,8 +1,8 @@
 ## =====================================================================
 ##  Making data, for more than one study. Data that one study uses are made in that
-##  study, by the function its plan names. Every dataset is drawn in the random
-##  stream of its own name (seeds.R). What they are and why: docs/validation_tests.md,
-##  "The data sets".
+##  study, by the function its plan names. Every dataset has a seed
+##  of its own (seeds.R). What they are and why: docs/validation_tests.md, "The data
+##  sets".
 ## =====================================================================
 
 ## n x k standard normal predictors with the same correlation between every
@@ -22,24 +22,21 @@ correlated_predictors <- function(n, k, correlation, centred = FALSE) {
 ##                          intercept and noise SD (drawn from proper_priors(), or 0 and 1)
 ##   from each prior        the coefficients. Without x1 its coefficient is 0, and the
 ##                          others come from the prior of the model without it
-## `purpose` is part of the name, so two uses never share a dataset by accident.
-data_from_prior <- function(prior, k, n, purpose, dataset, without_x1 = FALSE,
-                            draw_intercept_and_sd = FALSE) {
-  shared_id <- sprintf("from-prior-%s-shared-k%d-n%d-r%d", purpose, k, n, dataset)
-  shared <- with_stream_of(shared_id, list(
+data_from_prior <- function(design, dataset, without_x1 = FALSE, draw_intercept_and_sd = FALSE) {
+  n <- design$n
+  k <- design$k
+  shared <- with_seed_of("data", without(design, "method"), dataset, code = list(
     x = correlated_predictors(n, k, 0.3, centred = TRUE), noise = rnorm(n),
     intercept = rnorm(1, 0, 10), noise_sd = rlnorm(1, 0, 1)
   ))
   if (!draw_intercept_and_sd) shared[c("intercept", "noise_sd")] <- c(0, 1)
   covariance <- crossprod(shared$x) / n
 
-  from <- if (without_x1) "reduced" else "prior"
-  prior_id <- sprintf("from-prior-%s-%s-k%d-n%d-x1_%s-r%d", purpose, prior, k, n, from, dataset)
-  in_noise_units <- with_stream_of(prior_id, {
+  in_noise_units <- with_seed_of("coefficients", design, dataset, code = {
     if (without_x1) {
-      c(0, drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = prior)))
+      c(0, drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = design$method)))
     } else {
-      drop(draw_coefficients_from_prior(1, covariance, prior = prior))
+      drop(draw_coefficients_from_prior(1, covariance, prior = design$method))
     }
   })
   slopes <- shared$noise_sd * in_noise_units

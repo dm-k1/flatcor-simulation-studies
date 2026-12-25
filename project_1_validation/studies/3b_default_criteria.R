@@ -24,25 +24,24 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 
 ## ---- The data --------------------------------------------------------------------------
 
-## Each gives the data (x, y), the predictors of the two models that are compared
-## (a against b), and the name of the comparison, which its seed is made from
+## Each gives the data (x, y) and the predictors of the two models that are compared
+## (a against b)
 
 ## 3b.1, 3b.2: a set sample R-squared, from a fitted part plus a residual orthogonal
 ## to it (at n = k + 1 there is none, and R-squared is 1). The whole model against
-## the intercept.
+## the intercept. Every R-squared has the same predictors.
 set_r_squared <- function(design, dataset) {
   n <- design$n
   k <- design$k
   to_length_1 <- function(v) v / sqrt(sum(v^2))
-  data <- with_stream_of(sprintf("set-r-squared-k%d-n%d", k, n), {
+  data <- with_seed_of("data", without(design, c("method", "r_squared")), dataset, code = {
     x <- correlated_predictors(n, k, 0)
     centred <- sweep(x, 2, colMeans(x))
     fitted <- to_length_1(drop(centred %*% rnorm(k)))
     residual <- if (n > k + 1) to_length_1(qr.resid(qr(cbind(1, centred)), rnorm(n))) else 0
     list(x = x, y = sqrt(design$r_squared) * fitted + sqrt(1 - design$r_squared) * residual)
   })
-  id <- paste("3b-formula", design$method, k, design$r_squared)
-  c(data, list(a = colnames(data$x), b = character(), id = id))
+  c(data, list(a = colnames(data$x), b = character()))
 }
 
 ## 3b.3 to 3b.6: the smaller model against the larger one, noise SD 1. The larger
@@ -55,37 +54,26 @@ nested_models <- function(design, dataset) {
     `intercept only` = rep(0, q),
     alternative = c(0.15, 0.2, 0)
   )
-  name <- sprintf("nested-%s-q%d-n%d-r%d", design$setting, q, design$n, dataset)
-  data <- normal_regression(name, design$n, slopes)
+  data <- normal_regression(design, dataset, slopes)
   columns <- colnames(data$x)
   smaller <- if (design$setting == "alternative") columns[2:3] else head(columns, design$k_small)
-  id <- paste("3b-rate", design$setting, q, design$n, dataset, design$method)
-  c(data, list(a = smaller, b = columns, id = id))
+  c(data, list(a = smaller, b = columns))
 }
 
 ## 3b.8, 3b.9: the same, with more predictors as n grows (`growth`). No slope is
 ## real, or three of 0.3 are; the smaller model is true.
 growing_k <- function(design, dataset) {
   slopes <- c(rep(0.3, design$k_small), rep(0, design$k - design$k_small))
-  growth <- c(`k = n / 4` = "quarter", `k = sqrt(n)` = "root")[[design$growth]]
-  truth <- truth_in_seeds[[design$setting]]
-  name <- sprintf("growing-k-n%d-%s-%s-r%d", design$n, growth, truth, dataset)
-  data <- normal_regression(name, design$n, slopes)
+  data <- normal_regression(design, dataset, slopes)
   columns <- colnames(data$x)
-  id <- paste(
-    "3b-growing", design$growth, design$n, truth, dataset, names_in_seeds[[design$method]]
-  )
-  c(data, list(a = head(columns, design$k_small), b = columns, id = id))
+  c(data, list(a = head(columns, design$k_small), b = columns))
 }
 
-## `setting` of growing_k as the names of its seeds have it
-truth_in_seeds <- c(`no effects` = "null", `three real` = "true")
-
 ## Uncorrelated predictors, one per slope, and noise with SD 1
-normal_regression <- function(name, n, slopes) {
-  with_stream_of(name, {
-    x <- correlated_predictors(n, length(slopes), 0)
-    list(x = x, y = drop(x %*% slopes) + rnorm(n))
+normal_regression <- function(design, dataset, slopes) {
+  with_seed_of("data", without(design, "method"), dataset, code = {
+    x <- correlated_predictors(design$n, length(slopes), 0)
+    list(x = x, y = drop(x %*% slopes) + rnorm(design$n))
   })
 }
 
@@ -97,7 +85,7 @@ analyse <- function(data, design, dataset) {
   frame <- data.frame(y = data$y, data$x)
   model_a <- formula_of(data$a)
   model_b <- formula_of(data$b)
-  seed <- seed_of(data$id)
+  seed <- seed_of("fit", design, dataset)
 
   result <- if (design$method %in% flatcor_priors) {
     bayes_factor_of(model_a, model_b, frame, design$method, seed)
@@ -106,7 +94,7 @@ analyse <- function(data, design, dataset) {
   }
   # the evidence for the model that is true
   sign <- if (identical(design$setting, "alternative")) -1 else 1
-  bind_cols(tibble(id = data$id, seed, log_bf_true = sign * result$log_bf), result)
+  bind_cols(tibble(seed, log_bf_true = sign * result$log_bf), result)
 }
 
 formula_of <- function(columns) {
@@ -149,32 +137,19 @@ mcse_of_slope <- function(rows) {
 }
 
 ## Slope of the median log BF against log n, with a bootstrap MCSE from resampling
-## the datasets within each n. Every group has its own random stream, so its MCSE
+## the datasets within each n. Every group has its own seed, so its MCSE
 ## does not depend on the other groups.
 slope_of_medians <- function(rows) {
   by_n <- split(rows$log_bf_true, rows$n)
   sizes <- as.numeric(names(by_n))
   slope <- function(medians) coef(lm(medians ~ log(sizes)))[[2]]
 
-  with_stream_of(bootstrap_name(rows[1, ]), {
+  with_seed_of("bootstrap", rows[1, "measured_together"], code = {
     bootstrap <- replicate(1000, {
       slope(vapply(by_n, function(v) median(sample(v, replace = TRUE)), numeric(1)))
     })
     tibble(estimate = slope(vapply(by_n, median, numeric(1))), mcse = sd(bootstrap))
   })
-}
-
-bootstrap_name <- function(row) {
-  if (row$data == "growing_k") {
-    return(paste(
-      "3b-bootstrap-growing", truth_in_seeds[[row$setting]], row$growth,
-      match(row$method, names(names_in_seeds))
-    ))
-  }
-  label <- if (row$item == "3b.6") "alternative-slope" else "rates"
-  paste0("3b-bootstrap-", label, " ", paste(
-    row$item, row$setting, row$k - row$k_small, row$method
-  ))
 }
 
 
@@ -253,7 +228,7 @@ expected_rate <- function(prior, q) {
 
 ## 3b.6: the median per n, which should increase with n
 alternative_medians <- function(rows) {
-  with_stream_of("3b-bootstrap-alternative", {
+  with_seed_of("bootstrap of the alternative", code = {
     rows |>
       filter(item == "3b.6") |>
       group_by(method, n) |>
@@ -276,9 +251,11 @@ intrinsic_consistency <- function(n_draws = 26569, sizes = c(30, 300, 100000)) {
     draw_coefficients_from_prior(n_draws, covariance, prior = prior)[, 1]
   }
   one_prior <- function(prior) {
-    limit <- with_stream_of(paste0("I5-", prior, "-limit"), first_coefficient(population, prior))
+    limit <- with_seed_of(
+      "limit", list(method = prior), code = first_coefficient(population, prior)
+    )
     bind_rows(lapply(sizes, function(n) {
-      with_stream_of(sprintf("I5-%s-n%d", prior, n), {
+      with_seed_of("sample", list(method = prior, n = n), code = {
         x <- matrix(rnorm(n * 3), n) %*% chol(population)
         values <- first_coefficient(crossprod(scale(x, scale = FALSE)) / n, prior)
         tibble(

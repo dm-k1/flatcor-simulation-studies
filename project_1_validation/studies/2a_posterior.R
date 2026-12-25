@@ -22,10 +22,7 @@ thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 
 ## Slopes, intercept and noise SD drawn from the prior the model gets
 from_prior <- function(design, dataset) {
-  data_from_prior(
-    design$method, design$k, design$n,
-    purpose = "sbc", dataset = dataset, draw_intercept_and_sd = TRUE
-  )
+  data_from_prior(design, dataset, draw_intercept_and_sd = TRUE)
 }
 
 
@@ -33,9 +30,9 @@ from_prior <- function(design, dataset) {
 
 ## A row each for x1's slope, sigma and R-squared: the true value and its rank
 analyse <- function(data, design, dataset) {
-  id <- paste("2a", design$method, design$k, dataset)
+  seed <- seed_of("fit", design, dataset)
   formula <- reformulate(colnames(data$x), response = "y")
-  fit <- fit_model(formula, data.frame(y = data$y, data$x), design$method, seed_of(id))
+  fit <- fit_model(formula, data.frame(y = data$y, data$x), design$method, seed)
 
   truth <- c(b_x1 = data$slopes[[1]], sigma = data$noise_sd, R_squared = data$r_squared)
   posterior <- posterior::subset_draws(all_draws_of(fit), variable = names(truth))
@@ -46,7 +43,7 @@ analyse <- function(data, design, dataset) {
   chains <- sampler_by_chain(fit)
   bind_cols(
     tibble(
-      id, seed = seed_of(id), true_value = unname(truth), rank = as.vector(ranks),
+      seed, true_value = unname(truth), rank = as.vector(ranks),
       max_rank = attr(ranks, "max_rank"), divergent = chains$divergent, chains = list(chains)
     ),
     summary_of_draws(posterior)

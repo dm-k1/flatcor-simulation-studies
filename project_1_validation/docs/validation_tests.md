@@ -29,14 +29,16 @@ Where σ is known in advance (coverage, the ranks of 2a), *n*<sub>sim</sub> is c
 
 ## The data sets
 
-Every dataset is made by the function that the plan names in `data`, from its own random stream seeded by its ID (`engine/seeds.R`), so the same ID always gives the same data, on any machine and in any order.
+Every dataset is made by the function that the plan names in `data`.
 
-**Randomness.** Every random number in the validation follows from one seed, `root_seed` in `engine/seeds.R` (it is 0), and a name. Everything random has a name that says what it is: a dataset's name is its data set, cell and replication; a Stan fit's name is its dataset's name and the prior; a bootstrap's name is what it bootstraps. The name and the root seed are hashed (`digest::digest2int`) to a seed, used in one of two ways:
+**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. The scheduler gives it to each study, and the study makes all its seeds from it in one way (`seed_of()`, `shared/seeds.R`): the master seed, what the seed is for ("data", "fit"), the columns of the design it depends on with their values, and the dataset's number are put in one text, which is hashed to a number (`digest::digest2int`).
 
-- R's random numbers (making data, bootstraps, BayesFactor's posterior draws) are drawn inside `with_stream_of(name, ...)`: R gets the seed, draws, and is then put back as it was, so making one dataset never changes another. A bootstrap that gives a cell's Monte Carlo SE has a stream of its own per cell, named after the cell, so a cell's SE depends only on its own datasets, not on how many the other cells have.
-- Stan and bridge sampling get the seed as `seed = seed_of(...)`. It is used for Stan (the second model of a Bayes factor gets seed + 1) and for bridge sampling's own random numbers.
+- **The data do not depend on `method`**, so all methods get the same datasets (common random numbers; Morris et al., 2019). Where the effects are drawn from the prior itself (2a, 3a), only those differ between the priors. In 3b.1 and 3b.2 every *R*² has the same predictors.
+- **A fit** depends on the whole design and the dataset. The second model of a Bayes factor gets the seed + 1, and bridge sampling the seeds of its fits.
+- **A bootstrap** for an MCSE depends only on its own group of tasks, not on what else is measured.
+- **Anything else random in a dataset** falls under the seed that the scheduler gives R before each dataset, made in the same way from the study, the task and the dataset's number.
 
-targets' own seed, with which it seeds R before each step, is the root seed too, and a batch that the scheduler runs is seeded the same way, from its name and the root seed, with R's default generator, so nothing random is left outside it. The same name always gives the same numbers, on any machine, in any order, on any number of workers and however many datasets a cell gets. More datasets for a cell add new replication numbers, so new names: finished work is never drawn again, and a batch computed again gives the same result. The smoke test and the dry run use the same names for the corner of the design they run. **To run the validation again with fresh random numbers,** change `root_seed` and commit: every step then reruns, and every results file records the root seed it was made with. With 0, every number is the same as in v1 (the hash's seed was 0 there). One detail: in 2a the fits of one batch share one Stan seed (SBC takes one seed per batch), so changing 2a's batch size changes its seeds. Results can still differ in the last digits between processors with the same seeds.
+So the same dataset always gives the same numbers, in any order, on any number of workers and whatever the batch size. More datasets for a task add new ones and leave the earlier ones as they are. Another master seed repeats the whole validation with fresh numbers.
 
 | Data set | Function | One dataset | Used by | Why this data |
 |------------------|------------------|------------------|------------------|------------------|
@@ -68,20 +70,20 @@ targets' own seed, with which it seeds R before each step, is the root seed too,
 
 flatcor's brms model without data (`sample_prior = "only"`) can only draw from the prior. What is calculated from those draws should follow the distribution the prior claims. Nothing is estimated here.
 
-**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and the distribution it should follow (40 rows).
+**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and the distribution it should follow (36 rows).
 
 | Quantity | Settings | Should follow (`distribution`) | Why |
 |------------|------------|------------|------------|
 | *R*² | all, for joint flat partial r, flat R and flat R²; one predictor for independent flat partial r | `beta`: Beta(*a*, 1), with *a* = *k*/2, ½ and 1; ½ for independent flat partial r | the prior is *R*² \~ Beta(*a*, 1); with one predictor *R*² = *r*² with *r* flat on (−1, 1) |
 | *R*² | independent flat partial r with three and eight predictors | `recipe` | its *R*² has no closed form for *k* > 1 |
-| each partial correlation | all with three and eight predictors | `recipe` | a second, independent route to the same prior |
-| each partial correlation | the same, for independent flat partial r | `uniform`: U(−1, 1) | each is flat by definition |
+| each partial correlation | three and eight predictors, for independent and joint flat partial r | `uniform`: U(−1, 1) | each is flat, for every *k* |
+| each partial correlation | three and eight predictors, for flat R and flat R² | `share_of_beta`: one predictor's share of an *R*² \~ Beta(*a*, 1) that is divided over *k* predictors without preference | follows exactly from the prior; calculated by a numerical average over *R*². *R*² alone does not show whether the total is divided fairly |
 
-The **recipe** draws the same prior in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
+Only that one *R*² needs the **recipe**, the same prior drawn in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
 
-**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A check starts with one run of four chains (10,000 draws) and gets more until chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 130 here ([`plan/README.md`](../plan/README.md)).
+**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A check starts with one run of four chains (10,000 draws) and gets more until chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 108 here ([`plan/README.md`](../plan/README.md)).
 
-Also shown: the 5th, 25th, 50th, 75th and 95th percentile next to the expected ones, with `posterior::mcse_quantile()` as MCSE (for the recipe its own is added); and Stan's divergent transitions.
+Also shown: the number of runs and Stan's divergent transitions. All draws are kept in the batches, for a figure of both cumulative curves: where a prior is off (in the middle, in the tails) shows there, not in the gap.
 
 ------------------------------------------------------------------------
 

@@ -23,7 +23,7 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 ## with correlation .4, slopes 0.3, 0.2 and 0, noise SD 1
 ordinary_regression <- function(design, dataset) {
   stopifnot(design$k == 3) # three slopes
-  original <- with_stream_of(sprintf("example-r%d", dataset), {
+  original <- with_seed_of("data", without(design, "method"), dataset, code = {
     x <- correlated_predictors(design$n, design$k, 0.4)
     list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + rnorm(design$n))
   })
@@ -53,23 +53,23 @@ recoded <- function(data) {
 
 ## Five Bayes factors
 analyse <- function(data, design, dataset) {
-  log_bf <- function(version, against, comparison, label) {
+  log_bf <- function(version, against, comparison) {
     frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
-    id <- paste("1b", design$method, dataset, label, version)
+    seed <- seed_of(paste("fit", comparison, version), design, dataset)
     bind_cols(
-      tibble(bayes_factor = comparison, version, id, seed = seed_of(id)),
-      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$method, seed_of(id))
+      tibble(bayes_factor = comparison, version, seed),
+      bayes_factor_of(y ~ x1 + x2 + x3, against, frame, design$method, seed)
     )
   }
 
   whole <- "whole model against intercept only"
   term <- "x1: with it against without it"
   bind_rows(
-    log_bf("original", y ~ 1, whole, "whole"),
-    log_bf("rescaled", y ~ 1, whole, "whole"),
-    log_bf("recoded", y ~ 1, whole, "whole"),
-    log_bf("original", y ~ x2 + x3, term, "x1"),
-    log_bf("rescaled", y ~ x2 + x3, term, "x1")
+    log_bf("original", y ~ 1, whole),
+    log_bf("rescaled", y ~ 1, whole),
+    log_bf("recoded", y ~ 1, whole),
+    log_bf("original", y ~ x2 + x3, term),
+    log_bf("rescaled", y ~ x2 + x3, term)
   )
 }
 

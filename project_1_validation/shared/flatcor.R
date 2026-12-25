@@ -4,6 +4,8 @@
 ##  other settings, so they have a fit_model() of their own.
 ## =====================================================================
 
+flatcor_priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared")
+
 ## Fit both models, get both marginal likelihoods, and divide them: the log Bayes
 ## factor of model a against model b. For bridge sampling, ten times the draws
 ## (per chain) of those for estimation.
