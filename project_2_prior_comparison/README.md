@@ -66,7 +66,7 @@ Every dataset goes to every method (common random numbers):
 | p-value of x₁'s slope | the OLS fit | none |
 
 The Bayes factor is always for x₁: the model with all k predictors against
-the model without x₁ ([`shared/log_bayes_factor.R`](../shared/log_bayes_factor.R)).
+the model without x₁ ([`shared/compared_methods.R`](../shared/compared_methods.R)).
 
 ### The priors on the intercept and sigma
 
@@ -97,7 +97,7 @@ method; "full" is the model with x₁, "reduced" the model without it.
 | `log_ml_full`, `error_full`, `log_ml_reduced`, `error_reduced` | The four priors: each model's log marginal likelihood and bridge sampling's error, so any Bayes factor can be formed afterwards |
 | `log_ml_null`, `error_null`, `seconds_null` | The four priors: the intercept-only model's log marginal likelihood (below) |
 | `log_bf_intercept_full`, `log_bf_intercept_reduced` (and their `error_`) | The references: each model's log Bayes factor against the intercept-only model |
-| `slope_x1_mean`, `_median`, `_sd`, `_q2.5`, `_q5`, `_q95`, `_q97.5`; `posterior_r_squared_` (the same) | All six priors: the full model's posterior of x₁'s slope (brms's `b_a1`, BayesFactor's `x1`) and of the population R², in the same columns, so the priors' estimates compare directly across the matrix. R² is flatcor's definition, b′Sb / (b′Sb + σ²) with S the predictors' covariance; for the references it is computed per draw from BayesFactor's slopes and `sig2` (`r_squared_of_draws()`) |
+| `slope_x1_mean`, `_median`, `_sd`, `_q2.5`, `_q5`, `_q95`, `_q97.5`; `posterior_r_squared_` (the same) | All six priors: the full model's posterior of x₁'s slope (brms's `b_a1`, BayesFactor's `x1`) and of the population R², in the same columns, so the priors' estimates compare directly across the matrix. R² is flatcor's definition, b′Sb / (b′Sb + σ²) with S the predictors' covariance; for the references it is computed per draw from BayesFactor's slopes and `sig2` (`r_squared_of()`) |
 | `posterior_draws`, `seconds_posterior` | The references: posterior draws (one chain) and seconds of their posterior |
 | `divergent`, `divergent_full`, `divergent_reduced`, `rhat_max_*`, `ess_bulk_min_*`, `ess_tail_min_*`, `bridge_iterations_*` | Stan's and bridge sampling's diagnostics, per model |
 | `t_value`, `p_value` | The p-value row: x₁'s t statistic and its two-sided p-value |
