@@ -11,7 +11,7 @@ What each study does, in plain words. For the exact design and the references, s
 | [2a](#2a-is-the-posterior-computed-correctly) | Is the posterior computed correctly? |
 | [2b](#2b-how-close-are-the-estimates-to-a-known-truth) | How close are the estimates to a known truth? |
 | [3a](#3a-are-the-bayes-factors-right) | Are the Bayes factors right? |
-| 3b | Do the Bayes factors meet the criteria for default priors? |
+| [3b](#3b-do-the-bayes-factors-meet-the-criteria-for-default-priors) | Do the Bayes factors meet the criteria for default priors? |
 
 Every study file has the same four parts:
 
@@ -128,3 +128,32 @@ cases.
 
 **It is fine when** the mean probability is 0.5 and the slope is 1, given their MCSEs, and the noise is
 small: an SD of .01 means that a Bayes factor is about 1% off.
+
+## 3b. Do the Bayes factors meet the criteria for default priors?
+
+A default prior should behave sensibly without anybody tuning it. Bayarri and colleagues (2012)
+list criteria for that. 1b covers one of them, the units; this study covers the others.
+
+Every criterion is checked in the same way:
+
+1. **Make data for which we know what should happen.**
+2. **Calculate the Bayes factor.**
+3. **Look whether it happens.** Mostly that is about growth: with more people, the evidence for the
+   true model should grow. So we take the median log Bayes factor for several numbers of people, and
+   the slope of the line through them, against the log of that number.
+
+| | What should happen | How we see it |
+|---|---|---|
+| 3b.1 | With only just enough people to fit the model, the data say nothing | the log Bayes factor is 0 |
+| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | it increases |
+| 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the slope is half the number of effects that are tested |
+| 3b.5 | The same against the model without any predictors | the slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
+| 3b.6 | If an effect is there, the evidence for it grows | the slope is positive |
+| 3b.7 | With more people the prior settles down to one fixed shape | with 100,000 people, the gap to that shape is no larger than chance explains |
+| 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the slope is positive |
+
+3b.7 is about the prior alone, so it needs no Bayes factors. 3b.8 and 3b.9 also show JZS and
+Zellner–Siow, to compare with.
+
+**It is fine when** the slopes with a known rate are at that rate, given their MCSEs, and the others are
+positive. The rates hold for many people; with few they can be a little off.

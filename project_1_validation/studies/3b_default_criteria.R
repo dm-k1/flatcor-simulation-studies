@@ -2,13 +2,15 @@
 ##  Study 3b: do the Bayes factors meet the criteria for default priors?
 ##  What is expected and why: docs/validation_tests.md, study 3b
 ##
-##  The plan (plan/3b_default_criteria.csv) names the data of each row:
-##    set_r_squared   3b.1, 3b.2      a set sample R-squared, one dataset each
-##    nested_models   3b.3 to 3b.6    the log Bayes factor as n grows
-##    growing_k       3b.8, 3b.9      the same, with more predictors as n grows
-##  In the last two, the rows with the same prior and other n give one slope of
-##  the median log Bayes factor against log n (`measured_together`). 3b.7 fits
-##  no models and has no rows: summarise_study() makes it.
+##  A row of the plan (plan/3b_default_criteria.csv) is one prior, size and criterion
+##  (`item`). Its data:
+##    set_r_squared       3b.1, 3b.2      a set sample R-squared
+##    nested_models       3b.3 to 3b.6    a smaller and a larger model, as n grows
+##    sample_covariance   3b.7            predictors only: about the prior, no fits
+##    growing_k           3b.8, 3b.9      as nested_models, with more predictors as n grows
+##  Then: the log Bayes factor, analyse(); enough datasets, mcse_of_log_bf() or
+##  mcse_of_slope(); the results, summarise_study(). For a slope of the log Bayes factor
+##  against log n, the rows that differ only in n are `measured_together`.
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
@@ -18,14 +20,13 @@ source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/flatcor.R", local = TRUE)
-source("project_1_validation/shared/summaries.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
 ## ---- The data --------------------------------------------------------------------------
 
-## Each gives the data (x, y) and the predictors of the two models that are compared
-## (a against b)
+## All but sample_covariance() give the data (x, y) and the predictors of the two models
+## that are compared (a against b)
 
 ## 3b.1, 3b.2: a set sample R-squared, from a fitted part plus a residual orthogonal
 ## to it (at n = k + 1 there is none, and R-squared is 1). The whole model against
@@ -60,7 +61,14 @@ nested_models <- function(design, dataset) {
   c(data, list(a = smaller, b = columns))
 }
 
-## 3b.8, 3b.9: the same, with more predictors as n grows (`growth`). No slope is
+## 3b.7: predictors with correlation .5, for their covariance in the sample
+sample_covariance <- function(design, dataset) {
+  with_seed_of("data", without(design, "method"), dataset, code = {
+    list(x = correlated_predictors(design$n, design$k, 0.5))
+  })
+}
+
+## 3b.8, 3b.9: as nested_models(), with more predictors as n grows (`growth`). No slope is
 ## real, or three of 0.3 are; the smaller model is true.
 growing_k <- function(design, dataset) {
   slopes <- c(rep(0.3, design$k_small), rep(0, design$k - design$k_small))
@@ -82,6 +90,8 @@ normal_regression <- function(design, dataset, slopes) {
 
 ## The log Bayes factor of model a against model b
 analyse <- function(data, design, dataset) {
+  if (design$data == "sample_covariance") return(prior_against_limit(data, design, dataset))
+
   frame <- data.frame(y = data$y, data$x)
   model_a <- formula_of(data$a)
   model_b <- formula_of(data$b)
@@ -124,10 +134,35 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
 }
 
 
+## 3b.7: x1's coefficient drawn from the prior with the sample's covariance, against the
+## population's. The largest gap between the two (KS distance), and the gap that chance
+## explains, as in study 1a.
+prior_against_limit <- function(data, design, dataset, draws = 26569) {
+  first_coefficient <- function(covariance, seed) {
+    withr::with_seed(
+      seed, draw_coefficients_from_prior(draws, covariance, prior = design$method)[, 1]
+    )
+  }
+  population <- matrix(0.5, design$k, design$k)
+  diag(population) <- 1
+  sample <- crossprod(scale(data$x, scale = FALSE)) / design$n
+  seed <- seed_of("draws, sample", design, dataset)
+  with_sample <- first_coefficient(sample, seed)
+  with_population <- first_coefficient(population, seed_of("draws, population", design, dataset))
+  tibble(
+    seed, gap = suppressWarnings(unname(ks.test(with_sample, with_population)$statistic)),
+    chance_gap = 1.63 * sqrt(2 / draws)
+  )
+}
+
+
 ## ---- How precise -----------------------------------------------------------------------
 
-## How precise is the slope of one group now? (`precision_measure` in the plan.) A
-## direction's target is a share of the slope itself
+## 3b.1: of the mean log Bayes factor (`precision_measure` in the plan)
+mcse_of_log_bf <- function(rows) sd(rows$log_bf) / sqrt(nrow(rows))
+
+## 3b.3 to 3b.6, 3b.8, 3b.9: of the slope (`precision_measure` in the plan). Where only the
+## direction matters, the target is a share of the slope itself
 ## (`precision_target_share_of_slope`), at least `precision_target`.
 mcse_of_slope <- function(rows) {
   slope <- slope_of_medians(rows)
@@ -155,116 +190,53 @@ slope_of_medians <- function(rows) {
 
 ## ---- The results tables ----------------------------------------------------------------
 
-## 3b.1 and 3b.2 are about one dataset each, so their errors are bridge
-## sampling's own, which are too small: `bridge_shortfall` is the factor that
-## study 3a finds (1: not corrected)
-summarise_study <- function(rows, bridge_shortfall = 1) {
-  formula <- rows |>
-    filter(data == "set_r_squared") |>
-    mutate(error = bridge_shortfall * error)
-  matching <- formula |>
-    filter(item == "3b.1") |>
-    transmute(
-      method, k, n, divergent, quantity = "3b.1 log BF at n = k + 1",
-      expected = 0, estimate = log_bf, mcse = error,
-      distance_in_mcse = (estimate - expected) / mcse
-    )
-  information <- formula |>
-    filter(item == "3b.2") |>
-    transmute(method, r_squared, log_bf, error, divergent, expected = "increases with R-squared")
-
-  slopes <- rows |>
-    filter(data != "set_r_squared") |>
-    mutate(q = k - k_small) |>
-    group_by(data, method, item, setting, growth, measured_together) |>
-    group_modify(function(group, key) {
-      # q is one number for a rate; for growing k it differs with n
-      q <- if (key$data == "nested_models") group$q[1] else NA
-      bind_cols(q = q, slope_of_medians(bind_cols(key[rep(1, nrow(group)), ], group)))
-    }) |>
-    ungroup() |>
-    select(-measured_together)
-  rates <- slopes |>
-    filter(item %in% c("3b.3", "3b.4", "3b.5")) |>
-    mutate(
-      quantity = "slope of median log BF against log n",
-      expected = ifelse(item == "3b.5", mapply(expected_rate, method, q), q / 2),
-      distance_in_mcse = (estimate - expected) / mcse
-    )
-
+summarise_study <- function(rows) {
+  grows <- filter(rows, data %in% c("nested_models", "growing_k"))
   list(
-    predictive_matching = matching,
-    information_consistency = information,
-    rates = rates,
-    beyond_reference = rbind(beyond_reference(matching), beyond_reference(rates)),
-    directions = slopes |> # 3b.6, 3b.8, 3b.9
-      filter(item %in% c("3b.6", "3b.8", "3b.9")) |>
-      mutate(expected = "positive"),
-    alternative = alternative_medians(rows),
-    growing_medians = rows |>
-      filter(data == "growing_k") |>
-      group_by(method, n, setting, growth) |>
-      summarise(median_log_bf = median(log_bf_true), .groups = "drop"),
-    intrinsic_consistency = intrinsic_consistency(),
-    divergences = rows |>
-      filter(method %in% flatcor_priors) |>
-      group_by(method) |>
+    predictive_matching = rows |> # 3b.1
+      filter(item == "3b.1") |>
+      group_by(method, k, n) |>
       summarise(
-        bayes_factors = n(), with_divergences = sum(divergent > 0),
-        divergent_transitions = sum(divergent)
-      )
-  )
-}
-
-## The rate against the intercept-only model, per log n: the shape a of
-## R-squared ~ Beta(a, 1) for q predictors. independent_partial_r is no Beta, but
-## near zero it is flat on the q partial correlations, so its mass within a small
-## R grows like R^q, as for a = q / 2.
-expected_rate <- function(prior, q) {
-  switch(prior,
-    independent_partial_r = q / 2, joint_partial_r = q / 2, flat_r = 1 / 2, flat_r_squared = 1
-  )
-}
-
-## 3b.6: the median per n, which should increase with n
-alternative_medians <- function(rows) {
-  with_seed_of("bootstrap of the alternative", code = {
-    rows |>
-      filter(item == "3b.6") |>
-      group_by(method, n) |>
+        datasets = n(), divergent = sum(divergent), quantity = "log BF at n = k + 1",
+        expected = 0, estimate = mean(log_bf), mcse = sd(log_bf) / sqrt(n()),
+        distance_in_mcse = (estimate - expected) / mcse, .groups = "drop"
+      ),
+    information_consistency = rows |> # 3b.2: should increase with R-squared
+      filter(item == "3b.2") |>
+      select(method, k, n, r_squared, log_bf, error, divergent),
+    slopes = bind_rows(lapply(split(grows, grows$measured_together), slope_against_expected)),
+    medians = grows |> # what the slopes are made from
+      group_by(item, setting, growth, method, k_small, k, n) |>
       summarise(
-        median_log_bf = median(log_bf_true),
-        mcse = sd(replicate(1000, median(sample(log_bf_true, replace = TRUE)))),
+        datasets = n(), divergent = sum(divergent), median_log_bf = median(log_bf_true),
         .groups = "drop"
-      ) |>
-      mutate(expected = "increases with n")
-  })
+      ),
+    intrinsic_consistency = rows |> # 3b.7: below chance's gap for a large n
+      filter(item == "3b.7") |>
+      select(method, k, n, gap = any_of("gap"), chance_gap = any_of("chance_gap"))
+  )
 }
 
-## 3b.7: x1's coefficient drawn from the prior with a sample's covariance, against
-## the population's (three predictors, correlation .5). Their KS distance should
-## fall below its critical value as n grows.
-intrinsic_consistency <- function(n_draws = 26569, sizes = c(30, 300, 100000)) {
-  population <- matrix(0.5, 3, 3)
-  diag(population) <- 1
-  first_coefficient <- function(covariance, prior) {
-    draw_coefficients_from_prior(n_draws, covariance, prior = prior)[, 1]
-  }
-  one_prior <- function(prior) {
-    limit <- with_seed_of(
-      "limit", list(method = prior), code = first_coefficient(population, prior)
+## The slope of one group of rows. Without an expected value only its sign is expected:
+## positive.
+slope_against_expected <- function(rows) {
+  group <- distinct(rows, item, setting, growth, method, k_small)
+  # the predictors the larger model adds: with growing k they differ with n
+  q <- if (rows$data[1] == "nested_models") rows$k[1] - rows$k_small[1] else NA
+  bind_cols(group, q = q, datasets = nrow(rows), slope_of_medians(rows)) |>
+    mutate(
+      expected = expected_slope(item, method, q), distance_in_mcse = (estimate - expected) / mcse
     )
-    bind_rows(lapply(sizes, function(n) {
-      with_seed_of("sample", list(method = prior, n = n), code = {
-        x <- matrix(rnorm(n * 3), n) %*% chol(population)
-        values <- first_coefficient(crossprod(scale(x, scale = FALSE)) / n, prior)
-        tibble(
-          method = prior, n,
-          ks_distance = suppressWarnings(unname(ks.test(values, limit)$statistic)),
-          critical_at_01 = 1.63 * sqrt(2 / n_draws)
-        )
-      })
-    }))
-  }
-  bind_rows(lapply(flatcor_priors, one_prior))
+}
+
+## Evidence for a true smaller model grows with q / 2 per log n. Against the intercept-only
+## model (3b.5) it grows with the prior's shape: the a of R-squared ~ Beta(a, 1).
+## independent_partial_r is no Beta, but near zero it is flat on the q partial
+## correlations, so its mass within a small R grows like R^q, as for a = q / 2.
+expected_slope <- function(item, method, q) {
+  switch(item,
+    `3b.3` = , `3b.4` = q / 2,
+    `3b.5` = switch(method, flat_r = 1 / 2, flat_r_squared = 1, q / 2),
+    NA_real_
+  )
 }

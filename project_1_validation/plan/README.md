@@ -31,10 +31,11 @@ There are two ways to have enough:
 | 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
 | 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
-| 3b.1, 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
+| 3b.1 | a Bayes factor that is 10% off would show | estimated | MCSE ≤ 0.0486, from 20 datasets |
+| 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
 | 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
-| 3b.6, 3b.8, 3b.9 | the slope is known to 10% | estimated | MCSE ≤ 5.1% of the slope, from 50 datasets per *n* |
-| 3b.7 | as 1a, for two sets of draws | derived | 26,569 independent draws each; no fits, so no rows |
+| 3b.6, 3b.8, 3b.9 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 datasets per *n* |
+| 3b.7 | as 1a, for two sets of draws | derived | 1 sample of predictors, 26,569 independent draws each |
 
 ## Where a target comes from
 
@@ -154,13 +155,20 @@ MCSE is measured, and the method that is furthest from the target decides.
 </details>
 
 <details>
-<summary><b>3b.1 and 3b.2: one dataset</b> (derived)</summary>
+<summary><b>3b.1: a Bayes factor off by 10%</b> (estimated)</summary>
+
+With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0 for every dataset.
+A Bayes factor that is 10% off has a log of 0.095, so the target is 0.095 / 1.96 = 0.0486. These are
+the hardest fits for Stan, because R² is exactly 1, so a row starts with 20 datasets.
+</details>
+
+<details>
+<summary><b>3b.2: one dataset</b> (derived)</summary>
 
 The dataset is made with exactly the R² of its row. For joint flat partial r, flat R and flat R²
 the Bayes factor against the intercept depends on the data only through *n*, *k* and R², so
 another dataset would say the same. For independent flat partial r it also depends on the
-predictors, so there the dataset is one example. What is left is the error of the bridge
-sampling.
+predictors, so there the dataset is one example.
 </details>
 
 <details>
@@ -180,10 +188,12 @@ The rate is a slope over several *n*, so those rows are measured together.
 </details>
 
 <details>
-<summary><b>3b.6, 3b.8 and 3b.9: a tenth of the slope itself</b> (estimated)</summary>
+<summary><b>3b.6, 3b.8 and 3b.9: is the slope positive?</b> (estimated)</summary>
 
-Here only the direction is expected, not a size. So delta is 10% of the slope that is found:
-the target is 0.1 / 1.96 = 0.051 times the slope (`precision_target_share_of_slope`). For a slope near 0 that
-would take endless datasets, so it is never smaller than 0.0255 (`precision_target`), the smallest
-target of 3b.3 to 3b.5.
+Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope
+(`precision_target_share_of_slope`), which puts the slope ten MCSEs from 0. For a slope near 0 that would
+take endless datasets, so the target is never smaller than 0.051 (`precision_target`).
+
+An earlier run asked for half of that. Then flat R² with *k* = *n* / 4 took 4,680 datasets, for a slope of
+0.49 whose sign was clear long before. That one question took more than half of all the time.
 </details>
