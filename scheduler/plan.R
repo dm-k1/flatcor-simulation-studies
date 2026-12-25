@@ -2,12 +2,12 @@
 ##  A plan and its study
 ##
 ##  <project>/plan/<study>.csv      one row per task. The columns before
-##                                  `stop` are the design; `stop` and what
-##                                  follows say how much to run
+##                                  `precision_measure` are the design; that
+##                                  one and what follows say how much to run
 ##  <project>/studies/<study>.R     its functions, in the order they are used:
 ##                                    the one named in `data`(design, dataset)
 ##                                    analyse(data, design, dataset)
-##                                    the one named in `stop`(rows)
+##                                    the one named in `precision_measure`(rows)
 ##                                    summarise_study(rows)
 ## =====================================================================
 
@@ -31,25 +31,37 @@ read_plan <- function(file) {
 
 check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
-  if (!all(c("data", "stop", "first", "batch") %in% names(plan))) {
-    wrong("needs the columns `data`, `stop`, `first` and `batch`")
+  needed <- c("data", "precision_measure", "sample_size_rule", "first", "batch")
+  if (!all(needed %in% names(plan))) wrong("needs the columns ", toString(needed))
+  if (any(match(needed[-1], names(plan)) < match("data", names(plan)))) {
+    wrong("`data` must be before `precision_measure`")
   }
-  if (match("data", names(plan)) > match("stop", names(plan))) wrong("`data` must be before `stop`")
+  if (any(match(needed[-(1:2)], names(plan)) < match("precision_measure", names(plan)))) {
+    wrong("the columns on how much to run must be after `precision_measure`")
+  }
   if (nrow(plan) == 0) wrong("has no rows")
   if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
-  if (anyNA(plan[c("data", "stop")])) wrong("`data` or `stop` is blank in some rows")
+  if (anyNA(plan[c("data", "precision_measure")])) {
+    wrong("`data` or `precision_measure` is blank in some rows")
+  }
+  if (any((plan$precision_measure == "none") != is.na(plan$sample_size_rule))) {
+    wrong("`sample_size_rule` must be blank where `precision_measure` is none, and only there")
+  }
   whole <- vapply(plan[c("first", "batch")], function(x) {
     is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
   }, NA)
   if (!all(whole)) wrong("`first` and `batch` must be whole numbers, 1 or more")
-  stops <- tapply(plan$stop, plan[["measured_together"]] %||% plan$stop, unique, simplify = FALSE)
-  if (any(lengths(stops) > 1)) wrong("tasks measured together need the same `stop`")
+  together <- plan[["measured_together"]] %||% NA
+  how <- unique(data.frame(together, plan$precision_measure, plan$sample_size_rule))
+  if (anyDuplicated(how$together[!is.na(how$together)])) {
+    wrong("tasks measured together need the same `precision_measure` and `sample_size_rule`")
+  }
 }
 
 ## The design of a row, without its blank cells, so a new column for other rows
 ## leaves this one as it was
 design_of <- function(plan, i) {
-  design <- as.list(plan[i, seq_len(match("stop", names(plan)) - 1), drop = FALSE])
+  design <- as.list(plan[i, seq_len(match("precision_measure", names(plan)) - 1), drop = FALSE])
   Filter(Negate(is.na), design)
 }
 
@@ -69,13 +81,30 @@ load_study <- function(plan_file, seed = 0) {
   functions$master_seed <- as.integer(seed)
   sys.source(file, functions, keep.source = FALSE)
   plan <- read_plan(plan_file)
-  for (name in c("analyse", unique(plan$data), setdiff(plan$stop, "count"))) {
+  for (name in c("analyse", unique(plan$data), setdiff(plan$precision_measure, "none"))) {
     if (!is.function(functions[[name]])) {
       stop(file, " needs a function ", name, "(), for ", plan_file, call. = FALSE)
     }
   }
+  for (name in unique(stats::na.omit(plan$sample_size_rule))) {
+    if (!is.function(sample_size_rule(functions, name))) {
+      stop("The sample size rule ", name, "() is not in ", file, " and not one of the ",
+           "scheduler's: ", toString(names(sample_size_rules)), call. = FALSE)
+    }
+  }
   functions
 }
+
+## The scheduler's own rules for the plan's `sample_size_rule`: how many datasets
+## would reach the target? A study can have others, with the same arguments.
+sample_size_rules <- list(
+  # an MCSE is SD / sqrt(datasets), and the SD stays about the same: half the MCSE
+  # takes four times the datasets
+  square_root = function(precision, target, datasets) datasets * (precision / target)^2
+)
+
+## A study's own sample size rule, or else the scheduler's with that name
+sample_size_rule <- function(functions, name) functions[[name]] %||% sample_size_rules[[name]]
 
 ## A study by its name, such as "1b_invariance", or by its plan file
 plan_file_of <- function(study) {

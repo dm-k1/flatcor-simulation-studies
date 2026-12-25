@@ -100,14 +100,14 @@ of_draws <- function(slopes, all_draws, divergent = NA) {
 ## ---- Over the datasets ------------------------------------------------------------------
 
 ## How precise are the bias, the coverage and the prediction error of every
-## method now? (`stop` in the plan) Each has its own target.
+## method now? (`precision_measure` in the plan) Each has its own target.
 mcse <- function(rows) {
   table <- estimates_of(rows)
   targets <- c(
-    bias = rows$target_bias[1], coverage = rows$target_coverage[1],
-    prediction = rows$target_prediction[1]
+    bias = rows$precision_target_bias[1], coverage = rows$precision_target_coverage[1],
+    prediction = rows$precision_target_prediction[1]
   )
-  data.frame(mcse = table$mcse, target = unname(targets[table$measure]))
+  data.frame(precision = table$mcse, target = unname(targets[table$measure]))
 }
 
 estimates_of <- function(rows) {

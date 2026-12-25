@@ -122,7 +122,9 @@ open_study <- function(plan_file, seed = NULL, retry_failed = FALSE) {
   tasks <- lapply(seq_len(nrow(plan)), function(i) {
     row <- plan[i, ]
     started <- length(batch_files(file.path(folder, row$task))) > 0
-    before <- if (row$stop != "count" && started) asked$datasets[match(row$task, asked$task)]
+    before <- if (row$precision_measure != "none" && started) {
+      asked$datasets[match(row$task, asked$task)]
+    }
     together <- row[["measured_together"]]
     task <- list(
       name = row$task, study = name, folder = file.path(folder, row$task), row = row,
@@ -226,7 +228,7 @@ save_results <- function(study) {
   opened <- open_study(plan_file_of(study))
   rows <- results_of(opened)
   plan <- names(opened$tasks[[1]]$row)
-  how_much <- plan[match("stop", plan):length(plan)]
+  how_much <- plan[match("precision_measure", plan):length(plan)]
   first <- c("task", "dataset", intersect(plan, names(rows)))
   rows <- rows[setdiff(unique(c(first, names(rows))), setdiff(how_much, "task"))]
   rows <- cbind(master_seed = rep(opened$seed, nrow(rows)), rows[!vapply(rows, is.list, NA)])

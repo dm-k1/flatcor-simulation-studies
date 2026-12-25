@@ -1,5 +1,5 @@
-data,prior,k,n,stop,target,first,batch
-ordinary_regression,independent_partial_r,3,60,mcse,0.0486,50,5
-ordinary_regression,joint_partial_r,3,60,mcse,0.0486,50,5
-ordinary_regression,flat_r,3,60,mcse,0.0486,50,5
-ordinary_regression,flat_r_squared,3,60,mcse,0.0486,50,5
+data,prior,k,n,precision_measure,precision_target,sample_size_rule,first,batch
+ordinary_regression,independent_partial_r,3,60,mcse,0.0486,square_root,50,5
+ordinary_regression,joint_partial_r,3,60,mcse,0.0486,square_root,50,5
+ordinary_regression,flat_r,3,60,mcse,0.0486,square_root,50,5
+ordinary_regression,flat_r_squared,3,60,mcse,0.0486,square_root,50,5

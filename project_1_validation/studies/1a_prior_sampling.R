@@ -10,8 +10,9 @@
 ##    uniform   U(-1, 1)
 ##    recipe    the prior drawn in another way, in R without Stan
 ##              (draw_coefficients_from_prior()), where no formula is known
-##  A "dataset" is a run of four chains: a check that is not precise enough gets
-##  another run.
+##  A "dataset" is a run of four chains. A check gets more runs until chance explains
+##  a gap of at most 1 percentage point to the expected distribution
+##  (plan/README.md).
 ## =====================================================================
 library(flatcor)
 library(dplyr)
@@ -115,19 +116,27 @@ recipe_of <- function(row) {
 
 ## ---- Over the datasets ------------------------------------------------------------------
 
-## How precise is each percentile now, in SDs of its variable? (`stop` in the plan)
-mcse_of_percentiles <- function(rows) {
-  unlist(lapply(split(rows$draws, rows$variable), function(runs) {
-    x <- do.call(cbind, runs)
-    mcse_at_percentiles(x) / sd(as.vector(x))
-  }))
+## The largest gap between the draws and the expected distribution that chance alone
+## explains now, per variable (`precision_measure` in the plan). It depends only on the number of
+## draws, not on whether they follow the prior.
+chance_gap <- function(rows) {
+  vapply(split(rows$draws, rows$variable), function(runs) {
+    gap_by_chance(posterior::ess_bulk(do.call(cbind, runs)), rows$expected[1])
+  }, numeric(1))
 }
 
-mcse_at_percentiles <- function(x) {
-  vapply(percentiles, function(p) posterior::mcse_quantile(x, probs = p), numeric(1))
+## The KS test's critical value: with `ess` independent draws from the right
+## distribution, the gap stays below it in 99% of cases. The recipe has a limited
+## number of draws too.
+gap_by_chance <- function(ess, expected) {
+  if (expected == "recipe") {
+    1.63 * sqrt(1 / ess + 1 / recipe_size)
+  } else {
+    1.63 / sqrt(ess)
+  }
 }
 
-## Every check: the draws' percentiles next to the expected ones
+## Every check: the gap, and the draws' percentiles next to the expected ones
 summarise_study <- function(rows) {
   checks <- rows |>
     group_by(prior, k, n, correlation, quantity, variable, expected, a) |>
@@ -138,9 +147,9 @@ summarise_study <- function(rows) {
   })
   percentiles <- bind_rows(lapply(compared, `[[`, "percentiles"))
   list(
+    gaps = bind_rows(lapply(compared, `[[`, "gaps")),
     percentiles = percentiles,
     beyond_reference = beyond_reference(percentiles, by = c("quantity", "expected")),
-    ks = bind_rows(lapply(compared, `[[`, "ks")),
     runs = rows |>
       distinct(task, dataset, divergent) |>
       group_by(task) |>
@@ -148,28 +157,29 @@ summarise_study <- function(rows) {
   )
 }
 
-## One variable: its percentiles, and the KS distance between the whole
-## distributions next to its .01 critical value
+## One variable: the largest gap between the two cumulative distributions (the KS
+## distance) next to what chance explains, and its percentiles
 compare <- function(x, expected, labels) {
+  mcse_at_percentiles <- function(x) {
+    vapply(percentiles, function(p) posterior::mcse_quantile(x, probs = p), numeric(1))
+  }
   ess <- posterior::ess_bulk(x)
   mcse <- mcse_at_percentiles(x)
   if (is.null(expected$draws)) {
     values <- expected$quantile(percentiles)
-    critical <- 1.63 / sqrt(ess)
   } else { # the recipe's draws have an MCSE too
     values <- quantile(expected$draws, percentiles, names = FALSE)
     mcse <- sqrt(mcse^2 + mcse_at_percentiles(expected$draws)^2)
-    critical <- 1.63 * sqrt((ess + recipe_size) / (ess * recipe_size))
   }
-  distance <- suppressWarnings(ks.test(as.vector(x), expected$cdf %||% expected$draws)$statistic)
+  gap <- suppressWarnings(ks.test(as.vector(x), expected$cdf %||% expected$draws)$statistic)
   list(
     percentiles = tibble(
       labels, percentile = 100 * percentiles, expected_value = values,
       estimate = quantile(as.vector(x), percentiles, names = FALSE), mcse,
       distance_in_mcse = (estimate - expected_value) / mcse
     ),
-    ks = tibble(
-      labels, ks_distance = unname(distance), critical_at_01 = critical, ess = round(ess)
+    gaps = tibble(
+      labels, gap = unname(gap), chance_gap = gap_by_chance(ess, labels$expected), ess = round(ess)
     )
   )
 }

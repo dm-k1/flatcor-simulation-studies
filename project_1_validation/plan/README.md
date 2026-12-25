@@ -1,0 +1,149 @@
+# The plans, and when each study has enough
+
+Every CSV here is the plan of one study: a row is a task, and the columns from
+`precision_measure` on say how much to run. What the columns mean: [`scheduler/README.md`](../../scheduler/README.md).
+
+There are two ways to have enough:
+
+- **Derived** (`precision_measure` is `none`): the number is known before the run, because we know
+  beforehand how much the result varies. Every task gets exactly that many.
+- **Estimated** (`precision_measure` names a function): how much the result varies is only known from the
+  results. A task starts with `first` datasets, the function measures how precise they are,
+  most often as a Monte Carlo SE (MCSE), and the task gets more datasets until that is at
+  most `precision_target`. How many more it gets is up to the `sample_size_rule`.
+
+| Study | Enough when | Kind | Number or target |
+|---|---|---|---|
+| 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
+| 1b invariance | a change of 10% in the Bayes factor would show | estimated | MCSE ≤ 0.0486, from 50 datasets |
+| 2a posterior | a mean rank that is 10% off would show | derived | 131 datasets |
+| 2b estimation | coverage is known to 1%, bias and prediction error to 10% | both | 475 datasets, then MCSE ≤ 0.01, 0.051 and 0.051 |
+| 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
+| 3a, part B | a reported error that is 10% off would show | estimated | MCSE ≤ 0.051, from 50 datasets of 5 runs |
+| 3b.1, 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
+| 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
+| 3b.6, 3b.8, 3b.9 | the slope is known to 10% | estimated | MCSE ≤ 5.1% of the slope, from 50 datasets per *n* |
+| 3b.7 | as 1a, for two sets of draws | derived | 26,569 independent draws each; no fits, so no rows |
+
+## Where a target comes from
+
+For an MCSE we first choose Δ, the smallest deviation that should show. An estimate lies within 1.96
+MCSEs of its true value in 95% of cases, so the MCSE must be at most **Δ / 1.96**.
+
+Δ is a choice. Here it is 10% of the expected value, a common limit for the bias in
+simulation studies, at the loose end (5% is the stricter one). The reasons and references:
+[`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
+
+An MCSE shrinks with the square root of the number of datasets. So the `sample_size_rule` is
+`square_root` everywhere: `datasets * (precision / target)^2` are needed. That is an estimate, so
+the scheduler measures again when they are back.
+
+## Per study
+
+<details>
+<summary><b>1a: chance explains at most 1 percentage point</b> (estimated)</summary>
+
+The question is whether draws follow the distribution they should. We look at the largest gap
+between the two cumulative curves (the KS distance): .01 means that they are 1 percentage
+point apart where they differ most.
+
+Draws from exactly the right prior show a gap too, by chance. With *n* independent draws
+it stays below 1.63 / √*n* in 99% of cases (the critical value of the KS test). We want so many
+draws that this is at most .01, because then a larger gap is not chance:
+
+    n = (1.63 / 0.01)^2 = 26,569 draws
+
+- **The 1 percentage point is our choice.** It is small enough to see any difference that
+  matters, and takes a few minutes.
+- **Stan's draws are related to each other**, so 10,000 of them tell us as much as a smaller or
+  larger number of independent ones: the effective draws. In a trial one run of 10,000 gave
+  3,562 to 22,052, depending on the check. That is why this is measured and not a fixed
+  number of runs.
+- **Where the prior is compared with the recipe**, its 200,000 draws add some chance of their
+  own: 1.63 × √(1/*n* + 1/200,000). Then .01 takes about 30,600 effective draws.
+- **The rule looks only at precision**, never at whether the prior looks right. So it cannot
+  stop at a convenient moment.
+- **It is an approximation.** The number of effective draws is itself an estimate (the bulk
+  ESS), and it is made for a mean, not for the KS distance.
+
+One run starts, and the function `chance_gap()` says what gap chance explains now. That gap also
+halves with four times the draws, so the same `square_root` rule estimates the number of
+runs. The results give every check's own gap next to what chance explains.
+</details>
+
+<details>
+<summary><b>1b: MCSE at most 0.0486</b> (estimated)</summary>
+
+The change in the log Bayes factor should be 0. A Bayes factor that is 10% off should show:
+
+    delta = log(1.1) = 0.0953        target = 0.0953 / 1.96 = 0.0486
+
+The change is only noise of the bridge sampling, whose size we do not know beforehand.
+</details>
+
+<details>
+<summary><b>2a: 131 datasets</b> (derived)</summary>
+
+If the posterior is right, the scaled ranks are uniform from 0 to 1. Then their mean is 1/2 and
+their SD is known: 0.2915 for ranks 0 to 99. With delta = 10% of 1/2 = 0.05:
+
+    n = (1.96 * 0.2915 / 0.05)^2 = 130.6, so 131 datasets
+
+The SD of the ranks needs fewer (76).
+</details>
+
+<details>
+<summary><b>2b: 475 datasets, then three targets</b> (both)</summary>
+
+- **Coverage** of the 95% interval: an MCSE of 0.01, a common convention. If the coverage is
+  .95, that takes .95 × .05 / 0.01² = 475 datasets. So every task starts there.
+- **Bias** of *x*₁, as a share of its true slope: delta = 0.1, target 0.1 / 1.96 = 0.051.
+- **Prediction error** as a share of that of least squares: the same, 0.051.
+
+How much the last two vary is not known beforehand, so they are measured. The seven
+methods get the same datasets, and the one furthest from its target decides.
+</details>
+
+<details>
+<summary><b>3a: MCSE at most 0.0255 and 0.051</b> (estimated)</summary>
+
+- **Part A:** the average posterior probability of the model without *x*₁ should be 1/2.
+  Delta = 10% of that = 0.05, target 0.05 / 1.96 = 0.0255.
+- **Part B:** the real spread of repeated Bayes factors divided by the reported error should be
+  1. Delta = 0.1, target 0.1 / 1.96 = 0.051.
+</details>
+
+<details>
+<summary><b>3b.1 and 3b.2: one dataset</b> (derived)</summary>
+
+The dataset is made with exactly the R² of its row. For joint flat partial r, flat R and flat R²
+the Bayes factor against the intercept depends on the data only through *n*, *k* and R², so
+another dataset would say the same. For independent flat partial r it also depends on the
+predictors, so there the dataset is one example. What is left is the error of the bridge
+sampling.
+</details>
+
+<details>
+<summary><b>3b.3 to 3b.5: a tenth of the expected rate</b> (estimated)</summary>
+
+The log Bayes factor for the true, smaller model should grow with log *n* at a known rate.
+Delta is 10% of that rate:
+
+| Expected rate | Delta | Target |
+|---|---|---|
+| 1/2 | 0.05 | 0.0255 |
+| 1 | 0.1 | 0.051 |
+| 3/2 | 0.15 | 0.0765 |
+| 3 | 0.3 | 0.153 |
+
+The rate is a slope over several *n*, so those rows are measured together.
+</details>
+
+<details>
+<summary><b>3b.6, 3b.8 and 3b.9: a tenth of the slope itself</b> (estimated)</summary>
+
+Here only the direction is expected, not a size. So delta is 10% of the slope that is found:
+the target is 0.1 / 1.96 = 0.051 times the slope (`precision_target_share_of_slope`). For a slope near 0 that
+would take endless datasets, so it is never smaller than 0.0255 (`precision_target`), the smallest
+target of 3b.3 to 3b.5.
+</details>

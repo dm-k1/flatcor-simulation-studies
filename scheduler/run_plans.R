@@ -3,9 +3,9 @@
 ##
 ##  A task is a row of a plan, a batch some of its datasets, and a group the
 ##  tasks that are measured together (most often one). When the last batch of a
-##  group is back, two functions are asked in turn:
-##    1. the study's function named in the plan's `stop`: how precise is it now?
-##    2. datasets_needed(): how many datasets would reach the target?
+##  group is back, two functions named in the plan are asked in turn:
+##    1. `precision_measure`: how precise are the results now?
+##    2. `sample_size_rule`: how many datasets would reach `precision_target`?
 ##  The datasets the group still lacks join the end of the queue, and once they
 ##  are back it is measured again. No group waits for another.
 ##
@@ -15,7 +15,6 @@
 ##    budget            core hours. The run stops when what it has spent and still
 ##                      expects is more; what is running is finished and saved
 ##    cores_per_batch   the cores one batch keeps busy
-##    datasets_needed   function(mcse, target, datasets): how many would be enough
 ##    extra             what results also depend on, such as a program's version
 ##    max_failed        a task with more failed datasets is set aside
 ##    max_lost          times a batch may lose its worker before that
@@ -26,8 +25,8 @@
 ##  its final table (save_results()). Returns the progress table.
 ## =====================================================================
 run_plans <- function(..., seed = 0, workers, budget, cores_per_batch = 1,
-                      datasets_needed = by_square_root, extra = NULL, max_failed = 5,
-                      max_lost = 3, retry_failed = FALSE, first_round_only = FALSE) {
+                      extra = NULL, max_failed = 5, max_lost = 3, retry_failed = FALSE,
+                      first_round_only = FALSE) {
   if (!is.numeric(seed) || length(seed) != 1 || !(seed %% 1 == 0) %in% TRUE) {
     stop("`seed` must be one whole number", call. = FALSE)
   }
@@ -45,8 +44,7 @@ run_plans <- function(..., seed = 0, workers, budget, cores_per_batch = 1,
   run$running <- list() # batches at a worker
   run$cores_per_batch <- cores_per_batch
   run$settings <- list(
-    datasets_needed = datasets_needed, max_failed = max_failed, max_lost = max_lost,
-    first_round_only = first_round_only
+    max_failed = max_failed, max_lost = max_lost, first_round_only = first_round_only
   )
 
   check_code(run, extra)
@@ -161,15 +159,18 @@ next_step <- function(run, group) {
     run$queue <- c(run$queue, batches)
     return(invisible())
   }
-  if (tasks[[1]]$row$stop == "count") return(finish(run, group))
+  if (tasks[[1]]$row$precision_measure == "none") return(finish(run, group))
 
   now <- tryCatch(measure(run, tasks), error = identity)
   if (inherits(now, "error")) return(set_aside(run, group, rlang::cnd_message(now)))
-  run$status[[group]][c("mcse", "target")] <- now[c("mcse", "target")]
-  if (now$mcse <= now$target) return(finish(run, group))
+  run$status[[group]][c("precision", "target")] <- now[c("precision", "target")]
+  if (now$precision <= now$target) return(finish(run, group))
 
+  rule <- sample_size_rule(
+    run$studies[[dirname(tasks[[1]]$folder)]]$functions, tasks[[1]]$row$sample_size_rule
+  )
   wanted <- tryCatch(
-    vapply(tasks, function(task) more_datasets(task, now, run$settings$datasets_needed), 1),
+    vapply(tasks, function(task) more_datasets(task, now, rule), 1),
     error = identity
   )
   if (inherits(wanted, "error")) return(set_aside(run, group, rlang::cnd_message(wanted)))
@@ -182,39 +183,36 @@ next_step <- function(run, group) {
   }
 }
 
-## How precise a group is now: the study's function, named in the plan's `stop`,
-## gets every row so far. It returns the MCSE of each quantity, with the plan's
-## `target`, or a data frame with columns `mcse` and `target`. The quantity
-## furthest from its target counts.
+## How precise a group is now: the study's function, named in the plan's
+## `precision_measure`, gets every row so far. It returns a number per quantity,
+## smaller when more precise (such as an MCSE), to compare with the plan's
+## `precision_target`; or a data frame with columns `precision` and `target`. The
+## quantity furthest from its target counts.
 measure <- function(run, tasks) {
   study <- run$studies[[dirname(tasks[[1]]$folder)]]
-  name <- tasks[[1]]$row$stop
+  name <- tasks[[1]]$row$precision_measure
   rows <- dplyr::bind_rows(lapply(tasks, rows_of))
   now <- withr::with_seed(
     seeds_of(run$seed, study$name, tasks[[1]]$group, 0), study$functions[[name]](rows)
   )
   if (!is.data.frame(now)) {
-    targets <- unlist(lapply(tasks, function(task) task$row$target))
-    now <- list(mcse = now, target = if (length(targets) > 0) min(targets))
+    targets <- unlist(lapply(tasks, function(task) task$row[["precision_target"]]))
+    now <- list(precision = now, target = if (length(targets) > 0) min(targets))
   }
-  numbers <- c(now$mcse, now$target)
-  if (length(now$mcse) == 0 || length(now$target) == 0 || !is.numeric(numbers) ||
+  numbers <- c(now$precision, now$target)
+  if (length(now$precision) == 0 || length(now$target) == 0 || !is.numeric(numbers) ||
         !all(is.finite(numbers)) || any(now$target <= 0)) {
-    stop(name, "() gave no usable MCSE, or there is no target", call. = FALSE)
+    stop(name, "() gave no usable precision, or there is no target", call. = FALSE)
   }
-  now <- data.frame(mcse = now$mcse, target = now$target)
-  now[which.max(now$mcse / now$target), ]
+  now <- data.frame(precision = now$precision, target = now$target)
+  now[which.max(now$precision / now$target), ]
 }
 
-## An MCSE is SD / sqrt(datasets), and the SD stays about the same: half the MCSE
-## takes four times the datasets
-by_square_root <- function(mcse, target, datasets) datasets * (mcse / target)^2
-
 ## What a task is asked for next: in whole batches, and at least one more
-more_datasets <- function(task, now, datasets_needed) {
-  lacking <- datasets_needed(now$mcse, now$target, task$wanted) - task$wanted
+more_datasets <- function(task, now, rule) {
+  lacking <- rule(now$precision, now$target, task$wanted) - task$wanted
   if (!is.numeric(lacking) || length(lacking) != 1 || !is.finite(lacking)) {
-    stop("datasets_needed() did not give one number", call. = FALSE)
+    stop(task$row$sample_size_rule, "() did not give one number", call. = FALSE)
   }
   task$wanted + task$batch * max(1, ceiling(lacking / task$batch))
 }
@@ -320,9 +318,10 @@ progress_of <- function(run) {
     status <- run$status[[task$group]]
     data.frame(
       study = task$study, task = task$name, group = sub("^[^/]*/", "", task$group),
-      stop = task$row$stop, status = status$state, asked_for = task$wanted,
+      precision_measure = task$row$precision_measure, status = status$state,
+      asked_for = task$wanted,
       still_needed = length(datasets_missing(task)), failed = length(failed_datasets(task)),
-      mcse = status$mcse %||% NA, target = status$target %||% NA,
+      precision = status$precision %||% NA, precision_target = status$target %||% NA,
       core_hours = in_hours(run, sum(task$datasets$seconds))
     )
   })

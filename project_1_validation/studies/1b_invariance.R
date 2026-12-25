@@ -124,7 +124,7 @@ mean_changes <- function(changes) {
     mutate(distance_in_mcse = (estimate - expected) / mcse)
 }
 
-## How precise is each mean change now? (`stop` in the plan)
+## How precise is each mean change now? (`precision_measure` in the plan)
 mcse <- function(rows) mean_changes(changes_of(rows))$mcse
 
 summarise_study <- function(rows, bridge_shortfall = 1) {

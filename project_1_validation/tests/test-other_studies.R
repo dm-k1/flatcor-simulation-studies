@@ -19,13 +19,32 @@ test_that("every plan's data function gives data of the row's size", {
   }
 })
 
-test_that("1a: more runs of a row make its percentiles more precise", {
+test_that("1a: the gap is the largest one between the distributions, next to chance's", {
   study <- open_plan("1a_prior_sampling")$study
-  run <- function(seed) withr::with_seed(seed, matrix(runif(1000), 250))
-  rows <- tibble::tibble(variable = "R-squared", draws = lapply(1:4, run))
-  expect_length(study$mcse_of_percentiles(rows), 5)
-  ratio <- max(study$mcse_of_percentiles(rows)) / max(study$mcse_of_percentiles(rows[1, ]))
-  expect_equal(ratio, 1 / 2, tolerance = 0.2)
+  x <- withr::with_seed(1, matrix(runif(40000), ncol = 40))
+  check <- tibble::tibble(expected = "beta")
+  expected <- study$expected_of(list(expected = "beta", a = 1))
+  fair <- study$compare(x, expected, check)$gaps
+  expect_lt(fair$gap, fair$chance_gap)
+  shifted <- study$compare(x * 0.97, expected, check)$gaps
+  expect_equal(shifted$gap, 0.03, tolerance = 0.2)
+  expect_gt(shifted$gap, shifted$chance_gap)
+})
+
+test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with more runs", {
+  study <- open_plan("1a_prior_sampling")$study
+  expect_equal(study$gap_by_chance(26569, "beta"), 0.01)
+  expect_equal(study$gap_by_chance(26569, "uniform"), 0.01)
+  expect_gt(study$gap_by_chance(26569, "recipe"), 0.01)
+  expect_equal(study$gap_by_chance(30636, "recipe"), 0.01, tolerance = 1e-4)
+
+  run <- function(seed) withr::with_seed(seed, matrix(runif(4000), 1000))
+  rows <- tibble::tibble(variable = "R-squared", expected = "beta", draws = lapply(1:4, run))
+  expect_equal(unname(study$chance_gap(rows)), 1.63 / sqrt(16000), tolerance = 0.05)
+  # the rule does not look at whether the draws are right
+  wrong <- rows
+  wrong$draws <- lapply(rows$draws, function(x) x / 2)
+  expect_equal(study$chance_gap(wrong), study$chance_gap(rows))
 })
 
 test_that("1a: every prior has the same checks, with the right expected distribution", {
@@ -59,7 +78,7 @@ test_that("2b: each measure has its own target", {
   rows <- expand.grid(dataset = 1:20, method = study$methods, stringsAsFactors = FALSE)
   rows <- cbind(
     rows, k = 2, n = 50, rho = 0, others = "sparse", slope_x1 = 0.2,
-    target_bias = 1, target_coverage = 2, target_prediction = 3
+    precision_target_bias = 1, precision_target_coverage = 2, precision_target_prediction = 3
   )
   rows$estimate <- 0.2 + rows$dataset / 100
   rows$lower <- 0
@@ -67,12 +86,12 @@ test_that("2b: each measure has its own target", {
   rows$prediction_error <- ifelse(rows$method == "OLS", 2, 1) * rows$dataset
   now <- study$mcse(rows)
   expect_equal(as.vector(table(now$target)), c(7, 7, 6))
-  expect_true(all(now$mcse[now$target == 2] > 0)) # full coverage has an MCSE too
+  expect_true(all(now$precision[now$target == 2] > 0)) # full coverage has an MCSE too
   table <- study$summarise_study(transform(rows, divergent = 0))$estimates
   # a dataset that one method could not fit is left out of the comparison
   fewer <- rows[!(rows$method == "OLS" & rows$dataset == 3), ]
   ratios <- study$mcse(transform(fewer, prediction_error = prediction_error + dataset))
-  expect_true(all(is.finite(ratios$mcse)))
+  expect_true(all(is.finite(ratios$precision)))
   expect_equal(table$estimate[table$quantity == "prediction error / OLS"], rep(0.5, 6))
 })
 
