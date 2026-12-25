@@ -1,12 +1,20 @@
 failing <- function(when) {
-  sub("analyse <- function(data, design, dataset) ", paste0(
-    "analyse <- function(data, design, dataset) if (", when, ") stop('no fit') else "
-  ), fake_code, fixed = TRUE)
+  sub(
+    "analyse <- function(data, design, dataset) ",
+    paste0(
+      "analyse <- function(data, design, dataset) if (",
+      when,
+      ") stop('no fit') else "
+    ),
+    fake_code,
+    fixed = TRUE
+  )
 }
 
 test_that("failed datasets do not count: others take their place, and the error is saved", {
   plan <- fake_project(
-    "n,precision_measure,first,batch\n1,none,6,3", failing("dataset %in% c(2, 7)")
+    "n,precision_measure,first,batch\n1,none,6,3",
+    failing("dataset %in% c(2, 7)")
   )
   progress <- quiet_run(plan)
   expect_identical(progress$status, "done")
@@ -16,11 +24,14 @@ test_that("failed datasets do not count: others take their place, and the error 
 })
 
 test_that("a task is not measured before it has its first number of successful datasets", {
-  code <- paste(failing("dataset <= 2"), "
+  code <- paste(
+    failing("dataset <= 2"),
+    "
     mcse <- function(rows) {
       stopifnot(nrow(rows) >= 10)
       0
-    }")
+    }"
+  )
   progress <- quiet_run(fake_project(code = code))
   expect_identical(progress$status, c("done", "done"))
   expect_equal(progress$asked_for, c(10, 10))
@@ -28,7 +39,8 @@ test_that("a task is not measured before it has its first number of successful d
 
 test_that("a task with too many failures is set aside and the others go on", {
   plan <- fake_project(
-    "n,precision_measure,first,batch\n1,none,20,2\n2,none,4,2", failing("design$n == 1")
+    "n,precision_measure,first,batch\n1,none,20,2\n2,none,4,2",
+    failing("design$n == 1")
   )
   progress <- quiet_run(plan, max_failed = 3)
   expect_match(progress$status[1], "set aside: too many")
@@ -52,9 +64,14 @@ test_that("failed datasets are run again only when asked", {
 })
 
 test_that("results that do not fit in one table are saved, and only their group is set aside", {
-  code <- sub("value = data", paste(
-    "value = if (design$n == 1 && dataset == 3) 'text' else data"
-  ), fake_code, fixed = TRUE)
+  code <- sub(
+    "value = data",
+    paste(
+      "value = if (design$n == 1 && dataset == 3) 'text' else data"
+    ),
+    fake_code,
+    fixed = TRUE
+  )
   plan <- fake_project(code = code)
   progress <- quiet_run(plan)
   expect_match(progress$status[1], "set aside: .*combine")
@@ -76,8 +93,14 @@ test_that("a task whose folder was deleted starts again from its first datasets"
   quiet_run(plan)
   folder <- file.path(project_of(plan), "batches", "fake")
   unlink(file.path(folder, c("number_n1", "number_n2")), recursive = TRUE)
-  write_code(project_of(plan), paste(fake_code, "
-    mcse <- function(rows) 0"))
+  write_code(
+    project_of(plan),
+    paste(
+      fake_code,
+      "
+    mcse <- function(rows) 0"
+    )
+  )
   expect_equal(quiet_run(plan)$asked_for, c(10, 10))
 })
 
@@ -91,7 +114,8 @@ test_that("a measuring function that fails or gives no MCSE never counts as done
   expect_match(status_with("NULL"), "no usable precision")
   expect_match(status_with("data.frame(precision = 1)"), "no usable precision")
   expect_match(
-    status_with("0.1", "n,precision_measure,first,batch\n1,mcse,2,2"), "there is no target"
+    status_with("0.1", "n,precision_measure,first,batch\n1,mcse,2,2"),
+    "there is no target"
   )
 })
 

@@ -18,15 +18,11 @@ cache/
 
 # OS / editors
 .DS_Store
-.vscode/
 
 # Stray R graphics output
 Rplots.pdf
 
-# The targets store (results of the pipeline, re-created by tar_make())
-_targets/
-
-# Per-dataset detail files: too big for git, attached to a release instead
+# Detail files of the v2 run: too big for git, attached to its release
 # (project_1_validation/results/per_dataset/README.md)
 project_1_validation/results/per_dataset/*_variables*.csv.gz
 project_1_validation/results/per_dataset/*_chains*.csv.gz

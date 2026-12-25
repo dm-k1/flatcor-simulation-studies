@@ -27,9 +27,14 @@ recipe_size <- 200000 # draws
 ## Only the predictors matter, and every run has the same ones, with the same
 ## correlation between every pair. The model ignores the outcome.
 prior_only <- function(design, dataset) {
-  with_seed_of("data", design[c("k", "n", "correlation")], code = list(
-    x = correlated_predictors(design$n, design$k, design$correlation), y = rnorm(design$n)
-  ))
+  with_seed_of(
+    "data",
+    design[c("k", "n", "correlation")],
+    code = list(
+      x = correlated_predictors(design$n, design$k, design$correlation),
+      y = rnorm(design$n)
+    )
+  )
 }
 
 
@@ -40,23 +45,39 @@ prior_only <- function(design, dataset) {
 analyse <- function(data, design, dataset) {
   seed <- seed_of("fit", design, dataset)
   fit <- clean_fit(flatcor_brm(
-    reformulate(colnames(data$x), response = "y"), data.frame(y = data$y, data$x),
-    prior = design$method, other_priors = proper_priors(), sample_prior = "only",
-    backend = "cmdstanr", chains = 4, cores = 4, warmup = 1000, iter = 3500,
-    control = list(adapt_delta = 0.8), seed = seed, refresh = 0, silent = 2, sig_figs = 18
+    reformulate(colnames(data$x), response = "y"),
+    data.frame(y = data$y, data$x),
+    prior = design$method,
+    other_priors = proper_priors(),
+    sample_prior = "only",
+    backend = "cmdstanr",
+    chains = 4,
+    cores = 4,
+    warmup = 1000,
+    iter = 3500,
+    control = list(adapt_delta = 0.8),
+    seed = seed,
+    refresh = 0,
+    silent = 2,
+    sig_figs = 18
   ))
 
   all <- unclass(posterior::as_draws_matrix(all_draws_of(fit)))
-  values <- switch(design$quantity,
+  values <- switch(
+    design$quantity,
     R_squared = all[, "R_squared", drop = FALSE],
     partial_correlations = partial_correlations(
-      all[, paste0("b_", colnames(data$x))] / all[, "sigma"], covariance_of(data$x)
+      all[, paste0("b_", colnames(data$x))] / all[, "sigma"],
+      covariance_of(data$x)
     )
   )
   draws <- lapply(colnames(values), function(variable) matrix(values[, variable], ncol = 4))
   tibble(
-    seed, variable = colnames(values), ess = vapply(draws, effective_draws, 1),
-    divergent = divergent_transitions(fit), draws
+    seed,
+    variable = colnames(values),
+    ess = vapply(draws, effective_draws, 1),
+    divergent = divergent_transitions(fit),
+    draws
   )
 }
 
@@ -78,9 +99,13 @@ covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 ## variable (`precision_measure` in the plan). It depends only on the number of draws,
 ## not on whether they follow the prior.
 chance_gap <- function(rows) {
-  vapply(split(rows$draws, rows$variable), function(runs) {
-    gap_by_chance(effective_draws(do.call(cbind, runs)), rows$distribution[1])
-  }, numeric(1))
+  vapply(
+    split(rows$draws, rows$variable),
+    function(runs) {
+      gap_by_chance(effective_draws(do.call(cbind, runs)), rows$distribution[1])
+    },
+    numeric(1)
+  )
 }
 
 ## Stan's draws are related to each other, and how much that matters differs along the
@@ -104,8 +129,11 @@ summarise_study <- function(rows) {
     group_modify(function(rows, check) {
       x <- do.call(cbind, rows$draws)
       tibble(
-        runs = nrow(rows), divergent = sum(rows$divergent), ess = effective_draws(x),
-        gap = largest_gap(x, check), chance_gap = gap_by_chance(ess, check$distribution)
+        runs = nrow(rows),
+        divergent = sum(rows$divergent),
+        ess = effective_draws(x),
+        gap = largest_gap(x, check),
+        chance_gap = gap_by_chance(ess, check$distribution)
       )
     }) |>
     ungroup()
@@ -115,7 +143,8 @@ summarise_study <- function(rows) {
 ## The largest gap between the cumulative distribution of the draws and the one they
 ## should follow (the KS distance)
 largest_gap <- function(x, check) {
-  test <- suppressWarnings(switch(check$distribution,
+  test <- suppressWarnings(switch(
+    check$distribution,
     beta = ks.test(x, "pbeta", check$beta_a, 1),
     uniform = ks.test(x, "punif", -1, 1),
     share_of_beta = ks.test(x, share_of_beta(check$beta_a, check$k)),
@@ -133,9 +162,13 @@ share_of_beta <- function(a, k) {
   r_squared <- qbeta((seq_len(20000) - 0.5) / 20000, a, 1)
   noise_to_signal <- (1 - r_squared) / r_squared
   at <- sin(seq(0, pi / 2, length.out = 1000))^2
-  below <- vapply(at, function(r) {
-    mean(pbeta(pmin(r^2 / (1 - r^2) * noise_to_signal, 1), 0.5, (k - 1) / 2))
-  }, numeric(1))
+  below <- vapply(
+    at,
+    function(r) {
+      mean(pbeta(pmin(r^2 / (1 - r^2) * noise_to_signal, 1), 0.5, (k - 1) / 2))
+    },
+    numeric(1)
+  )
   approxfun(c(-rev(at), at[-1]), c(1 - rev(below), 1 + below[-1]) / 2)
 }
 

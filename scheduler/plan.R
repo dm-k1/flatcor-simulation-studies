@@ -16,46 +16,71 @@
 ## are doubles, because a study may make its seeds from these values.
 read_plan <- function(file) {
   plan <- utils::read.csv(
-    file, colClasses = "character", na.strings = "", strip.white = TRUE, check.names = FALSE
+    file,
+    colClasses = "character",
+    na.strings = "",
+    strip.white = TRUE,
+    check.names = FALSE
   )
   plan[] <- lapply(plan, function(column) {
-    if (all(is.na(column))) return(NA) # fits with text and with numbers
+    # NA alone fits with text and with numbers
+    if (all(is.na(column))) {
+      return(NA)
+    }
     number <- suppressWarnings(as.numeric(column))
     if (any(is.na(number) & !is.na(column))) column else number
   })
   check_plan(plan, file)
   plan$task <- vapply(seq_len(nrow(plan)), function(i) task_name(design_of(plan, i)), "")
   same <- duplicated(tolower(plan$task))
-  if (any(same)) stop(file, ": two rows have the same design: ", toString(plan$task[same]))
+  if (any(same)) {
+    stop(file, ": two rows have the same design: ", toString(plan$task[same]))
+  }
   plan
 }
 
 ## The columns on how much to run: the same in every plan, blank where not used. After
 ## them a study may have its own, which only its own functions use.
 how_much <- c(
-  "precision_measure", "precision_target", "sample_size_rule", "first", "batch",
+  "precision_measure",
+  "precision_target",
+  "sample_size_rule",
+  "first",
+  "batch",
   "measured_together"
 )
 
 check_plan <- function(plan, file) {
   wrong <- function(...) stop(file, ": ", ..., call. = FALSE)
   start <- match("precision_measure", names(plan))
-  if (names(plan)[1] != "data") wrong("the first column must be `data`")
+  if (names(plan)[1] != "data") {
+    wrong("the first column must be `data`")
+  }
   if (!identical(names(plan)[start + seq_along(how_much) - 1], how_much)) {
     wrong("after the design, the columns must be ", toString(how_much), ", in this order")
   }
-  if (nrow(plan) == 0) wrong("has no rows")
-  if ("task" %in% names(plan)) wrong("a column cannot be called `task`")
+  if (nrow(plan) == 0) {
+    wrong("has no rows")
+  }
+  if ("task" %in% names(plan)) {
+    wrong("a column cannot be called `task`")
+  }
   if (anyNA(plan[c("data", "precision_measure")])) {
     wrong("`data` or `precision_measure` is blank in some rows")
   }
   if (any((plan$precision_measure == "none") != is.na(plan$sample_size_rule))) {
     wrong("`sample_size_rule` must be blank where `precision_measure` is none, and only there")
   }
-  whole <- vapply(plan[c("first", "batch")], function(x) {
-    is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
-  }, NA)
-  if (!all(whole)) wrong("`first` and `batch` must be whole numbers, 1 or more")
+  whole <- vapply(
+    plan[c("first", "batch")],
+    function(x) {
+      is.numeric(x) && all(x >= 1 & x %% 1 == 0) %in% TRUE
+    },
+    NA
+  )
+  if (!all(whole)) {
+    wrong("`first` and `batch` must be whole numbers, 1 or more")
+  }
   how <- unique(plan[c("measured_together", "precision_measure", "sample_size_rule")])
   if (anyDuplicated(how$measured_together[!is.na(how$measured_together)])) {
     wrong("tasks measured together need the same `precision_measure` and `sample_size_rule`")
@@ -71,9 +96,17 @@ design_of <- function(plan, i) {
 
 ## flat_r_k3_n60: text as it is, numbers after their column's name
 task_name <- function(design) {
-  parts <- Map(function(name, value) {
-    if (is.character(value)) value else paste0(name, format(value, digits = 15, scientific = FALSE))
-  }, names(design), design)
+  parts <- Map(
+    function(name, value) {
+      if (is.character(value)) {
+        value
+      } else {
+        paste0(name, format(value, digits = 15, scientific = FALSE))
+      }
+    },
+    names(design),
+    design
+  )
   gsub("[^A-Za-z0-9._-]+", "-", paste(parts, collapse = "_"))
 }
 
@@ -92,8 +125,16 @@ load_study <- function(plan_file, seed = 0) {
   }
   for (name in unique(stats::na.omit(plan$sample_size_rule))) {
     if (!is.function(sample_size_rule(functions, name))) {
-      stop("The sample size rule ", name, "() is not in ", file, " and not one of the ",
-           "scheduler's: ", toString(names(sample_size_rules)), call. = FALSE)
+      stop(
+        "The sample size rule ",
+        name,
+        "() is not in ",
+        file,
+        " and not one of the ",
+        "scheduler's: ",
+        toString(names(sample_size_rules)),
+        call. = FALSE
+      )
     }
   }
   functions
@@ -112,7 +153,9 @@ sample_size_rule <- function(functions, name) functions[[name]] %||% sample_size
 
 ## A study by its name, such as "1b_invariance", or by its plan file
 plan_file_of <- function(study) {
-  if (file.exists(study)) return(study)
+  if (file.exists(study)) {
+    return(study)
+  }
   files <- Sys.glob(file.path("*", "plan", paste0(study, ".csv")))
   if (length(files) != 1) {
     stop(length(files), " plans are called ", study, "; give the plan file", call. = FALSE)

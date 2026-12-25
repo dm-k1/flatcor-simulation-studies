@@ -52,8 +52,11 @@ analyse <- function(data, design, dataset) {
     seed <- seed_of(paste("fit, run", run), design, dataset)
     bind_cols(
       tibble(
-        seed, run, without_x1 = data$without_x1,
-        true_r_squared = data$r_squared, true_x1 = data$slopes[[1]]
+        seed,
+        run,
+        without_x1 = data$without_x1,
+        true_r_squared = data$r_squared,
+        true_x1 = data$slopes[[1]]
       ),
       bayes_factor_of(with, without, frame, design$method, seed)
     )
@@ -107,8 +110,11 @@ calibration <- function(rows) {
   line <- suppressWarnings(glm(without_x1 ~ I(-log_bf), family = binomial, data = rows))
   slope <- summary(line)$coefficients[2, ]
   tibble(
-    datasets = nrow(rows), divergent = sum(rows$divergent), largest_error = max(rows$error),
-    quantity = c("mean probability without x1", "calibration slope"), expected = c(0.5, 1),
+    datasets = nrow(rows),
+    divergent = sum(rows$divergent),
+    largest_error = max(rows$error),
+    quantity = c("mean probability without x1", "calibration slope"),
+    expected = c(0.5, 1),
     estimate = c(mean(probability), slope[["Estimate"]]),
     mcse = c(mcse_of_mean(probability), slope[["Std. Error"]])
   )
@@ -120,8 +126,11 @@ noise <- function(rows) {
   sd_of_log_bf <- sqrt(mean(vapply(split(rows$log_bf, rows$dataset), var, 1)))
   reported_error <- sqrt(mean(rows$error^2))
   tibble(
-    datasets = n_distinct(rows$dataset), divergent = sum(rows$divergent), sd_of_log_bf,
-    relative_mcse_of_sd = mcse_of_spread(rows), reported_error,
+    datasets = n_distinct(rows$dataset),
+    divergent = sum(rows$divergent),
+    sd_of_log_bf,
+    relative_mcse_of_sd = mcse_of_spread(rows),
+    reported_error,
     times_reported = sd_of_log_bf / reported_error
   )
 }

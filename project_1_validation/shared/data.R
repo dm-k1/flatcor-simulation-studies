@@ -12,7 +12,9 @@ correlated_predictors <- function(n, k, correlation, centred = FALSE) {
   diag(population) <- 1
 
   predictors <- matrix(rnorm(n * k), n) %*% chol(population)
-  if (centred) predictors <- sweep(predictors, 2, colMeans(predictors))
+  if (centred) {
+    predictors <- sweep(predictors, 2, colMeans(predictors))
+  }
   colnames(predictors) <- paste0("x", seq_len(k))
   predictors
 }
@@ -25,11 +27,20 @@ correlated_predictors <- function(n, k, correlation, centred = FALSE) {
 data_from_prior <- function(design, dataset, without_x1 = FALSE, draw_intercept_and_sd = FALSE) {
   n <- design$n
   k <- design$k
-  shared <- with_seed_of("data", without(design, "method"), dataset, code = list(
-    x = correlated_predictors(n, k, 0.3, centred = TRUE), noise = rnorm(n),
-    intercept = rnorm(1, 0, 10), noise_sd = rlnorm(1, 0, 1)
-  ))
-  if (!draw_intercept_and_sd) shared[c("intercept", "noise_sd")] <- c(0, 1)
+  shared <- with_seed_of(
+    "data",
+    without(design, "method"),
+    dataset,
+    code = list(
+      x = correlated_predictors(n, k, 0.3, centred = TRUE),
+      noise = rnorm(n),
+      intercept = rnorm(1, 0, 10),
+      noise_sd = rlnorm(1, 0, 1)
+    )
+  )
+  if (!draw_intercept_and_sd) {
+    shared[c("intercept", "noise_sd")] <- c(0, 1)
+  }
   covariance <- crossprod(shared$x) / n
 
   in_noise_units <- with_seed_of("coefficients", design, dataset, code = {
@@ -44,7 +55,9 @@ data_from_prior <- function(design, dataset, without_x1 = FALSE, draw_intercept_
   list(
     x = shared$x,
     y = shared$intercept + drop(shared$x %*% slopes) + shared$noise_sd * shared$noise,
-    slopes = slopes, intercept = shared$intercept, noise_sd = shared$noise_sd,
+    slopes = slopes,
+    intercept = shared$intercept,
+    noise_sd = shared$noise_sd,
     r_squared = f_squared / (1 + f_squared)
   )
 }

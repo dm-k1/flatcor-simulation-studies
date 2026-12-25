@@ -25,8 +25,10 @@ test_that("1a: the gap is the largest one between the distributions, next to cha
   check <- list(distribution = "beta", beta_a = 1)
   expect_lt(study$largest_gap(x, check), study$gap_by_chance(40000, "beta"))
   expect_equal(study$largest_gap(x * 0.97, check), 0.03, tolerance = 0.2)
-  expect_equal(study$largest_gap(2 * x - 1, list(distribution = "uniform")),
-               study$largest_gap(x, check))
+  expect_equal(
+    study$largest_gap(2 * x - 1, list(distribution = "uniform")),
+    study$largest_gap(x, check)
+  )
 })
 
 test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with more runs", {
@@ -107,7 +109,13 @@ test_that("2a: evenly spread ranks are as expected, and stop at about 523 datase
   study <- open_plan("2a_posterior")$study
   table <- function(rank) {
     study$summarise_study(data.frame(
-      method = "flat_r", k = 3, n = 50, variable = "sigma", rank, divergent = 0, ess = 500
+      method = "flat_r",
+      k = 3,
+      n = 50,
+      variable = "sigma",
+      rank,
+      divergent = 0,
+      ess = 500
     ))$ranks
   }
   even <- table(rep(0:99, 5))
@@ -128,14 +136,24 @@ test_that("2a: evenly spread ranks are as expected, and stop at about 523 datase
 test_that("2b: every method is compared with OLS on the same datasets", {
   study <- open_plan("2b_estimation")$study
   rows <- expand.grid(
-    slope = c("x1", "x2"), dataset = 1:20, method = study$methods, stringsAsFactors = FALSE
+    slope = c("x1", "x2"),
+    dataset = 1:20,
+    method = study$methods,
+    stringsAsFactors = FALSE
   )
   half <- ifelse(rows$method == "OLS", 0.4, 0.1) * rows$dataset / 10 # half an interval's width
   rows <- transform(
     rows,
-    k = 2, n = 50, correlation = 0, others = "sparse", truth = 0.2, estimate = 0.3,
-    lower = 0.2 - half, upper = 0.2 + half,
-    prediction_error = ifelse(method == "OLS", 2, 1) * dataset, divergent = 1
+    k = 2,
+    n = 50,
+    correlation = 0,
+    others = "sparse",
+    truth = 0.2,
+    estimate = 0.3,
+    lower = 0.2 - half,
+    upper = 0.2 + half,
+    prediction_error = ifelse(method == "OLS", 2, 1) * dataset,
+    divergent = 1
   )
   table <- study$summarise_study(rows)$estimates
   of <- function(quantity) table$estimate[startsWith(table$quantity, quantity)]
@@ -207,11 +225,14 @@ test_that("3a: half the datasets of part A lack x1, and the spread is that of th
   expect_equal(c(noise$datasets, noise$sd_of_log_bf, noise$times_reported), c(50, sd(1:5), 2))
   expect_equal(study$mcse_of_spread(rows), 0)
   # noise that differs between datasets: the MCSE is the spread over many simulations
-  many <- withr::with_seed(1, replicate(1000, {
-    sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
-    rows <- data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
-    c(sqrt(mean(tapply(rows$log_bf, rows$dataset, var))), study$mcse_of_spread(rows))
-  }))
+  many <- withr::with_seed(
+    1,
+    replicate(1000, {
+      sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
+      rows <- data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
+      c(sqrt(mean(tapply(rows$log_bf, rows$dataset, var))), study$mcse_of_spread(rows))
+    })
+  )
   expect_equal(mean(many[2, ]), sd(many[1, ]) / mean(many[1, ]), tolerance = 0.1)
 })
 
@@ -249,7 +270,8 @@ test_that("a seed depends on the master seed, its use, the design and the datase
   seed <- study$seed_of("fit", design, 1)
   expect_identical(study$seed_of("fit", design[1:2], 1), seed) # blanks do not count
   others <- c(
-    study$seed_of("data", design, 1), study$seed_of("fit", design, 2),
+    study$seed_of("data", design, 1),
+    study$seed_of("fit", design, 2),
     study$seed_of("fit", list(method = "flat_r", n = 61), 1),
     study$seed_of("fit", study$without(design, "method"), 1)
   )
@@ -273,7 +295,12 @@ test_that("every method gets the same data, and only priors' own effects differ"
   # another R-squared, the same predictors
   study <- open_plan("3b_default_criteria")$study
   design <- list(
-    data = "set_r_squared", method = "flat_r", k = 3, n = 20, k_small = 0, item = "3b.2"
+    data = "set_r_squared",
+    method = "flat_r",
+    k = 3,
+    n = 20,
+    k_small = 0,
+    item = "3b.2"
   )
   x <- function(r_squared) study$set_r_squared(c(design, r_squared = r_squared), 1)$x
   expect_identical(x(0.9), x(0.99))

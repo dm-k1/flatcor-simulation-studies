@@ -36,7 +36,12 @@ stan_code_now <- function() {
   data <- data.frame(y = c(1, 2, 4, 3), x1 = c(1, 3, 2, 5))
   code <- function(formula, prior, other_priors) {
     as.character(brms::stancode(flatcor::flatcor_brm(
-      formula, data, prior = prior, other_priors = other_priors, backend = "cmdstanr", empty = TRUE
+      formula,
+      data,
+      prior = prior,
+      other_priors = other_priors,
+      backend = "cmdstanr",
+      empty = TRUE
     )))
   }
   priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared")

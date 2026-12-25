@@ -12,7 +12,9 @@ fake_plan <- "n,precision_measure,first,batch,precision_target\n1,mcse,10,5,0.2\
 
 fake_project <- function(plan = fake_plan, code = fake_code, name = "fake", ...) {
   folder <- tempfile("project-")
-  for (part in c("plan", "studies")) dir.create(file.path(folder, part), recursive = TRUE)
+  for (part in c("plan", "studies")) {
+    dir.create(file.path(folder, part), recursive = TRUE)
+  }
   write_code(folder, code, name)
   write_plan(folder, plan, name, ...)
 }
@@ -27,14 +29,20 @@ write_code <- function(folder, code, name = "fake") {
 write_plan <- function(folder, plan, name = "fake", complete = TRUE) {
   file <- file.path(folder, "plan", paste0(name, ".csv"))
   writeLines(plan, file)
-  if (!complete) return(file)
+  if (!complete) {
+    return(file)
+  }
   plan <- utils::read.csv(file, colClasses = "character", check.names = FALSE)
   none <- plan$precision_measure == "none"
   added <- list(
-    data = "number", sample_size_rule = ifelse(none, "", "square_root"),
-    precision_target = "", measured_together = ""
+    data = "number",
+    sample_size_rule = ifelse(none, "", "square_root"),
+    precision_target = "",
+    measured_together = ""
   )
-  for (column in setdiff(names(added), names(plan))) plan[[column]] <- added[[column]]
+  for (column in setdiff(names(added), names(plan))) {
+    plan[[column]] <- added[[column]]
+  }
   design <- setdiff(names(plan), c("data", how_much))
   utils::write.csv(plan[c("data", design, how_much)], file, row.names = FALSE, quote = FALSE)
   file
@@ -53,6 +61,8 @@ saved_files <- function(plan) {
 ## The content of every saved file, to see that nothing was touched
 snapshot <- function(plan) {
   tools::md5sum(list.files(
-    file.path(project_of(plan), "batches"), recursive = TRUE, full.names = TRUE
+    file.path(project_of(plan), "batches"),
+    recursive = TRUE,
+    full.names = TRUE
   ))
 }

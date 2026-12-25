@@ -33,7 +33,9 @@ clean_fit <- function(fit) {
 ## On Linux every model loads CmdStan's TBB library when it starts, and a compile
 ## can rebuild that file under a running model. The workers get a copy.
 use_own_tbb <- function() {
-  if (Sys.info()[["sysname"]] != "Linux") return(invisible())
+  if (Sys.info()[["sysname"]] != "Linux") {
+    return(invisible())
+  }
   copy <- file.path(getwd(), "cache", "tbb")
   dir.create(copy, recursive = TRUE, showWarnings = FALSE)
   tbb <- file.path(cmdstanr::cmdstan_path(), "stan", "lib", "stan_math", "lib", "tbb")
@@ -63,7 +65,9 @@ r_squared_of <- function(slopes, sigma, covariance) {
 ## R-squared of each draw of a fit (NULL without predictors)
 r_squared_draws <- function(fit) {
   predictors <- brms::standata(fit)$X[, -1, drop = FALSE] # without the intercept
-  if (ncol(predictors) == 0) return(NULL)
+  if (ncol(predictors) == 0) {
+    return(NULL)
+  }
   draws <- posterior::as_draws_matrix(fit)
   slopes <- unclass(draws)[, paste0("b_", colnames(predictors)), drop = FALSE]
   centred <- scale(predictors, scale = FALSE)
@@ -74,10 +78,15 @@ r_squared_draws <- function(fit) {
 all_draws_of <- function(fit) {
   draws <- posterior::as_draws_array(fit)
   r_squared <- r_squared_draws(fit)
-  if (is.null(r_squared)) return(draws)
-  posterior::bind_draws(draws, posterior::as_draws_array(array(
-    r_squared,
-    dim = c(posterior::niterations(draws), posterior::nchains(draws), 1),
-    dimnames = list(NULL, NULL, "R_squared")
-  )))
+  if (is.null(r_squared)) {
+    return(draws)
+  }
+  posterior::bind_draws(
+    draws,
+    posterior::as_draws_array(array(
+      r_squared,
+      dim = c(posterior::niterations(draws), posterior::nchains(draws), 1),
+      dimnames = list(NULL, NULL, "R_squared")
+    ))
+  )
 }
