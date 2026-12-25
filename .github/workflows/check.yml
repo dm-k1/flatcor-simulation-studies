@@ -1,21 +1,20 @@
 # Checks the code on every push, on any branch.
 #
-#   lint        lintr, in the style of .lintr (seconds)
+#   format      the code is formatted with Air (seconds)
+#   lint        lintr, for likely mistakes (seconds)
 #   links       every link in the README and the docs (seconds)
-#   workflows   actionlint on these workflow files, and the scripts in ci/ (seconds)
-#   test        per project folder (project_*/), inside the published image, so
-#               with exactly the packages and CmdStan of the real run:
-#               1. the static check (engine/tests/static_check.R) and the unit
-#                  tests (engine/tests/unit_tests.R), always
-#               2. the dry run or the smoke test, whichever the change needs
-#                  (ci/what_to_test.sh): real fits only when something that
-#                  fits models changed since the last smoke test in this
-#                  commit's history, on whichever branch that ran
+#   workflows   actionlint on these workflow files, and the scripts (seconds)
+#   test        inside the published image, so with exactly the packages and
+#               CmdStan of a real run:
+#               1. the scheduler's tests and each project's own, without fits
+#               2. the smoke test (ci/smoke_test.R): a small run of every study
+#                  with real fits. Not when only text (.md), comments
+#                  (ci/changed_code.R) or editor settings differ from main
 #   ci-ok       passes only when all of them passed. It is the one check the
 #               "Protect main" ruleset requires before a pull request can merge.
 #
-# To run every smoke test in full, as before a real run: Actions > Check >
-# Run workflow, on the branch, with "smoke" ticked.
+# To run the smoke test in any case, as before a real run: Actions > Check >
+# Run workflow, on the branch.
 #
 # On a public repository the runners are free.
 name: Check
@@ -24,11 +23,6 @@ on:
   push:
     branches: ["**"]   # every branch (not tags)
   workflow_dispatch:
-    inputs:
-      smoke:
-        description: The full smoke test of every project
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -40,10 +34,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: posit-dev/setup-air@v1
+      - run: air format . --check
+
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
@@ -58,7 +59,7 @@ jobs:
   links:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       # 403: publishers (such as Wiley) refuse automated requests to links
       # that work in a browser; temporary errors are retried. A file on
       # GitHub is checked as its raw file: GitHub's rendered page of a long
@@ -68,97 +69,76 @@ jobs:
           args: >-
             --no-progress --accept '200..=299,403' --max-retries 3
             --remap 'https://github.com/([^/]+)/([^/]+)/blob/(.*) https://raw.githubusercontent.com/$1/$2/$3'
-            README.md 'engine/**/*.md' 'project_*/**/*.md' cluster/README.md
+            README.md 'scheduler/**/*.md' 'project_*/**/*.md' cluster/README.md
           fail: true
 
   workflows:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: docker://rhysd/actionlint:latest
         with:
           args: -color
 
-  projects:
-    runs-on: ubuntu-latest
-    outputs:
-      list: ${{ steps.list.outputs.list }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: list
-        run: |
-          list=$(for project in project_*/; do echo "${project%/}"; done | jq -Rnc '[inputs]')
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-
   test:
-    needs: projects
     runs-on: ubuntu-latest
     timeout-minutes: 330   # it can wait for an image build, up to 300 minutes
-    strategy:
-      fail-fast: false
-      matrix:
-        project: ${{ fromJSON(needs.projects.outputs.list) }}
     env:
       GH_TOKEN: ${{ github.token }}
       IMAGE: ghcr.io/${{ github.repository_owner }}/flatcor-simulation-studies
-      PROJECT: ${{ matrix.project }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
-          fetch-depth: 0   # to compare with earlier commits
-      - uses: r-lib/actions/setup-r@v2   # for ci/changed_code.R
-      - name: What does this change need?
-        id: needs
-        env:
-          FULL: ${{ inputs.smoke }}
-        run: |
-          if [ "$FULL" = "true" ]; then
-            echo "test=smoke" | tee -a "$GITHUB_OUTPUT"
-          else
-            ci/what_to_test.sh "$PROJECT" | tee -a "$GITHUB_OUTPUT"
-          fi
-      - name: The recordings of the last smoke test
-        if: steps.needs.outputs.recordings != '' && steps.needs.outputs.test != 'none'
-        run: |
-          gh run download ${{ steps.needs.outputs.recordings }} -R "$GITHUB_REPOSITORY" \
-            -n "recordings-$PROJECT" -D "cache/$PROJECT/dry_recordings"
+          fetch-depth: 0   # to compare with main
       # when this push changed the environment, test in the new image
       - name: Wait for an image build of this branch, if one is running
         run: ci/wait_for_image.sh
-      - name: Static check
+      - name: Tests of the scheduler
         run: |
-          docker run --rm -v "$PWD":/project -e PROJECT \
-            "$IMAGE:$(cluster/image_tag.sh)" Rscript engine/tests/static_check.R
-      - name: Unit tests
+          docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
+            Rscript scheduler/tests/run_tests.R
+      - name: Tests of each project
         run: |
-          docker run --rm -v "$PWD":/project -e PROJECT \
-            "$IMAGE:$(cluster/image_tag.sh)" Rscript engine/tests/unit_tests.R
-      - name: Smoke test or dry run
-        id: run
+          for tests in project_*/tests/run_tests.R; do
+            docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
+              Rscript "$tests"
+          done
+      - name: Does the smoke test need to run?
+        id: smoke
         run: |
-          ci/run_tests.sh "$PROJECT" ${{ steps.needs.outputs.test }} "${{ steps.needs.outputs.studies }}"
-          if [ -e cache/smoke_tested ]; then echo "smoke=true" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Keep the recordings, for later dry runs
-        if: steps.run.outputs.smoke == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: recordings-${{ matrix.project }}
-          path: cache/${{ matrix.project }}/dry_recordings/
-          if-no-files-found: error
-          retention-days: 90
+          base=$(git merge-base origin/main HEAD)
+          files=$(git diff --name-only "$base" HEAD -- . \
+            ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore')
+          # of the R files, only those with changed code
+          code=$(docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
+            Rscript ci/changed_code.R "$base")
+          code=$(printf '%s\n' "$code" | sed -n '/^code/p')
+          printf '%s\n' "$files" "$code"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -n "$files$code" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Smoke test
+        if: steps.smoke.outputs.run == 'true'
+        # 16 cores pretended, so 3 workers, as a real run has several: clashes
+        # between workers only show then
+        run: |
+          docker run --rm -v "$PWD":/project -e R_PARALLELLY_AVAILABLECORES_SYSTEM=16 \
+            "$IMAGE:$(cluster/image_tag.sh)" Rscript ci/smoke_test.R
       - name: Keep the smoke test's results
         # to look at, also when it failed
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: smoke-results-${{ matrix.project }}
-          path: cache/${{ matrix.project }}/smoke_results/
+          name: smoke-results
+          path: |
+            cache/smoke/project_*/results/
+            cache/smoke/project_*/progress/
+            cache/smoke/cache/logs/
           if-no-files-found: ignore
           retention-days: 14
 
   ci-ok:
-    needs: [lint, links, workflows, projects, test]
+    needs: [format, lint, links, workflows, test]
     if: always()
     runs-on: ubuntu-latest
     steps:
