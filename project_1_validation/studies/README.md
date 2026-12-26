@@ -40,6 +40,19 @@ every prior has datasets of its own. 3b.7 does the same: it is about the prior a
 
 The analysis returns `measured` (what must become precise enough) and `other` (only saved).
 
+**Any fit can be made again.** Its seed is saved with the results: `seed`, or `seed_a` and `seed_b` for the two
+models of a Bayes factor. `run_one()` gives the data and the results of a dataset, and with that seed you also get
+the fitted model, on the same computer and with the same versions:
+
+```r
+task  <- "nested_models_n50_x10.5_tested1_tested_slope0"
+one   <- SimScheduler::run_one("3b_nested_models", task, dataset = 1, method = "flat_r")
+study <- SimScheduler::read_study("3b_nested_models")$functions
+fit   <- study$all_models$flat_r(one$data$with_tested, one$data$observed, seed = one$results$seed_b)
+```
+
+Give it the same settings as the study does, such as `iter` in 2b.
+
 ## 1a. Does flatcor draw the prior it claims?
 
 A mistake in the Stan code could give a slightly different prior without any error message. So

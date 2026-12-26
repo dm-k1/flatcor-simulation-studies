@@ -6,37 +6,39 @@
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 ## The log Bayes factor of model a against model b, with its approximate Monte Carlo SE
-## (`error`): one row
+## (`error`) and the seeds of both fits: one row
 log_bayes_factor <- function(model_a, model_b) {
-  # both are made before the bridge sampling, so the order of the seeds is clear
-  force(model_a)
-  force(model_b)
   evidence <- if (inherits(model_a, "brmsfit")) marginal_likelihood else against_intercept
   a <- evidence(model_a)
   b <- evidence(model_b)
   tibble::tibble(
     log_bf = a$log - b$log,
     error = sqrt(a$error^2 + b$error^2),
+    seed_a = a$seed,
+    seed_b = b$seed,
     divergent = a$divergent + b$divergent
   )
 }
 
-## With bridge sampling, for a model fitted with Stan
+## With bridge sampling, for a model fitted with Stan. It starts from the seed of the fit
 marginal_likelihood <- function(fit) {
+  seed <- attr(fit, "seed")
   density <- bridgestan_density(fit, dir = models_folder())
-  bridge <- bridgesampling::bridge_sampler(density, seed = new_seed())
+  bridge <- bridgesampling::bridge_sampler(density, seed = seed)
   list(
     log = bridge$logml,
     error = bridgesampling::error_measures(bridge)$cv,
+    seed = seed,
     divergent = divergent_transitions(fit)
   )
 }
 
-## BayesFactor gives the Bayes factor against the model without predictors (NULL)
+## BayesFactor gives the Bayes factor against the model without predictors (NULL), without
+## random numbers, so there is no seed
 against_intercept <- function(model) {
   if (is.null(model)) {
-    return(list(log = 0, error = 0, divergent = 0))
+    return(list(log = 0, error = 0, seed = NA, divergent = 0))
   }
   result <- BayesFactor::extractBF(model, logbf = TRUE)
-  list(log = result$bf, error = result$error, divergent = 0)
+  list(log = result$bf, error = result$error, seed = NA, divergent = 0)
 }

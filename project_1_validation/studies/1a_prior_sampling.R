@@ -64,6 +64,7 @@ prior_draws <- function(data, method) {
       draws
     ),
     other = tibble(
+      seed = attr(fit, "seed"),
       ess = vapply(draws, effective_draws, 1),
       divergent = divergent_transitions(fit)
     )

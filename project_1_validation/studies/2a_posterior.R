@@ -52,6 +52,7 @@ ranks_in_posterior <- function(data, prior) {
   list(
     measured = tibble(variable = names(truth), scaled_rank = as.vector(ranks) / 99),
     other = tibble(
+      seed = attr(fit, "seed"),
       true_value = unname(truth),
       rank = as.vector(ranks),
       ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,

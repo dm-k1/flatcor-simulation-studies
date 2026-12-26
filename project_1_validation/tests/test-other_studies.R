@@ -244,7 +244,9 @@ test_that("2b: a fit has least squares next to it, and its score is over all slo
   study <- opened$functions
   task <- which(vapply(opened$arguments, function(one) one$k == 10, NA))[1]
   data <- withr::with_seed(1, data_of(opened, task))
-  study$slopes_of <- function(model, slopes) tibble::add_column(model, divergent = 0)
+  study$slopes_of <- function(model, slopes) {
+    tibble::add_column(model, seed = 1, divergent = 0)
+  }
   one <- analysis_of(opened, task, data, method = function(f, data, ...) {
     study$with_least_squares(f, data)
   }) # no fits

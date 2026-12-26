@@ -60,7 +60,7 @@ estimated_slopes <- function(data, method) {
       ols_upper = ols$upper
     ),
     other = tibble(
-      select(slopes, sd, divergent),
+      select(slopes, seed, sd, divergent),
       prediction_error = prediction_error(slopes$estimate),
       ols_sd = ols$sd,
       ols_prediction_error = prediction_error(ols$estimate)
@@ -72,9 +72,14 @@ estimated_slopes <- function(data, method) {
 slopes_of <- function(model, slopes) {
   if (inherits(model, "brmsfit")) {
     posterior <- unclass(posterior::as_draws_matrix(model))[, paste0("b_", slopes)]
+    seed <- attr(model, "seed")
     divergent <- divergent_transitions(model)
   } else {
-    posterior <- BayesFactor::posterior(model, iterations = 4 * draws, progress = FALSE)
+    seed <- new_seed()
+    posterior <- withr::with_seed(
+      seed,
+      BayesFactor::posterior(model, iterations = 4 * draws, progress = FALSE)
+    )
     posterior <- as.matrix(posterior)[, slopes]
     divergent <- NA
   }
@@ -84,6 +89,7 @@ slopes_of <- function(model, slopes) {
     sd = apply(posterior, 2, sd),
     lower = apply(posterior, 2, quantile, 0.025, names = FALSE),
     upper = apply(posterior, 2, quantile, 0.975, names = FALSE),
+    seed,
     divergent
   )
 }

@@ -22,6 +22,7 @@ models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 ## the 1,000 for warmup: bridge sampling needs 10,000 draws, estimates fewer. It uses the
 ## compiled models above, and deletes the files CmdStan leaves, which would fill a worker's
 ## disk. Without the warning about divergent transitions: divergent_transitions() counts them.
+## The seed goes along with the fit, as attr(fit, "seed"), so the studies can save it.
 fit_flatcor <- function(
   formula,
   data,
@@ -45,7 +46,7 @@ fit_flatcor <- function(
     cmdstanr_output_dir = output
   )
   # what a fit does to R's generator must not change the seed of the next one
-  withr::with_preserve_seed(suppressWarnings(flatcor_brm(
+  fit <- withr::with_preserve_seed(suppressWarnings(flatcor_brm(
     formula,
     data,
     prior = prior,
@@ -62,6 +63,8 @@ fit_flatcor <- function(
     sig_figs = 18, # with fewer digits a draw near R = 1 is rounded to the bound
     ...
   )))
+  attr(fit, "seed") <- seed
+  fit
 }
 
 ## On Linux every model loads CmdStan's TBB library when it starts, and a compile

@@ -31,7 +31,7 @@ Where σ is known in advance (coverage, from which 2b's starting number follows)
 
 Every dataset is made by the function that the plan names in `generate`. The one in `analyse` then does everything with it.
 
-**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so the data follow from it. The analysis starts at a seed of its own, made from that one and the name of the method. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seed()`, `shared/stan.R`), and so does bridge sampling.
+**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so the data follow from it. The analysis starts at a seed of its own, made from that one and the name of the method. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seed()`, `shared/stan.R`) and saved with the results; bridge sampling starts from the same one.
 
 - **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because all methods of a dataset start with the same seed, and each makes the data first, without knowing the method (1a, 1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
 - **Where the data are drawn from the prior itself** (2a, 3a), every prior has datasets of its own.
