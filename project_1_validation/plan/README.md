@@ -10,7 +10,8 @@ Rscript project_1_validation/plan/3b_nested_models.R
 ```
 
 **A row is one kind of dataset.** Methods that are compared on the same datasets have no rows
-of their own: the study runs all of them on every dataset. Only where the data are drawn from the
+of their own: the column `methods` names a list of them, and each runs on its own worker with the
+same data. The lists are in [`shared/methods.R`](../shared/methods.R). Only where the data are drawn from the
 prior itself (2a, 3a) does each prior have its own rows, in the column `arg_method`.
 
 The beginning of a column's name says who uses it. More about them: `?plans` in the package
@@ -20,6 +21,7 @@ The beginning of a column's name says who uses it. More about them: `?plans` in 
 |---|---|
 | `function_name` | the study's function that does one dataset from start to finish |
 | `arg_...` | its arguments: `arg_n` (people) is passed as `n`, `arg_k` (predictors) as `k` |
+| `methods` | the methods to compare on the same datasets: 1b, 2b, and 3b's Bayes factors |
 | `target_type`, `target` | when it is enough |
 | `first`, `batch` | datasets before the first measurement, and per batch |
 | `measured_together` | rows that are measured as one group: only in 3b, for a slope over several *n* |
@@ -173,7 +175,7 @@ MCSE is measured, and the method that is furthest from the target decides.
 
 - **Target:** delta = 5% of OLS's score, so 0.05 / 1.96 = 0.0255. The 10% of the other studies would hide
   too much, because most methods differ from OLS by only 3 to 15%.
-- **It takes few datasets,** because the seven methods get the same ones and most of the noise
+- **It takes few datasets,** because all methods and OLS get the same ones and most of the noise
   cancels out. In a pilot with 10 predictors the hardest case needed about 200.
 - **So the starting number is there for the coverage:** an MCSE of 0.01, a common convention.
   For a coverage of .95 that takes .95 × .05 / 0.01² = 475 datasets. The bias of *x*₁ is then known to

@@ -1,5 +1,6 @@
 root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
-study <- withr::with_dir(root, SimScheduler::read_study("1b_invariance"))$functions
+opened <- withr::with_dir(root, SimScheduler::read_study("1b_invariance"))
+study <- opened$functions
 
 test_that("rescaling and recoding keep the model space: the fit stays as good", {
   x <- withr::with_seed(1, matrix(rnorm(180), 60))
@@ -64,14 +65,21 @@ test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
   expect_gt(mixed[1], 1.2 * normal[1])
 })
 
-test_that("every version is analysed with every prior", {
-  fits <- study$bayes_factors
-  withr::defer(study$bayes_factors <- fits)
-  study$bayes_factors <- function(model_a, model_b, data, methods) {
-    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
-  }
-  one <- study$bayes_factors_of_versions(60, x1 = 0.3, x2 = 0.2, x3 = 0, correlation = 0.4)
+test_that("every version is analysed, and every prior gets the same data", {
+  original <- study$log_bayes_factor
+  withr::defer(study$log_bayes_factor <- original)
+  study$log_bayes_factor <- function(model_a, model_b, data, method) {
+    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
+  } # no fits
+  ones <- lapply(opened$arguments, function(arguments) {
+    withr::with_seed(1, do.call(study$bayes_factors_of_versions, arguments))
+  })
+  expect_length(ones, 4)
+  one <- ones[[1]]
   expect_equal(dim(one$data$original$x), c(60, 3))
-  expect_equal(nrow(one$measured), 20)
-  expect_false(anyDuplicated(one$measured[c("method", "bayes_factor", "version")]) > 0)
+  expect_equal(nrow(one$measured), 5)
+  expect_false(anyDuplicated(one$measured[c("bayes_factor", "version")]) > 0)
+  for (other in ones) {
+    expect_identical(other$data, one$data)
+  }
 })

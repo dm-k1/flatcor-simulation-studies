@@ -12,6 +12,7 @@ plan <- create_plan(
   arg_x2 = 0.2,
   arg_x3 = 0,
   arg_correlation = 0.4,
+  methods = "flatcor_priors",
   target_type = "mcse_of_sd",
   target = 0.1,
   first = 50,

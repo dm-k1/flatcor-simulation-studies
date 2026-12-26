@@ -28,14 +28,16 @@ repeated_bayes_factor <- function(method, n, k, runs) {
   with <- reformulate(colnames(data$x), response = "y")
   without <- reformulate(colnames(data$x)[-1], response = "y")
   frame <- data.frame(y = data$y, data$x)
-  results <- bayes_factors(with, without, frame, methods = rep(method, runs)) # new seeds each time
-  results$run <- seq_len(runs)
+  # a new seed each time
+  results <- bind_rows(lapply(seq_len(runs), function(run) {
+    tibble(run, log_bayes_factor(with, without, frame, method))
+  }))
   list(
     measured = select(results, run, log_bf),
     other = tibble(
       true_r_squared = data$r_squared,
       true_x1 = data$slopes[[1]],
-      select(results, -method, -run, -log_bf)
+      select(results, -run, -log_bf)
     ),
     data = data
   )

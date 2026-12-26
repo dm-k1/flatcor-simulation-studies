@@ -1,25 +1,23 @@
 ## =====================================================================
-##  Bayes factors with several methods (studies 1b, 3a and 3b)
+##  A Bayes factor with one of the methods (studies 1b, 3a and 3b)
 ##    flatcor's priors          both models are fitted, then bridge sampling
 ##    JZS and Zellner-Siow      the BayesFactor package's formula, without Stan
 ## =====================================================================
 
-## The log Bayes factor of model a against model b: a row per method, with its approximate
-## Monte Carlo SE (`error`)
-bayes_factors <- function(model_a, model_b, data, methods) {
-  seeds <- new_seeds(length(methods))
-  # a study can ask for several sets of Bayes factors of one dataset: what a fit does to
-  # R's generator must not change the seeds of the next set
-  rows <- withr::with_preserve_seed(lapply(seq_along(methods), function(i) {
-    method <- methods[[i]]
-    result <- if (method %in% flatcor_priors) {
-      with_bridge_sampling(model_a, model_b, data, method, seeds[[i]])
+## The log Bayes factor of model a against model b, with its approximate Monte Carlo SE
+## (`error`): one row
+log_bayes_factor <- function(model_a, model_b, data, method) {
+  seed <- new_seeds(1)
+  # a study can ask for several Bayes factors of one dataset: what a fit does to R's
+  # generator must not change the seed of the next one
+  result <- withr::with_preserve_seed(
+    if (method %in% flatcor_priors) {
+      with_bridge_sampling(model_a, model_b, data, method, seed)
     } else {
       with_formula(model_a, model_b, data, default_scales[[method]])
     }
-    dplyr::bind_cols(tibble::tibble(method, seed = seeds[[i]]), result)
-  }))
-  dplyr::bind_rows(rows)
+  )
+  tibble::tibble(seed, result)
 }
 
 ## Both marginal likelihoods, divided. Bridge sampling needs many more draws than an

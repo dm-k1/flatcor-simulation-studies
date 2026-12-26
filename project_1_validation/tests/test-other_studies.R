@@ -45,6 +45,27 @@ test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with
   expect_equal(study$chance_gap(wrong), study$chance_gap(results))
 })
 
+test_that("1a: a dataset has a row per prior and quantity, for every row of the plan", {
+  opened <- open_plan("1a_prior_sampling")
+  study <- opened$functions
+  # no fits: made-up draws of the slopes, sigma and R-squared
+  study$draw_from_prior <- function(data, method, seed) colnames(data$x)
+  study$divergent_transitions <- function(fit) 0
+  study$all_draws_of <- function(fit) {
+    names <- c(paste0("b_", fit), "sigma", "R_squared")
+    values <- array(runif(400 * length(names)), c(100, 4, length(names)))
+    posterior::as_draws_array(array(values, dim(values), list(NULL, NULL, names)))
+  }
+  for (arguments in opened$arguments) {
+    one <- do.call(study$prior_draws, arguments)
+    quantities <- if (arguments$k == 1) 1 else 1 + arguments$k
+    expect_equal(nrow(one$measured), 4 * quantities)
+    expect_equal(nrow(one$other), 4 * quantities)
+    expect_equal(as.vector(table(one$other$seed)), rep(quantities, 4)) # a seed per prior
+    expect_equal(dim(one$measured$draws[[1]]), c(100, 4))
+  }
+})
+
 test_that("1a: drawing each prior in R, without Stan, gives the expected distributions", {
   opened <- open_plan("1a_prior_sampling")
   study <- opened$functions
@@ -152,10 +173,10 @@ test_that("2b: every method is compared with OLS on the same datasets", {
   results <- expand.grid(
     slope = c("x1", "x2"),
     dataset = 1:20,
-    method = study$methods,
+    method = study$priors_and_defaults,
     stringsAsFactors = FALSE
   )
-  half <- ifelse(results$method == "OLS", 0.4, 0.1) * results$dataset / 10 # half an interval's width
+  half <- 0.1 * results$dataset / 10 # half an interval's width; OLS's is 4 times as wide
   results <- transform(
     results,
     k = 2,
@@ -166,28 +187,39 @@ test_that("2b: every method is compared with OLS on the same datasets", {
     estimate = 0.3,
     lower = 0.2 - half,
     upper = 0.2 + half,
-    prediction_error = ifelse(method == "OLS", 2, 1) * dataset,
-    divergent = 1
+    prediction_error = dataset,
+    divergent = 1,
+    ols_estimate = 0.2,
+    ols_lower = 0.2 - 4 * half,
+    ols_upper = 0.2 + 4 * half,
+    ols_prediction_error = 2 * dataset
   )
   table <- study$summarise_study(results)$estimates
   of <- function(quantity) table$estimate[startsWith(table$quantity, quantity)]
   expect_equal(of("interval score"), rep(0.25, 6))
   expect_equal(of("interval width"), rep(0.25, 6))
   expect_equal(of("prediction error"), rep(0.5, 6))
-  expect_equal(of("bias"), rep(0.5, 7))
+  expect_equal(of("bias"), c(rep(0.5, 6), 0)) # OLS once, as the last
   expect_equal(of("coverage"), rep(1, 7))
   expect_true(all(table$mcse[startsWith(table$quantity, "coverage")] > 0)) # not 0
-  expect_equal(unique(table$divergent), 20) # per fit, not per slope
+  expect_equal(unique(table$divergent), c(20, NA)) # per fit, not per slope
+  expect_equal(unique(table$datasets), 20)
   expect_length(study$mcse_of_score(results), 6)
+  # a method is measured without the others
+  one <- results[results$method == "flat_r", ]
+  expect_equal(study$mcse_of_score(one), study$mcse_of_score(results)[1])
 })
 
 test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations", {
   study <- open_plan("2b_estimation")$functions
   simulated <- function() {
     shared <- rexp(100)
-    fits <- expand.grid(dataset = 1:100, method = study$methods, stringsAsFactors = FALSE)
-    fits$score <- shared[fits$dataset] * ifelse(fits$method == "OLS", 1, 0.8) + rexp(nrow(fits)) / 2
-    unlist(study$against_ols(fits, "score")[1, c("estimate", "mcse")])
+    fits <- data.frame(
+      method = "flat_r",
+      score = 0.8 * shared + rexp(100) / 2,
+      ols_score = shared + rexp(100) / 2
+    )
+    unlist(study$against_ols(fits, "score")[c("estimate", "mcse")])
   }
   many <- withr::with_seed(1, replicate(500, simulated()))
   expect_equal(mean(many["mcse", ]), sd(many["estimate", ]), tolerance = 0.1)
@@ -203,30 +235,46 @@ test_that("2b: the interval score is the width, plus 40 times the miss", {
   expect_equal(which.min(scores), 2)
 })
 
-test_that("2b: least squares' score is over all slopes", {
+test_that("2b: every method gets the same data, with least squares' score over all slopes", {
   opened <- open_plan("2b_estimation")
   study <- opened$functions
-  study$methods <- "OLS"
-  arguments <- opened$arguments[[which(opened$plan$arg_k == 10)[1]]]
-  one <- withr::with_seed(1, do.call(study$estimated_slopes, arguments))
-  results <- cbind(one$measured, one$other)
+  study$with_flatcor <- function(formula, data, prior, seed) {
+    tibble::add_column(study$with_least_squares(formula, data), divergent = 0)
+  } # no fits
+  task <- opened$plan$task[opened$plan$arg_k == 10][1]
+  ones <- lapply(study$priors_and_defaults, function(method) {
+    withr::with_seed(
+      1,
+      do.call(
+        study$estimated_slopes,
+        replace(opened$arguments[[paste0(task, "/flat_r")]], "method", method)
+      )
+    )
+  })
+  one <- ones[[1]]
+  for (other in ones) {
+    expect_identical(other$data, one$data)
+    expect_identical(other$measured$ols_estimate, one$measured$ols_estimate)
+  }
+
+  results <- cbind(one$measured, one$other, method = "flat_r", dataset = 1)
   true_slopes <- c(0.2, 0.3, rep(0, 8)) # sparse
-  expect_equal(dim(one$data), c(arguments$n, 11))
+  expect_equal(dim(one$data), c(50, 11))
   fit <- lm(y ~ ., one$data)
   interval <- unname(confint(fit)[-1, ])
   expect_equal(results$slope, paste0("x", 1:10))
   expect_equal(results$truth, true_slopes)
-  expect_equal(cbind(results$lower, results$upper), interval)
-  expect_equal(results$sd, unname(summary(fit)$coefficients[-1, "Std. Error"]))
+  expect_equal(cbind(results$ols_lower, results$ols_upper), interval)
+  expect_equal(results$ols_sd, unname(summary(fit)$coefficients[-1, "Std. Error"]))
   missed <- pmax(interval[, 1] - true_slopes, true_slopes - interval[, 2], 0)
-  score <- study$per_fit(cbind(results, dataset = 1))$interval_score
+  score <- study$per_fit(results)$ols_interval_score
   expect_equal(score, mean(interval[, 2] - interval[, 1] + 40 * missed))
 })
 
 test_that("3a: x1 has no effect in half the datasets of part A", {
   study <- open_plan("3a_calibration")$functions
-  study$bayes_factors <- function(model_a, model_b, data, methods) {
-    tibble::tibble(method = methods, seed = 1, log_bf = log(3), error = 0, divergent = 0)
+  study$log_bayes_factor <- function(model_a, model_b, data, method) {
+    tibble::tibble(seed = 1, log_bf = log(3), error = 0, divergent = 0)
   } # no fits
   ones <- lapply(1:4, function(i) study$bayes_factor_for_x1("flat_r", n = 50, k = 3, dataset = i))
   odd <- c(TRUE, FALSE, TRUE, FALSE)
@@ -237,14 +285,8 @@ test_that("3a: x1 has no effect in half the datasets of part A", {
 
 test_that("3a: the noise is that of the runs on one dataset", {
   study <- open_plan("3a_noise")$functions
-  study$bayes_factors <- function(model_a, model_b, data, methods) {
-    tibble::tibble(
-      method = methods,
-      seed = seq_along(methods),
-      log_bf = 0,
-      error = 0,
-      divergent = 0
-    )
+  study$log_bayes_factor <- function(model_a, model_b, data, method) {
+    tibble::tibble(seed = study$new_seeds(1), log_bf = 0, error = 0, divergent = 0)
   } # no fits
   one <- study$repeated_bayes_factor("flat_r", n = 50, k = 3, runs = 5)
   expect_equal(one$measured$run, 1:5)

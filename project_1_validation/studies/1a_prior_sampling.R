@@ -31,7 +31,8 @@ prior_draws <- function(n, k, correlation) {
   data <- predictors_with_exactly(n, k, correlation)
   seeds <- setNames(new_seeds(length(flatcor_priors)), flatcor_priors)
   results <- bind_rows(lapply(flatcor_priors, function(method) {
-    fit <- draw_from_prior(data, method, seeds[[method]])
+    seed <- seeds[[method]]
+    fit <- draw_from_prior(data, method, seed)
     all <- unclass(posterior::as_draws_matrix(all_draws_of(fit)))
     values <- all[, "R_squared", drop = FALSE]
     if (k > 1) {
@@ -44,7 +45,7 @@ prior_draws <- function(n, k, correlation) {
       quantity = if_else(colnames(values) == "R_squared", "R_squared", "partial_correlations"),
       variable = colnames(values),
       draws,
-      seed = seeds[[method]],
+      seed,
       ess = vapply(draws, effective_draws, 1),
       divergent = divergent_transitions(fit)
     )

@@ -33,7 +33,7 @@ Every dataset is made by the function that the plan names in `function_name`, wh
 
 **Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so everything in the dataset follows from it: first the data, then what is done with them. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seeds()`, `shared/stan.R`). The second model of a Bayes factor gets that seed + 1, and bridge sampling the seeds of its fits.
 
-- **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because one dataset is analysed with all of them (1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
+- **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because all methods of a dataset start with the same seed, and each makes the data first (1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
 - **Where the data are drawn from the prior itself** (2a, 3a), every prior has datasets of its own.
 - **A bootstrap** for an MCSE starts from the master seed itself, so it is the same every time.
 

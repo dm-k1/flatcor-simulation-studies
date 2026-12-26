@@ -118,7 +118,7 @@ Rscript run.R 3a   # one study
 |---|---|
 | `plan/` | The tables with what to run, and the R file that makes it: every row is one kind of dataset |
 | `studies/` | An R file per plan, read from top to bottom: one dataset, how precise, the results tables |
-| `shared/` | What several studies use: the methods that are compared, data from the priors, what every fit needs, and Bayes factors with every method (`bayes_factors()`) |
+| `shared/` | What several studies use: the methods that are compared, data from the priors, what every fit needs, and a Bayes factor with any method (`log_bayes_factor()`) |
 | `models/` | The Stan models that brms writes for flatcor's priors, and `compile.R`, which compiles them before a run |
 | `tests/` | The studies' tests, without fits |
 | `docs/` | The exact definitions |

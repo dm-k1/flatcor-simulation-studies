@@ -96,7 +96,7 @@ run <- function() {
 }
 
 saved_batches <- function() {
-  files <- Sys.glob("project_*/batches/*/*/batch_*.rds")
+  files <- Sys.glob(c("project_*/batches/*/*/batch_*.rds", "project_*/batches/*/*/*/batch_*.rds"))
   stats::setNames(file.mtime(files), files)
 }
 
@@ -108,15 +108,11 @@ check_study <- function(plan_file) {
   }
   tables <- summarise_plan(study)
   first <- read_results(study)$task[1]
-  saved <- readRDS(Sys.glob(file.path(
-    dirname(dirname(plan_file)),
-    "batches",
-    study,
-    first,
-    "batch_001.rds"
-  )))$results
+  methods <- read_study(study)$plan$methods
+  method <- if (!is.na(methods[1])) read_results(study)$method[1]
+  saved <- read_batch(study, first, 1, method)$results
   saved <- as.data.frame(saved[saved$dataset == 1, ])
-  again <- as.data.frame(run_one(study, first, 1)$results)
+  again <- as.data.frame(run_one(study, first, 1, method)$results)
   same <- intersect(names(saved), names(again))
   same <- same[vapply(saved[same], is.numeric, NA)]
   different <- all.equal(saved[same], again[same], check.attributes = FALSE)

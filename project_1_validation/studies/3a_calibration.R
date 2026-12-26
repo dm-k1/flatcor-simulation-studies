@@ -28,7 +28,7 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 bayes_factor_for_x1 <- function(method, n, k, dataset) {
   without_x1 <- dataset %% 2 == 1
   data <- data_from_prior(method, n, k, without_x1)
-  result <- bayes_factors(
+  result <- log_bayes_factor(
     reformulate(colnames(data$x), response = "y"),
     reformulate(colnames(data$x)[-1], response = "y"),
     data.frame(y = data$y, data$x),
@@ -40,7 +40,7 @@ bayes_factor_for_x1 <- function(method, n, k, dataset) {
       without_x1,
       true_r_squared = data$r_squared,
       true_x1 = data$slopes[[1]],
-      select(result, -method)
+      result
     ),
     data = data
   )

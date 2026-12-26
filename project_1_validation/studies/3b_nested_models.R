@@ -5,11 +5,12 @@
 ##  Two models: one has only x1, x2 and x3 (or fewer, or none), the other also has the
 ##  `tested` predictors. A row of the plan (plan/3b_nested_models.csv) is one n.
 ##    1. data in which the tested predictors do nothing, or are real (`tested_slope`)
-##    2. per method the log Bayes factor for the model that is true
+##    2. with one method the log Bayes factor for the model that is true
 ##    3. the slope of its median against log n. The rows that belong to one slope are
 ##       `measured_together`, until it is precise enough     mcse_of_slope()
 ##    4. each slope next to the rate that is expected        summarise_study()
-##  The methods: flatcor's four priors, and JZS and Zellner-Siow to compare with.
+##  The methods: flatcor's four priors, and JZS and Zellner-Siow to compare with. They
+##  get the same data, each on its own worker.
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
@@ -26,7 +27,7 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 
 ## x1, x2, x3: the true slopes of the predictors in both models. Uncorrelated predictors, and
 ## noise with SD 1
-nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slope) {
+nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slope, method) {
   in_both <- c(x1, x2, x3)
   slopes <- c(in_both, rep(tested_slope, tested))
   x <- correlated_predictors(n, length(slopes), 0)
@@ -34,13 +35,12 @@ nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slo
 
   without_tested <- formula_of(head(colnames(x), length(in_both)))
   with_tested <- formula_of(colnames(x))
-  methods <- c(flatcor_priors, names(default_scales))
-  results <- bayes_factors(without_tested, with_tested, data, methods)
+  result <- log_bayes_factor(without_tested, with_tested, data, method)
   # `log_bf` is for the model without them, which is true when they do nothing
-  results$log_bf_true <- if (tested_slope == 0) results$log_bf else -results$log_bf
+  result$log_bf_true <- if (tested_slope == 0) result$log_bf else -result$log_bf
   list(
-    measured = select(results, method, log_bf_true),
-    other = select(results, -method, -log_bf_true),
+    measured = select(result, log_bf_true),
+    other = select(result, -log_bf_true),
     data = data
   )
 }
@@ -72,7 +72,7 @@ mcse_of_slope <- function(results) {
 slope_of_medians <- function(results) {
   by_n <- split(results$log_bf_true, results$n)
   sizes <- as.numeric(names(by_n))
-  slope <- function(medians) coef(lm(medians ~ log(sizes)))[[2]]
+  slope <- function(medians) cov(log(sizes), medians) / var(log(sizes)) # as lm(), but quick
 
   withr::with_seed(master_seed, {
     bootstrap <- replicate(1000, {

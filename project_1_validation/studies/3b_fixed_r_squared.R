@@ -3,8 +3,9 @@
 ##  What is expected and why: docs/validation_tests.md, study 3b
 ##
 ##  A row of the plan (plan/3b_fixed_r_squared.csv) is one size and R-squared.
+##  All four priors get the same data, each on its own worker.
 ##    1. data with exactly that R-squared
-##    2. per prior the Bayes factor of all predictors against none
+##    2. with one prior the Bayes factor of all predictors against none
 ##    3. 3b.1: with n = k + 1 the data say nothing, so its log should be 0
 ##       3b.2: it should increase as R-squared gets closer to 1
 ## =====================================================================
@@ -21,7 +22,7 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 
 ## ---- One dataset -----------------------------------------------------------------------
 
-fixed_r_squared <- function(n, k, r_squared) {
+fixed_r_squared <- function(n, k, r_squared, method) {
   # a fitted part, plus a residual orthogonal to it (at n = k + 1 there is none)
   to_length_1 <- function(v) v / sqrt(sum(v^2))
   x <- correlated_predictors(n, k, 0)
@@ -31,10 +32,10 @@ fixed_r_squared <- function(n, k, r_squared) {
   data <- data.frame(y = sqrt(r_squared) * fitted + sqrt(1 - r_squared) * residual, x)
 
   all_predictors <- reformulate(colnames(x), response = "y")
-  results <- bayes_factors(all_predictors, y ~ 1, data, flatcor_priors)
+  result <- log_bayes_factor(all_predictors, y ~ 1, data, method)
   list(
-    measured = select(results, method, log_bf),
-    other = select(results, -method, -log_bf),
+    measured = select(result, log_bf),
+    other = select(result, -log_bf),
     data = data
   )
 }

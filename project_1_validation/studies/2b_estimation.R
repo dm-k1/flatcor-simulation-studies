@@ -2,11 +2,11 @@
 ##  Study 2b: how close are the estimates to a known truth?
 ##  What is expected and why: docs/validation_tests.md, study 2b
 ##
-##  A row of the plan (plan/2b_estimation.csv) is one kind of data. Every dataset is
-##  analysed with seven methods: flatcor's four priors, the defaults JZS and Zellner-Siow,
-##  and least squares (OLS).
+##  A row of the plan (plan/2b_estimation.csv) is one kind of data. Six methods get the
+##  same datasets, each on its own worker: flatcor's four priors, and the defaults JZS and
+##  Zellner-Siow. Each has least squares (OLS) next to it, to compare with.
 ##    1. data with known slopes
-##    2. every slope's estimate and 95% interval, per method    estimated_slopes()
+##    2. every slope's estimate and 95% interval, one method and OLS   estimated_slopes()
 ##    3. enough datasets to know the interval score             mcse_of_score()
 ##    4. each method against OLS; bias and coverage             summarise_study()
 ## =====================================================================
@@ -18,45 +18,51 @@ source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 
 draws <- 1000 # per chain
-methods <- c(flatcor_priors, names(default_scales), "OLS")
 
 
 ## ---- One dataset -----------------------------------------------------------------------
 
 ## The true slopes: x1, x2 and, with more predictors than that, `others` for each of them.
-## Noise SD 1. A row per method and slope, with everything the results are calculated from:
-## the true value, the estimate (posterior mean), its SD (OLS: standard error) and the 95%
-## interval. The same in every row of a fit: the error in predicting new data,
-## (b - beta)' Sigma (b - beta).
-estimated_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
+## Noise SD 1. A row per slope, with everything the results are calculated from:
+## the true value, the estimate (posterior mean), its SD and the 95% interval. The same in every
+## row of a fit: the error in predicting new data, (b - beta)' Sigma (b - beta). The columns
+## ols_... are those of least squares on the same data (`ols_sd`: the standard error).
+estimated_slopes <- function(n, k, correlation, x1, x2, others = NULL, method) {
   true_slopes <- c(x1, x2, if (k > 2) rep(others, k - 2))
   x <- correlated_predictors(n, k, correlation)
   data <- data.frame(x, y = drop(x %*% true_slopes) + rnorm(n))
 
   formula <- reformulate(colnames(x), response = "y")
+  seed <- new_seeds(1)
+  slopes <- if (method %in% flatcor_priors) {
+    with_flatcor(formula, data, method, seed)
+  } else {
+    with_bayesfactor(formula, data, default_scales[[method]], seed)
+  }
+  ols <- with_least_squares(formula, data)
   covariance <- correlation_matrix(k, correlation)
-  seeds <- setNames(new_seeds(length(methods)), methods)
-  results <- bind_rows(lapply(methods, function(method) {
-    seed <- seeds[[method]]
-    slopes <- if (method %in% flatcor_priors) {
-      with_flatcor(formula, data, method, seed)
-    } else if (method == "OLS") {
-      with_least_squares(formula, data)
-    } else {
-      with_bayesfactor(formula, data, default_scales[[method]], seed)
-    }
-    error <- slopes$estimate - true_slopes
-    tibble(
-      method,
+  prediction_error <- function(estimate) {
+    error <- estimate - true_slopes
+    drop(t(error) %*% covariance %*% error)
+  }
+  list(
+    measured = tibble(
       slope = colnames(x),
       truth = true_slopes,
-      slopes,
+      select(slopes, estimate, lower, upper),
+      ols_estimate = ols$estimate,
+      ols_lower = ols$lower,
+      ols_upper = ols$upper
+    ),
+    other = tibble(
       seed,
-      prediction_error = drop(t(error) %*% covariance %*% error)
-    )
-  }))
-  main <- c("method", "slope", "truth", "estimate", "lower", "upper")
-  list(measured = results[main], other = select(results, -all_of(main)), data = data)
+      select(slopes, sd, divergent),
+      prediction_error = prediction_error(slopes$estimate),
+      ols_sd = ols$sd,
+      ols_prediction_error = prediction_error(ols$estimate)
+    ),
+    data = data
+  )
 }
 
 with_flatcor <- function(formula, data, prior, seed) {
@@ -101,8 +107,7 @@ with_least_squares <- function(formula, data) {
     estimate = unname(coef(fit)[-1]),
     sd = unname(sqrt(diag(vcov(fit)))[-1]),
     lower = interval[, 1],
-    upper = interval[, 2],
-    divergent = NA
+    upper = interval[, 2]
   )
 }
 
@@ -131,7 +136,7 @@ interval_score <- function(lower, upper, truth) {
   (upper - lower) + 2 / 0.05 * missed_by
 }
 
-## A row per fit: the means over all its slopes
+## A row per fit: the means over all its slopes, and those of OLS on the same data
 per_fit <- function(results) {
   results |>
     group_by(method, dataset) |>
@@ -139,24 +144,25 @@ per_fit <- function(results) {
       interval_score = mean(interval_score(lower, upper, truth)),
       width = mean(upper - lower),
       prediction_error = first(prediction_error),
+      ols_interval_score = mean(interval_score(ols_lower, ols_upper, truth)),
+      ols_width = mean(ols_upper - ols_lower),
+      ols_prediction_error = first(ols_prediction_error),
       divergent = first(divergent),
       .groups = "drop"
     )
 }
 
-## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means over the same datasets.
+## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means
+## over the same datasets.
 against_ols <- function(fits, column) {
-  fits <- arrange(fits, dataset)
-  values <- split(fits[[column]], fits$method)
-  bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
-    ratio <- mean(values[[method]]) / mean(values$OLS)
-    tibble(
-      method,
+  fits |>
+    rename(value = all_of(column), ols = all_of(paste0("ols_", column))) |>
+    summarise(
       expected = 1,
-      estimate = ratio,
-      mcse = sd(values[[method]] - ratio * values$OLS) / sqrt(length(values$OLS)) / mean(values$OLS)
+      estimate = mean(value) / mean(ols),
+      mcse = sd(value - estimate * ols) / sqrt(n()) / mean(ols),
+      .by = method
     )
-  }))
 }
 
 
@@ -168,22 +174,38 @@ summarise_study <- function(results) {
     group_by(k, n, correlation, slopes) |>
     group_modify(function(results, kind) {
       fits <- per_fit(results)
+      x1 <- with_ols_once(filter(results, slope == "x1"))
       bind_rows(
         "interval score / OLS" = against_ols(fits, "interval_score"),
         "interval width / OLS" = against_ols(fits, "width"),
         "prediction error / OLS" = against_ols(fits, "prediction_error"),
-        "bias of x1 (share of its slope)" = bias(filter(results, slope == "x1")),
-        "coverage of x1's 95% interval" = coverage(filter(results, slope == "x1")),
+        "bias of x1 (share of its slope)" = bias(x1),
+        "coverage of x1's 95% interval" = coverage(x1),
         .id = "quantity"
       ) |>
         left_join(
-          summarise(fits, datasets = n(), divergent = sum(divergent), .by = method),
+          summarise(x1, datasets = n(), divergent = sum(divergent), .by = method),
           by = "method"
         )
     }) |>
     ungroup() |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
   list(estimates = estimates)
+}
+
+## OLS as a method of its own. It is next to every method with the same numbers, so from one
+with_ols_once <- function(x1) {
+  one <- filter(x1, method == first(method))
+  ols <- transmute(
+    one,
+    method = "OLS",
+    truth,
+    estimate = ols_estimate,
+    lower = ols_lower,
+    upper = ols_upper,
+    divergent = NA
+  )
+  bind_rows(x1, ols)
 }
 
 bias <- function(x1) {

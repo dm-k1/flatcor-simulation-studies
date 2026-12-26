@@ -15,6 +15,7 @@ slopes <- function(name, k, x2, others = NA) {
     arg_x1 = 0.2,
     arg_x2 = x2,
     arg_others = others,
+    methods = "priors_and_defaults",
     target_type = "mcse_of_score",
     target = 0.0255,
     first = 475,

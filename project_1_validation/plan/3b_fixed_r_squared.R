@@ -12,6 +12,7 @@ perfect_fit <- function(k) {
     arg_n = k + 1,
     arg_k = k,
     arg_r_squared = 1,
+    methods = "flatcor_priors",
     target_type = "mcse",
     target = 0.0486,
     first = 20,
@@ -34,6 +35,7 @@ plan <- dplyr::bind_rows(
     arg_n = 20,
     arg_k = 3,
     arg_r_squared = c(0.9, 0.99, 0.999, 0.9999),
+    methods = "flatcor_priors",
     target_type = "count",
     target = 1,
     label_criterion = "3b.2"

@@ -3,20 +3,21 @@ read <- function(study) withr::with_dir(root, SimScheduler::read_study(study))
 nested <- read("3b_nested_models")
 study <- nested$functions
 plan <- nested$plan
-methods <- c(study$flatcor_priors, names(study$default_scales))
+methods <- study$priors_and_defaults
 
 test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
   opened <- read("3b_fixed_r_squared")
-  opened$functions$bayes_factors <- function(model_a, model_b, data, methods) {
-    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
+  opened$functions$log_bayes_factor <- function(model_a, model_b, data, method) {
+    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
   } # no fits
   for (arguments in opened$arguments) {
     one <- do.call(opened$functions$fixed_r_squared, arguments)
+    expect_equal(nrow(one$measured), 1)
     expect_equal(dim(one$data), c(arguments$n, arguments$k + 1))
     fit <- suppressWarnings(summary(lm(y ~ ., one$data)))
     expect_equal(fit$r.squared, arguments$r_squared)
-    expect_identical(one$measured$method, study$flatcor_priors)
   }
+  expect_length(opened$arguments, 4 * nrow(opened$plan)) # each with every prior
 })
 
 test_that("every slope is measured over several n, and only n differs, or n and k", {
@@ -33,14 +34,15 @@ test_that("every slope is measured over several n, and only n differs, or n and 
 
 test_that("the two models are nested, and the evidence is for the true one", {
   asked <- list()
-  answer <- function(model_a, model_b, data, methods) {
+  answer <- function(model_a, model_b, data, method) {
     asked <<- list(a = all.vars(model_a)[-1], b = all.vars(model_b)[-1])
-    tibble::tibble(method = methods, seed = 1, log_bf = 2, error = 0, divergent = 0)
+    tibble::tibble(seed = 1, log_bf = 2, error = 0, divergent = 0)
   }
-  original <- study$bayes_factors
-  withr::defer(study$bayes_factors <- original)
-  study$bayes_factors <- answer
-  for (arguments in nested$arguments[!duplicated(plan$measured_together)]) {
+  original <- study$log_bayes_factor
+  withr::defer(study$log_bayes_factor <- original)
+  study$log_bayes_factor <- answer
+  first <- plan$task[!duplicated(plan$measured_together)]
+  for (arguments in nested$arguments[paste0(first, "/flat_r")]) {
     one <- do.call(study$nested_models, arguments)
     in_both <- sum(names(arguments) %in% c("x1", "x2", "x3"))
     predictors <- paste0("x", seq_len(in_both + arguments$tested))
@@ -48,21 +50,26 @@ test_that("the two models are nested, and the evidence is for the true one", {
     expect_equal(nrow(one$data), arguments$n)
     expect_identical(asked$a, head(predictors, in_both))
     expect_identical(asked$b, predictors)
-    expect_identical(one$measured$method, methods)
-    expect_equal(one$measured$log_bf_true[1], if (arguments$tested_slope == 0) 2 else -2)
+    expect_equal(one$measured$log_bf_true, if (arguments$tested_slope == 0) 2 else -2)
   }
 })
 
 test_that("the slopes in the data are those of the plan", {
-  study_fits <- study$bayes_factors
-  withr::defer(study$bayes_factors <- study_fits)
-  study$bayes_factors <- function(model_a, model_b, data, methods) {
-    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
+  study_fits <- study$log_bayes_factor
+  withr::defer(study$log_bayes_factor <- study_fits)
+  study$log_bayes_factor <- function(model_a, model_b, data, method) {
+    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
   }
-  one <- withr::with_seed(
-    1,
-    study$nested_models(1e5, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15)
-  )
+  ones <- lapply(methods, function(method) {
+    withr::with_seed(
+      1,
+      study$nested_models(1e5, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15, method = method)
+    )
+  })
+  one <- ones[[1]]
+  for (other in ones) {
+    expect_identical(other$data, one$data) # every method gets the same data
+  }
   expect_equal(unname(coef(lm(y ~ ., one$data))), c(0, 0.2, 0, 0.15), tolerance = 0.05)
 })
 

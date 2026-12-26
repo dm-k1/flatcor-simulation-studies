@@ -22,6 +22,9 @@ same parts:
 | How precise | the function in `target_type` says whether there is enough. Only where the package's own `mcse` will not do |
 | The results tables | `summarise_study()` puts all datasets together |
 
+Where methods are compared on the same data (1b, 2b and 3b), the function does one method. The methods
+run on different workers, and each makes the same data first, from the same seed.
+
 The function returns `measured` (what must become precise enough), `other` (only saved) and `data` (to look
 at with `run_one()`, not saved).
 
@@ -93,8 +96,8 @@ ourselves, so we know how far off every estimate is.
 1. **Make a dataset with known slopes.** There are 16 kinds of data: 2 or 10 predictors, 50 or 200
    people, correlated or not. The slope of *x*₁ is always 0.2; the others are mostly zero, or all
    small.
-2. **Analyse the same dataset with seven methods:** flatcor's four priors, JZS, Zellner–Siow and
-   ordinary least squares (OLS).
+2. **Analyse the same dataset with six methods:** flatcor's four priors, JZS and Zellner–Siow. Each
+   has ordinary least squares (OLS) next to it, on the same data.
 3. **Write down every slope:** the estimate, its SD and its 95% interval.
 4. **Score every interval:** its width, plus 40 times the distance by which it misses the true
    slope. So an interval scores well when it is narrow and still contains the truth. The score of

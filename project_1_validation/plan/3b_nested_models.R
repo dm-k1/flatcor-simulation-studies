@@ -18,6 +18,7 @@ over_n <- function(criterion, n, x1 = NA, x2 = NA, x3 = NA, tested, tested_slope
     arg_x3 = x3,
     arg_tested = NA,
     arg_tested_slope = tested_slope,
+    methods = "priors_and_defaults",
     target_type = "mcse_of_slope",
     target = 0.051,
     first = 50,

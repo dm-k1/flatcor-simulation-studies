@@ -2,10 +2,10 @@
 ##  Study 1b: is the Bayes factor invariant to units and coding?
 ##  What is expected and why: docs/validation_tests.md, study 1b
 ##
-##  The plan (plan/1b_invariance.csv) has one row: every dataset is analysed with all four
-##  priors.
+##  The plan (plan/1b_invariance.csv) has one row. All four priors get the same datasets,
+##  each on its own worker.
 ##    1. an ordinary dataset, and the same in other units and in another coding
-##    2. the Bayes factors of all versions, for every prior     bayes_factors_of_versions()
+##    2. the Bayes factors of all versions, for one prior       bayes_factors_of_versions()
 ##    3. how much they change, per dataset                      changes_of()
 ##    4. enough datasets to know the size of the changes        mcse_of_sd()
 ##    5. the changes: expected 0 for every dataset              summarise_study()
@@ -24,9 +24,9 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 ## ---- One dataset -----------------------------------------------------------------------
 
 ## An ordinary regression like the package's example, with noise SD 1 and x1, x2 and x3 as
-## the true slopes, in three versions. Five Bayes factors per prior: all predictors against
+## the true slopes, in three versions. Five Bayes factors: all predictors against
 ## none, and x1. After recoding x1 is something else, so that one has no counterpart there.
-bayes_factors_of_versions <- function(n, x1, x2, x3, correlation) {
+bayes_factors_of_versions <- function(n, x1, x2, x3, correlation, method) {
   x <- correlated_predictors(n, 3, correlation)
   original <- list(x = x, y = drop(x %*% c(x1, x2, x3)) + rnorm(n))
   data <- list(original = original, rescaled = rescaled(original), recoded = recoded(original))
@@ -34,8 +34,11 @@ bayes_factors_of_versions <- function(n, x1, x2, x3, correlation) {
   all_predictors <- y ~ x1 + x2 + x3
   compare <- function(bayes_factor, version, smaller_model) {
     frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
-    results <- bayes_factors(all_predictors, smaller_model, frame, flatcor_priors)
-    mutate(results, bayes_factor, version)
+    tibble(
+      bayes_factor,
+      version,
+      log_bayes_factor(all_predictors, smaller_model, frame, method)
+    )
   }
   results <- bind_rows(
     compare("all predictors", "original", y ~ 1),
@@ -44,7 +47,7 @@ bayes_factors_of_versions <- function(n, x1, x2, x3, correlation) {
     compare("x1", "original", y ~ x2 + x3),
     compare("x1", "rescaled", y ~ x2 + x3)
   )
-  main <- c("method", "bayes_factor", "version", "log_bf")
+  main <- c("bayes_factor", "version", "log_bf")
   list(measured = results[main], other = select(results, -all_of(main)), data = data)
 }
 

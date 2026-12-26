@@ -1,8 +1,8 @@
-function_name,arg_n,arg_k,arg_r_squared,target_type,target,first,batch,label_criterion
-fixed_r_squared,2,1,1,mcse,0.0486,20,5,3b.1
-fixed_r_squared,3,2,1,mcse,0.0486,20,5,3b.1
-fixed_r_squared,4,3,1,mcse,0.0486,20,5,3b.1
-fixed_r_squared,20,3,0.9,count,1,,1,3b.2
-fixed_r_squared,20,3,0.99,count,1,,1,3b.2
-fixed_r_squared,20,3,0.999,count,1,,1,3b.2
-fixed_r_squared,20,3,0.9999,count,1,,1,3b.2
+function_name,arg_n,arg_k,arg_r_squared,methods,target_type,target,first,batch,label_criterion
+fixed_r_squared,2,1,1,flatcor_priors,mcse,0.0486,20,5,3b.1
+fixed_r_squared,3,2,1,flatcor_priors,mcse,0.0486,20,5,3b.1
+fixed_r_squared,4,3,1,flatcor_priors,mcse,0.0486,20,5,3b.1
+fixed_r_squared,20,3,0.9,flatcor_priors,count,1,,1,3b.2
+fixed_r_squared,20,3,0.99,flatcor_priors,count,1,,1,3b.2
+fixed_r_squared,20,3,0.999,flatcor_priors,count,1,,1,3b.2
+fixed_r_squared,20,3,0.9999,flatcor_priors,count,1,,1,3b.2
