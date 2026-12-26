@@ -225,7 +225,9 @@ test_that("2b: least squares' score is over all slopes", {
 
 test_that("3a: x1 has no effect in half the datasets of part A", {
   study <- open_plan("3a_calibration")$functions
-  study$bayes_factor_of <- function(...) tibble::tibble(log_bf = log(3), error = 0) # no fits
+  study$bayes_factors <- function(model_a, model_b, data, methods) {
+    tibble::tibble(method = methods, seed = 1, log_bf = log(3), error = 0, divergent = 0)
+  } # no fits
   ones <- lapply(1:4, function(i) study$bayes_factor_for_x1("flat_r", n = 50, k = 3, dataset = i))
   odd <- c(TRUE, FALSE, TRUE, FALSE)
   expect_equal(vapply(ones, function(one) one$other$without_x1, NA), odd)
@@ -235,7 +237,15 @@ test_that("3a: x1 has no effect in half the datasets of part A", {
 
 test_that("3a: the noise is that of the runs on one dataset", {
   study <- open_plan("3a_noise")$functions
-  study$bayes_factor_of <- function(...) tibble::tibble(log_bf = 0, error = 0) # no fits
+  study$bayes_factors <- function(model_a, model_b, data, methods) {
+    tibble::tibble(
+      method = methods,
+      seed = seq_along(methods),
+      log_bf = 0,
+      error = 0,
+      divergent = 0
+    )
+  } # no fits
   one <- study$repeated_bayes_factor("flat_r", n = 50, k = 3, runs = 5)
   expect_equal(one$measured$run, 1:5)
   expect_equal(nrow(one$other), 5)

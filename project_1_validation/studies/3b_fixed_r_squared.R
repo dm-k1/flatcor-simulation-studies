@@ -12,9 +12,10 @@ library(flatcor)
 library(bridgesampling)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
+source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -30,13 +31,7 @@ fixed_r_squared <- function(n, k, r_squared) {
   data <- data.frame(y = sqrt(r_squared) * fitted + sqrt(1 - r_squared) * residual, x)
 
   all_predictors <- reformulate(colnames(x), response = "y")
-  seeds <- setNames(new_seeds(length(flatcor_priors)), flatcor_priors)
-  results <- bind_rows(lapply(flatcor_priors, function(method) {
-    bind_cols(
-      tibble(method, seed = seeds[[method]]),
-      bayes_factor_of(all_predictors, y ~ 1, data, method, seeds[[method]])
-    )
-  }))
+  results <- bayes_factors(all_predictors, y ~ 1, data, flatcor_priors)
   list(
     measured = select(results, method, log_bf),
     other = select(results, -method, -log_bf),

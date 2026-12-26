@@ -13,9 +13,10 @@ library(flatcor)
 library(bridgesampling)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
+source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -27,19 +28,14 @@ repeated_bayes_factor <- function(method, n, k, runs) {
   with <- reformulate(colnames(data$x), response = "y")
   without <- reformulate(colnames(data$x)[-1], response = "y")
   frame <- data.frame(y = data$y, data$x)
-  seeds <- new_seeds(runs)
-  results <- bind_rows(lapply(seq_len(runs), function(run) {
-    bind_cols(
-      tibble(run, seed = seeds[run]),
-      bayes_factor_of(with, without, frame, method, seeds[run])
-    )
-  }))
+  results <- bayes_factors(with, without, frame, methods = rep(method, runs)) # new seeds each time
+  results$run <- seq_len(runs)
   list(
     measured = select(results, run, log_bf),
     other = tibble(
       true_r_squared = data$r_squared,
       true_x1 = data$slopes[[1]],
-      select(results, -run, -log_bf)
+      select(results, -method, -run, -log_bf)
     ),
     data = data
   )

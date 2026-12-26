@@ -15,9 +15,10 @@ library(flatcor)
 library(bridgesampling)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
+source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -33,16 +34,8 @@ nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slo
 
   without_tested <- formula_of(head(colnames(x), length(in_both)))
   with_tested <- formula_of(colnames(x))
-  methods <- c(flatcor_priors, names(reference_scales))
-  seeds <- setNames(new_seeds(length(methods)), methods)
-  results <- bind_rows(lapply(methods, function(method) {
-    result <- if (method %in% flatcor_priors) {
-      bayes_factor_of(without_tested, with_tested, data, method, seeds[[method]])
-    } else {
-      reference_bayes_factor(without_tested, with_tested, data, method)
-    }
-    bind_cols(tibble(method, seed = seeds[[method]]), result)
-  }))
+  methods <- c(flatcor_priors, names(default_scales))
+  results <- bayes_factors(without_tested, with_tested, data, methods)
   # `log_bf` is for the model without them, which is true when they do nothing
   results$log_bf_true <- if (tested_slope == 0) results$log_bf else -results$log_bf
   list(
@@ -54,34 +47,6 @@ nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slo
 
 formula_of <- function(columns) {
   reformulate(if (length(columns) == 0) "1" else columns, response = "y")
-}
-
-## The two defaults to compare with: no Stan, but the BayesFactor package's
-## formula, of each model against the intercept
-reference_scales <- c(`JZS default` = sqrt(2) / 4, `Zellner-Siow` = 1)
-
-reference_bayes_factor <- function(model_a, model_b, data, method) {
-  scale <- reference_scales[[method]]
-  against_intercept <- function(model) {
-    k <- length(attr(terms(model), "term.labels"))
-    if (k == 0) {
-      return(tibble(k, r_squared = 0, log_bf_intercept = 0, error = 0))
-    }
-    r_squared <- summary(lm(model, data))$r.squared
-    bf <- BayesFactor::linearReg.R2stat(nrow(data), k, r_squared, rscale = scale, simple = FALSE)
-    tibble(k, r_squared, log_bf_intercept = bf$bf, error = bf$properror)
-  }
-  a <- against_intercept(model_a)
-  b <- against_intercept(model_b)
-  bind_cols(
-    tibble(
-      log_bf = a$log_bf_intercept - b$log_bf_intercept,
-      error = sqrt(a$error^2 + b$error^2),
-      divergent = 0
-    ),
-    rename_with(a, ~ paste0(.x, "_a")),
-    rename_with(b, ~ paste0(.x, "_b"))
-  )
 }
 
 

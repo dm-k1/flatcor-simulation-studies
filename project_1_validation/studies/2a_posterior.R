@@ -50,7 +50,7 @@ ranks_in_posterior <- function(method, n, k) {
 }
 
 fit_model <- function(formula, data, prior, seed) {
-  clean_fit(flatcor_brm(
+  fit_and_clean_up(flatcor_brm(
     formula,
     data,
     prior = prior,

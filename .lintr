@@ -27,6 +27,7 @@ linters: linters_with_defaults(
   )
 exclusions: list(
     "cache", "renv",
-    "project_1_validation/shared/standalone-bayes-factor.R" # a copy from dmk
+    "project_1_validation/shared/standalone-bayes-factor.R", # copies from dmk
+    "ci/standalone-missing-functions.R"
   )
 encoding: "UTF-8"

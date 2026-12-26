@@ -13,12 +13,12 @@
 library(flatcor)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
 
 draws <- 1000 # per chain
-methods <- c(flatcor_priors, "JZS default", "Zellner-Siow", "OLS")
+methods <- c(flatcor_priors, names(default_scales), "OLS")
 
 
 ## ---- One dataset -----------------------------------------------------------------------
@@ -38,13 +38,13 @@ estimated_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
   seeds <- setNames(new_seeds(length(methods)), methods)
   results <- bind_rows(lapply(methods, function(method) {
     seed <- seeds[[method]]
-    slopes <- switch(
-      method,
-      `JZS default` = with_bayesfactor(formula, data, sqrt(2) / 4, seed),
-      `Zellner-Siow` = with_bayesfactor(formula, data, 1, seed),
-      OLS = with_least_squares(formula, data),
+    slopes <- if (method %in% flatcor_priors) {
       with_flatcor(formula, data, method, seed)
-    )
+    } else if (method == "OLS") {
+      with_least_squares(formula, data)
+    } else {
+      with_bayesfactor(formula, data, default_scales[[method]], seed)
+    }
     error <- slopes$estimate - true_slopes
     tibble(
       method,
@@ -60,7 +60,21 @@ estimated_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
 }
 
 with_flatcor <- function(formula, data, prior, seed) {
-  fit <- fit_model(formula, data, prior, seed, draws)
+  fit <- fit_and_clean_up(flatcor_brm(
+    formula,
+    data,
+    prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
+    backend = "cmdstanr",
+    chains = 4,
+    cores = 4,
+    warmup = 1000,
+    iter = 1000 + draws,
+    control = list(adapt_delta = 0.95),
+    seed = seed,
+    refresh = 0,
+    silent = 2,
+    sig_figs = 18
+  ))
   slopes <- posterior::as_draws_matrix(fit)[, paste0("b_", all.vars(formula)[-1])]
   of_draws(slopes, divergent = divergent_transitions(fit))
 }

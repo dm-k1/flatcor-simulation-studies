@@ -13,9 +13,10 @@ library(flatcor)
 library(bridgesampling)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
+source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -27,13 +28,11 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 bayes_factor_for_x1 <- function(method, n, k, dataset) {
   without_x1 <- dataset %% 2 == 1
   data <- data_from_prior(method, n, k, without_x1)
-  seed <- new_seeds(1)
-  result <- bayes_factor_of(
+  result <- bayes_factors(
     reformulate(colnames(data$x), response = "y"),
     reformulate(colnames(data$x)[-1], response = "y"),
     data.frame(y = data$y, data$x),
-    method,
-    seed
+    method
   )
   list(
     measured = tibble(probability_without_x1 = plogis(-result$log_bf)),
@@ -41,8 +40,7 @@ bayes_factor_for_x1 <- function(method, n, k, dataset) {
       without_x1,
       true_r_squared = data$r_squared,
       true_x1 = data$slopes[[1]],
-      seed,
-      result
+      select(result, -method)
     ),
     data = data
   )

@@ -65,9 +65,11 @@ test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
 })
 
 test_that("every version is analysed with every prior", {
-  fits <- study$bayes_factor_of
-  withr::defer(study$bayes_factor_of <- fits)
-  study$bayes_factor_of <- function(...) tibble::tibble(log_bf = 0, error = 0)
+  fits <- study$bayes_factors
+  withr::defer(study$bayes_factors <- fits)
+  study$bayes_factors <- function(model_a, model_b, data, methods) {
+    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
+  }
   one <- study$bayes_factors_of_versions(60, x1 = 0.3, x2 = 0.2, x3 = 0, correlation = 0.4)
   expect_equal(dim(one$data$original$x), c(60, 3))
   expect_equal(nrow(one$measured), 20)

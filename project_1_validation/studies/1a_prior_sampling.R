@@ -16,9 +16,9 @@
 library(flatcor)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
 
 recipe_size <- 200000 # draws
 
@@ -66,7 +66,7 @@ predictors_with_exactly <- function(n, k, correlation) {
 }
 
 draw_from_prior <- function(data, method, seed) {
-  clean_fit(flatcor_brm(
+  fit_and_clean_up(flatcor_brm(
     reformulate(colnames(data$x), response = "y"),
     data.frame(y = data$y, data$x),
     prior = method,

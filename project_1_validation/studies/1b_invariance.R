@@ -14,9 +14,10 @@ library(flatcor)
 library(bridgesampling)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
+source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
@@ -30,25 +31,19 @@ bayes_factors_of_versions <- function(n, x1, x2, x3, correlation) {
   original <- list(x = x, y = drop(x %*% c(x1, x2, x3)) + rnorm(n))
   data <- list(original = original, rescaled = rescaled(original), recoded = recoded(original))
 
-  fits <- tribble(
-    ~bayes_factor    , ~version   ,
-    "all predictors" , "original" ,
-    "all predictors" , "rescaled" ,
-    "all predictors" , "recoded"  ,
-    "x1"             , "original" ,
-    "x1"             , "rescaled"
+  all_predictors <- y ~ x1 + x2 + x3
+  compare <- function(bayes_factor, version, smaller_model) {
+    frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
+    results <- bayes_factors(all_predictors, smaller_model, frame, flatcor_priors)
+    mutate(results, bayes_factor, version)
+  }
+  results <- bind_rows(
+    compare("all predictors", "original", y ~ 1),
+    compare("all predictors", "rescaled", y ~ 1),
+    compare("all predictors", "recoded", y ~ 1),
+    compare("x1", "original", y ~ x2 + x3),
+    compare("x1", "rescaled", y ~ x2 + x3)
   )
-  fits <- cross_join(tibble(method = flatcor_priors), fits)
-  fits$seed <- new_seeds(nrow(fits))
-  results <- bind_rows(lapply(seq_len(nrow(fits)), function(i) {
-    fit <- fits[i, ]
-    frame <- data.frame(y = data[[fit$version]]$y, data[[fit$version]]$x)
-    smaller_model <- if (fit$bayes_factor == "x1") y ~ x2 + x3 else y ~ 1
-    bind_cols(
-      fit,
-      bayes_factor_of(y ~ x1 + x2 + x3, smaller_model, frame, fit$method, fit$seed)
-    )
-  }))
   main <- c("method", "bayes_factor", "version", "log_bf")
   list(measured = results[main], other = select(results, -all_of(main)), data = data)
 }

@@ -12,8 +12,8 @@
 library(flatcor)
 library(dplyr)
 
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
-source("project_1_validation/shared/flatcor.R", local = TRUE)
 
 draws <- 26569 # as in study 1a: chance explains 1 percentage point for one set of draws
 

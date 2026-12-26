@@ -1,6 +1,6 @@
 ## =====================================================================
 ##  Around the fits: where compiled models are kept, cleaning up, and what is
-##  kept of a fit. The fits themselves are in flatcor.R, and in 1a and 2a.
+##  kept of a fit. The fits themselves are in bayes_factors.R, and in 1a, 2a and 2b.
 ## =====================================================================
 
 ## For the intercept and sigma, where the prior itself is drawn from (1a, 2a):
@@ -22,7 +22,7 @@ models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 ## Runs a fit with the compiled models above, and deletes the files CmdStan
 ## leaves, which would fill a worker's disk. Without the warning about divergent
 ## transitions: divergent_transitions() counts them.
-clean_fit <- function(fit) {
+fit_and_clean_up <- function(fit) {
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
   dir.create(output)

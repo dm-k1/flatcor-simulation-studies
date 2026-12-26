@@ -3,11 +3,13 @@ read <- function(study) withr::with_dir(root, SimScheduler::read_study(study))
 nested <- read("3b_nested_models")
 study <- nested$functions
 plan <- nested$plan
-methods <- c(study$flatcor_priors, names(study$reference_scales))
+methods <- c(study$flatcor_priors, names(study$default_scales))
 
 test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
   opened <- read("3b_fixed_r_squared")
-  opened$functions$bayes_factor_of <- function(...) tibble::tibble(log_bf = 0, error = 0) # no fits
+  opened$functions$bayes_factors <- function(model_a, model_b, data, methods) {
+    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
+  } # no fits
   for (arguments in opened$arguments) {
     one <- do.call(opened$functions$fixed_r_squared, arguments)
     expect_equal(dim(one$data), c(arguments$n, arguments$k + 1))
@@ -31,13 +33,13 @@ test_that("every slope is measured over several n, and only n differs, or n and 
 
 test_that("the two models are nested, and the evidence is for the true one", {
   asked <- list()
-  answer <- function(model_a, model_b, data, method, ...) {
+  answer <- function(model_a, model_b, data, methods) {
     asked <<- list(a = all.vars(model_a)[-1], b = all.vars(model_b)[-1])
-    tibble::tibble(log_bf = 2, error = 0, divergent = 0)
+    tibble::tibble(method = methods, seed = 1, log_bf = 2, error = 0, divergent = 0)
   }
-  original <- study$bayes_factor_of
-  withr::defer(study$bayes_factor_of <- original)
-  study$bayes_factor_of <- answer
+  original <- study$bayes_factors
+  withr::defer(study$bayes_factors <- original)
+  study$bayes_factors <- answer
   for (arguments in nested$arguments[!duplicated(plan$measured_together)]) {
     one <- do.call(study$nested_models, arguments)
     in_both <- sum(names(arguments) %in% c("x1", "x2", "x3"))
@@ -52,9 +54,11 @@ test_that("the two models are nested, and the evidence is for the true one", {
 })
 
 test_that("the slopes in the data are those of the plan", {
-  study_fits <- study$bayes_factor_of
-  withr::defer(study$bayes_factor_of <- study_fits)
-  study$bayes_factor_of <- function(...) tibble::tibble(log_bf = 0, error = 0, divergent = 0)
+  study_fits <- study$bayes_factors
+  withr::defer(study$bayes_factors <- study_fits)
+  study$bayes_factors <- function(model_a, model_b, data, methods) {
+    tibble::tibble(method = methods, seed = 1, log_bf = 0, error = 0, divergent = 0)
+  }
   one <- withr::with_seed(
     1,
     study$nested_models(1e5, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15)
