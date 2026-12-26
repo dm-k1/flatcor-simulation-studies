@@ -17,7 +17,7 @@ Every study file has the same four parts:
 
 | Part | What it does |
 |---|---|
-| The data | the function that the plan names in `data` makes one dataset |
+| The data | the function that the plan names in `generate` makes one dataset |
 | One dataset | `analyse()` does everything that is done with one dataset |
 | How precise | the function that the plan names in `precision_measure` says whether there is enough |
 | The results tables | `summarise_study()` puts all datasets together |

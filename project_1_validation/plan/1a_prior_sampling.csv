@@ -1,4 +1,4 @@
-data,method,k,n,correlation,quantity,distribution,beta_a,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
+generate,method,k,n,correlation,quantity,distribution,beta_a,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
 prior_only,independent_partial_r,1,60,0,R_squared,beta,0.5,chance_gap,0.01,square_root,1,1,
 prior_only,joint_partial_r,1,60,0,R_squared,beta,0.5,chance_gap,0.01,square_root,1,1,
 prior_only,flat_r,1,60,0,R_squared,beta,0.5,chance_gap,0.01,square_root,1,1,

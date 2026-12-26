@@ -4,13 +4,13 @@ What each study does, step by step: [`studies/README.md`](../studies/README.md).
 
 Every CSV here is the plan of one study: a row is a task, and the columns from
 `precision_measure` on say how much to run. What those columns mean:
-[`scheduler/README.md`](../../scheduler/README.md).
+`?plans` in the package [SimScheduler](https://github.com/dm-k1/SimScheduler), which runs them.
 
 Every plan has the same three blocks:
 
 | Block | Columns |
 |---|---|
-| The same in every study | `data`, `method`, `k` (predictors), `n` |
+| The same in every study | `generate`, `method`, `k` (predictors), `n` |
 | What only this study varies | 1a: `correlation`, `quantity`, `distribution`, `beta_a`. 2b: `correlation`, `others`, `slope_x1`. 3a: `runs`. 3b: `k_small`, `item`, `setting`, `growth`, `r_squared` |
 | How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 3b has a target as a share of the slope |
 

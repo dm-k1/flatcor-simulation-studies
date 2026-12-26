@@ -1,4 +1,4 @@
-data,method,k,n,correlation,others,slope_x1,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
+generate,method,k,n,correlation,others,slope_x1,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
 known_slopes,independent_partial_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
 known_slopes,joint_partial_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse
 known_slopes,flat_r,2,50,0,sparse,0.2,mcse_of_score,0.0255,square_root,475,25,k2 n50 correlation0 sparse

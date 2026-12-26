@@ -19,11 +19,11 @@ preparation.
 ## How it works
 
 - A **plan** (`project_*/plan/<study>.csv`) says what a study runs: every row is a task, with its
-  design, how precise its result has to be, and how many datasets it starts with.
+  condition, how precise its result has to be, and how many datasets it starts with.
 - A **study** (`project_*/studies/<study>.R`) says how: the function that makes a dataset, what is
   calculated from it, how precise the results are, and the results tables.
-- The **scheduler** ([`scheduler/`](scheduler/)) runs the tasks on several workers until each is
-  precise enough. It knows nothing about the studies.
+- The **scheduler**, the R package [SimScheduler](https://github.com/dm-k1/SimScheduler), runs the tasks on several
+  workers until each is precise enough. It knows nothing about the studies.
 
 To follow a study, read its steps in words
 ([`project_1_validation/studies/README.md`](project_1_validation/studies/README.md)), then its plan,
@@ -42,7 +42,7 @@ Rscript run.R 1b 3b       # only these
 
 - **It can stop at any moment.** Every finished batch is saved (`project_*/batches/`), and the same
   command goes on where it was. `project_*/progress/` shows how far each task is.
-- **It does not mix versions.** When the code, the design or a package has changed since the saved
+- **It does not mix versions.** When the code, the condition or a package has changed since the saved
   batches were made, it stops, says what changed, and leaves them alone.
 - **It has a budget** in core hours (`run.R`). When what it has spent and still expects is more, it
   stops and keeps what is finished.
@@ -51,13 +51,12 @@ Rscript run.R 1b 3b       # only these
 
 A finished study gets its final table, `project_*/results/per_dataset/<study>.csv`, with a row per
 result. `summarise_plan()` makes the results tables from it. How to use both:
-[`scheduler/README.md`](scheduler/README.md), "Looking at results". The figures are in a separate
+`?run_one` and `?read_results` in SimScheduler. The figures are in a separate
 private repository.
 
 ## Checks
 
 ```bash
-Rscript scheduler/tests/run_tests.R              # the scheduler, with made-up studies
 Rscript project_1_validation/tests/run_tests.R   # the studies, without fits
 Rscript ci/smoke_test.R                          # everything together, with real fits
 ```
@@ -73,7 +72,6 @@ image first ([`image.yml`](.github/workflows/image.yml)).
 | Path | What it is |
 |---|---|
 | `run.R` | Starts a run: which plans, the master seed, the workers and the budget |
-| `scheduler/` | Runs the plans; for any study |
 | `project_1_validation/` | Project 1: its plans, studies, models, tests, results and docs |
 | `ci/` | The smoke test, and helpers for the checks |
 | `cluster/` | The container image, and running on a cluster or on AWS |

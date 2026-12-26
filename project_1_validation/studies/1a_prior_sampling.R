@@ -26,13 +26,13 @@ recipe_size <- 200000 # draws
 
 ## Only the predictors matter, and every run has the same ones, with the same
 ## correlation between every pair. The model ignores the outcome.
-prior_only <- function(design, dataset) {
+prior_only <- function(condition, dataset) {
   with_seed_of(
     "data",
-    design[c("k", "n", "correlation")],
+    condition[c("k", "n", "correlation")],
     code = list(
-      x = correlated_predictors(design$n, design$k, design$correlation),
-      y = rnorm(design$n)
+      x = correlated_predictors(condition$n, condition$k, condition$correlation),
+      y = rnorm(condition$n)
     )
   )
 }
@@ -42,12 +42,12 @@ prior_only <- function(design, dataset) {
 
 ## A row for R-squared, or one per partial correlation. `draws` holds its 10,000
 ## draws (iterations x chains).
-analyse <- function(data, design, dataset) {
-  seed <- seed_of("fit", design, dataset)
+analyse <- function(condition, data, dataset) {
+  seed <- seed_of("fit", condition, dataset)
   fit <- clean_fit(flatcor_brm(
     reformulate(colnames(data$x), response = "y"),
     data.frame(y = data$y, data$x),
-    prior = design$method,
+    prior = condition$method,
     other_priors = proper_priors(),
     sample_prior = "only",
     backend = "cmdstanr",
@@ -64,7 +64,7 @@ analyse <- function(data, design, dataset) {
 
   all <- unclass(posterior::as_draws_matrix(all_draws_of(fit)))
   values <- switch(
-    design$quantity,
+    condition$quantity,
     R_squared = all[, "R_squared", drop = FALSE],
     partial_correlations = partial_correlations(
       all[, paste0("b_", colnames(data$x))] / all[, "sigma"],
@@ -98,11 +98,11 @@ covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 ## The largest gap to the expected distribution that chance alone explains now, per
 ## variable (`precision_measure` in the plan). It depends only on the number of draws,
 ## not on whether they follow the prior.
-chance_gap <- function(rows) {
+chance_gap <- function(results) {
   vapply(
-    split(rows$draws, rows$variable),
+    split(results$draws, results$variable),
     function(runs) {
-      gap_by_chance(effective_draws(do.call(cbind, runs)), rows$distribution[1])
+      gap_by_chance(effective_draws(do.call(cbind, runs)), results$distribution[1])
     },
     numeric(1)
   )
@@ -123,14 +123,14 @@ gap_by_chance <- function(ess, distribution) {
 ## ---- The results tables ----------------------------------------------------------------
 
 ## One table: per variable the gap that was found, and the gap that chance explains
-summarise_study <- function(rows) {
-  gaps <- rows |>
+summarise_study <- function(results) {
+  gaps <- results |>
     group_by(method, k, n, correlation, quantity, distribution, beta_a, variable) |>
-    group_modify(function(rows, check) {
-      x <- do.call(cbind, rows$draws)
+    group_modify(function(results, check) {
+      x <- do.call(cbind, results$draws)
       tibble(
-        runs = nrow(rows),
-        divergent = sum(rows$divergent),
+        runs = nrow(results),
+        divergent = sum(results$divergent),
         ess = effective_draws(x),
         gap = largest_gap(x, check),
         chance_gap = gap_by_chance(ess, check$distribution)

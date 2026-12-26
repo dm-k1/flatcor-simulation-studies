@@ -1,4 +1,4 @@
-data,method,k,n,runs,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
+generate,method,k,n,runs,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
 half_without_x1,independent_partial_r,3,50,1,mcse_of_posterior,0.0255,square_root,50,10,
 half_without_x1,joint_partial_r,3,50,1,mcse_of_posterior,0.0255,square_root,50,10,
 half_without_x1,flat_r,3,50,1,mcse_of_posterior,0.0255,square_root,50,10,

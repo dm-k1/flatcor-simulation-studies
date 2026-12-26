@@ -6,7 +6,7 @@
 #   workflows   actionlint on these workflow files, and the scripts (seconds)
 #   test        inside the published image, so with exactly the packages and
 #               CmdStan of a real run:
-#               1. the scheduler's tests and each project's own, without fits
+#               1. each project's tests, without fits
 #               2. the smoke test (ci/smoke_test.R): a small run of every study
 #                  with real fits. Not when only text (.md), comments
 #                  (ci/changed_code.R) or editor settings differ from main
@@ -69,7 +69,7 @@ jobs:
           args: >-
             --no-progress --accept '200..=299,403' --max-retries 3
             --remap 'https://github.com/([^/]+)/([^/]+)/blob/(.*) https://raw.githubusercontent.com/$1/$2/$3'
-            README.md 'scheduler/**/*.md' 'project_*/**/*.md' cluster/README.md
+            README.md 'project_*/**/*.md' cluster/README.md
           fail: true
 
   workflows:
@@ -93,10 +93,6 @@ jobs:
       # when this push changed the environment, test in the new image
       - name: Wait for an image build of this branch, if one is running
         run: ci/wait_for_image.sh
-      - name: Tests of the scheduler
-        run: |
-          docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
-            Rscript scheduler/tests/run_tests.R
       - name: Tests of each project
         run: |
           for tests in project_*/tests/run_tests.R; do

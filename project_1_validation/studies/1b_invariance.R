@@ -25,11 +25,11 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 
 ## An ordinary regression like the package's example, in three versions: predictors
 ## with correlation .4, slopes 0.3, 0.2 and 0, noise SD 1
-ordinary_regression <- function(design, dataset) {
-  stopifnot(design$k == 3) # three slopes
-  original <- with_seed_of("data", without(design, "method"), dataset, code = {
-    x <- correlated_predictors(design$n, design$k, 0.4)
-    list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + rnorm(design$n))
+ordinary_regression <- function(condition, dataset) {
+  stopifnot(condition$k == 3) # three slopes
+  original <- with_seed_of("data", without(condition, "method"), dataset, code = {
+    x <- correlated_predictors(condition$n, condition$k, 0.4)
+    list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + rnorm(condition$n))
   })
   list(original = original, rescaled = rescaled(original), recoded = recoded(original))
 }
@@ -59,13 +59,13 @@ recoded <- function(data) {
 
 ## Five Bayes factors: all predictors against none, and x1. After recoding x1 is
 ## something else, so that one has no counterpart there.
-analyse <- function(data, design, dataset) {
+analyse <- function(condition, data, dataset) {
   log_bf <- function(version, bayes_factor, smaller_model) {
-    seed <- seed_of(paste("fit", bayes_factor, version), design, dataset)
+    seed <- seed_of(paste("fit", bayes_factor, version), condition, dataset)
     frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
     bind_cols(
       tibble(bayes_factor, version, seed),
-      bayes_factor_of(y ~ x1 + x2 + x3, smaller_model, frame, design$method, seed)
+      bayes_factor_of(y ~ x1 + x2 + x3, smaller_model, frame, condition$method, seed)
     )
   }
   bind_rows(
@@ -82,8 +82,8 @@ analyse <- function(data, design, dataset) {
 
 ## Of the SD of the changes, as a share of that SD, per kind of change
 ## (`precision_measure` in the plan)
-mcse_of_sd <- function(rows) {
-  changes <- changes_of(rows)
+mcse_of_sd <- function(results) {
+  changes <- changes_of(results)
   vapply(split(changes$change, paste(changes$bayes_factor, changes$version)), relative_mcse, 1)
 }
 
@@ -96,11 +96,11 @@ relative_mcse <- function(x) {
 }
 
 ## Per dataset: the log Bayes factor of a changed version minus that of the original
-changes_of <- function(rows) {
-  original <- rows |>
+changes_of <- function(results) {
+  original <- results |>
     filter(version == "original") |>
     select(method, dataset, bayes_factor, original = log_bf)
-  rows |>
+  results |>
     filter(version != "original") |>
     inner_join(original, by = c("method", "dataset", "bayes_factor")) |>
     mutate(change = log_bf - original)
@@ -112,8 +112,8 @@ changes_of <- function(rows) {
 ## The changes over the datasets: their mean, and their size (the SD and the largest one),
 ## because changes up and down cancel out in a mean. All that can change a Bayes factor
 ## is the noise of the draws and of bridge sampling.
-summarise_study <- function(rows) {
-  changes <- changes_of(rows) |>
+summarise_study <- function(results) {
+  changes <- changes_of(results) |>
     group_by(method, bayes_factor, version) |>
     summarise(
       datasets = n(),

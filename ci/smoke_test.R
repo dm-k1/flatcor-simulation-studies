@@ -14,7 +14,7 @@
 ## ---- Small plans ------------------------------------------------------------------------
 
 ## The smallest tasks that together have every kind of data with every method, and
-## every other text of the design (an item, a distribution). Of tasks that are
+## every other text of the condition (an item, a distribution). Of tasks that are
 ## measured together: those with the three smallest n
 small_plan <- function(plan) {
   unit <- ifelse(
@@ -22,19 +22,19 @@ small_plan <- function(plan) {
     paste("row", seq_len(nrow(plan))),
     plan$measured_together
   )
-  design <- plan[seq_len(match("precision_measure", names(plan)) - 1)]
-  texts <- design[vapply(design, is.character, NA)]
-  covers <- mapply(function(name, text) paste(plan$data, name, text), names(texts), texts)
+  condition <- plan[seq_len(match("precision_measure", names(plan)) - 1)]
+  texts <- condition[vapply(condition, is.character, NA)]
+  covers <- mapply(function(name, text) paste(plan$generate, name, text), names(texts), texts)
   size <- tapply(plan$n * plan$k, unit, max)
   seen <- character()
   keep <- integer()
   for (one in names(sort(size))) {
-    rows <- which(unit == one)
-    if (all(covers[rows, ] %in% seen)) {
+    results <- which(unit == one)
+    if (all(covers[results, ] %in% seen)) {
       next
     }
-    seen <- union(seen, covers[rows, ])
-    keep <- c(keep, rows[plan$n[rows] %in% utils::head(sort(unique(plan$n[rows])), 3)])
+    seen <- union(seen, covers[results, ])
+    keep <- c(keep, results[plan$n[results] %in% utils::head(sort(unique(plan$n[results])), 3)])
   }
   plan <- plan[sort(keep), ]
   plan$first <- pmin(plan$first, 4)
@@ -46,7 +46,7 @@ small_plan <- function(plan) {
 
 copy_with_small_plans <- function(folder) {
   unlink(folder, recursive = TRUE)
-  code <- system2("git", c("ls-files", "scheduler", "run.R", "project_*"), stdout = TRUE)
+  code <- system2("git", c("ls-files", "run.R", "project_*"), stdout = TRUE)
   code <- code[!grepl("/results/", code)]
   for (file in code) {
     dir.create(dirname(file.path(folder, file)), recursive = TRUE, showWarnings = FALSE)
@@ -87,16 +87,16 @@ check_study <- function(plan_file) {
     stop(study, " is not finished")
   }
   tables <- summarise_plan(study)
-  first <- read_plan(plan_file)$task[1]
+  first <- read_results(study)$task[1]
   saved <- readRDS(Sys.glob(file.path(
     dirname(dirname(plan_file)),
     "batches",
     study,
     first,
     "batch_001.rds"
-  )))$rows
+  )))$results
   saved <- as.data.frame(saved[saved$dataset == 1, ])
-  again <- as.data.frame(run_one(study, first, 1)$rows)
+  again <- as.data.frame(run_one(study, first, 1)$results)
   same <- intersect(names(saved), names(again))
   same <- same[vapply(saved[same], is.numeric, NA)]
   different <- all.equal(saved[same], again[same], check.attributes = FALSE)
@@ -114,9 +114,7 @@ run()
 if (!identical(before, saved_batches())) {
   stop("A second run changed or added batches")
 }
-for (file in list.files("scheduler", "[.]R$", full.names = TRUE)) {
-  source(file)
-}
+library(SimScheduler)
 for (plan_file in Sys.glob("project_*/plan/*.csv")) {
   check_study(plan_file)
 }

@@ -23,18 +23,18 @@ thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 ## ---- The data --------------------------------------------------------------------------
 
 ## Slopes, intercept and noise SD drawn from the prior the model gets
-from_prior <- function(design, dataset) {
-  data_from_prior(design, dataset, draw_intercept_and_sd = TRUE)
+from_prior <- function(condition, dataset) {
+  data_from_prior(condition, dataset, draw_intercept_and_sd = TRUE)
 }
 
 
 ## ---- One dataset -----------------------------------------------------------------------
 
 ## A row each for x1's slope, sigma and R-squared: the true value and its rank
-analyse <- function(data, design, dataset) {
-  seed <- seed_of("fit", design, dataset)
+analyse <- function(condition, data, dataset) {
+  seed <- seed_of("fit", condition, dataset)
   formula <- reformulate(colnames(data$x), response = "y")
-  fit <- fit_model(formula, data.frame(y = data$y, data$x), design$method, seed)
+  fit <- fit_model(formula, data.frame(y = data$y, data$x), condition$method, seed)
 
   truth <- c(b_x1 = data$slopes[[1]], sigma = data$noise_sd, R_squared = data$r_squared)
   posterior <- posterior::subset_draws(all_draws_of(fit), variable = names(truth))
@@ -74,8 +74,8 @@ fit_model <- function(formula, data, prior, seed) {
 ## Of the mean rank, per variable (`precision_measure` in the plan). If the posterior is
 ## right this is known beforehand, 0.2915 / sqrt(datasets), so every task stops close to
 ## the same number (plan/README.md).
-mcse_of_rank <- function(rows) {
-  vapply(split(scaled(rows$rank), rows$variable), function(x) sd(x) / sqrt(length(x)), 1)
+mcse_of_rank <- function(results) {
+  vapply(split(scaled(results$rank), results$variable), function(x) sd(x) / sqrt(length(x)), 1)
 }
 
 ## Ranks from 0 to 99 as a number from 0 to 1
@@ -86,11 +86,11 @@ scaled <- function(rank) rank / 99
 
 ## The ranks of a variable against evenly spread ones. A mean away from 0.5: the estimates
 ## are too high or too low. An SD too large: the posterior is too narrow; too small: too wide.
-summarise_study <- function(rows) {
+summarise_study <- function(results) {
   even <- scaled(0:99)
   even_sd <- sqrt(mean((even - 0.5)^2))
   even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
-  ranks <- rows |>
+  ranks <- results |>
     group_by(method, k, n, variable) |>
     reframe(
       datasets = n(),

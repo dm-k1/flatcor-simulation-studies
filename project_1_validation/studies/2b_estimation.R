@@ -27,13 +27,13 @@ methods <- c(flatcor_priors, "JZS default", "Zellner-Siow", "OLS")
 
 ## Fixed true slopes, noise SD 1: x1's is given; the others are "sparse" (one of
 ## 0.3, the rest 0) or "dense" (all 0.1)
-known_slopes <- function(design, dataset) {
-  k <- design$k
-  others <- if (design$others == "sparse") c(0.3, rep(0, k - 2)) else rep(0.1, k - 1)
-  slopes <- c(design$slope_x1, others)
-  with_seed_of("data", without(design, "method"), dataset, code = {
-    x <- correlated_predictors(design$n, k, design$correlation)
-    list(x = x, y = drop(x %*% slopes) + rnorm(design$n), slopes = slopes)
+known_slopes <- function(condition, dataset) {
+  k <- condition$k
+  others <- if (condition$others == "sparse") c(0.3, rep(0, k - 2)) else rep(0.1, k - 1)
+  slopes <- c(condition$slope_x1, others)
+  with_seed_of("data", without(condition, "method"), dataset, code = {
+    x <- correlated_predictors(condition$n, k, condition$correlation)
+    list(x = x, y = drop(x %*% slopes) + rnorm(condition$n), slopes = slopes)
   })
 }
 
@@ -43,19 +43,19 @@ known_slopes <- function(design, dataset) {
 ## A row per slope, with everything the results are calculated from: the true value, the
 ## estimate (posterior mean), its SD (OLS: standard error) and the 95% interval. The same in
 ## every row of a fit: the error in predicting new data, (b - beta)' Sigma (b - beta).
-analyse <- function(data, design, dataset) {
+analyse <- function(condition, data, dataset) {
   frame <- data.frame(data$x, y = data$y)
   formula <- reformulate(colnames(data$x), response = "y")
-  seed <- seed_of("fit", design, dataset)
+  seed <- seed_of("fit", condition, dataset)
   slopes <- switch(
-    design$method,
+    condition$method,
     `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, seed),
     `Zellner-Siow` = with_bayesfactor(formula, frame, 1, seed),
     OLS = with_least_squares(formula, frame),
-    with_flatcor(formula, frame, design$method, seed)
+    with_flatcor(formula, frame, condition$method, seed)
   )
 
-  covariance <- matrix(design$correlation, design$k, design$k)
+  covariance <- matrix(condition$correlation, condition$k, condition$k)
   diag(covariance) <- 1
   error <- slopes$estimate - data$slopes
   tibble(
@@ -115,7 +115,7 @@ of_draws <- function(slopes, divergent) {
 ## ---- How precise -----------------------------------------------------------------------
 
 ## Of every method's interval score as a share of OLS's (`precision_measure` in the plan)
-mcse_of_score <- function(rows) against_ols(per_fit(rows), "interval_score")$mcse
+mcse_of_score <- function(results) against_ols(per_fit(results), "interval_score")$mcse
 
 ## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width, plus a
 ## penalty of 2 / 0.05 = 40 times the distance by which it misses the true value. Lower is
@@ -126,8 +126,8 @@ interval_score <- function(lower, upper, truth) {
 }
 
 ## A row per fit: the means over all its slopes
-per_fit <- function(rows) {
-  rows |>
+per_fit <- function(results) {
+  results |>
     group_by(method, dataset) |>
     summarise(
       interval_score = mean(interval_score(lower, upper, truth)),
@@ -159,17 +159,17 @@ against_ols <- function(fits, column) {
 ## ---- The results tables ----------------------------------------------------------------
 
 ## The interval score is the main result; the others explain it
-summarise_study <- function(rows) {
-  estimates <- rows |>
+summarise_study <- function(results) {
+  estimates <- results |>
     group_by(k, n, correlation, others) |>
-    group_modify(function(rows, kind) {
-      fits <- per_fit(rows)
+    group_modify(function(results, kind) {
+      fits <- per_fit(results)
       bind_rows(
         "interval score / OLS" = against_ols(fits, "interval_score"),
         "interval width / OLS" = against_ols(fits, "width"),
         "prediction error / OLS" = against_ols(fits, "prediction_error"),
-        "bias of x1 (share of its slope)" = bias(filter(rows, slope == "x1")),
-        "coverage of x1's 95% interval" = coverage(filter(rows, slope == "x1")),
+        "bias of x1 (share of its slope)" = bias(filter(results, slope == "x1")),
+        "coverage of x1's 95% interval" = coverage(filter(results, slope == "x1")),
         .id = "quantity"
       ) |>
         left_join(

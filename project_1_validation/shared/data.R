@@ -24,12 +24,12 @@ correlated_predictors <- function(n, k, correlation, centred = FALSE) {
 ##                          intercept and noise SD (drawn from proper_priors(), or 0 and 1)
 ##   from each prior        the coefficients. Without x1 its coefficient is 0, and the
 ##                          others come from the prior of the model without it
-data_from_prior <- function(design, dataset, without_x1 = FALSE, draw_intercept_and_sd = FALSE) {
-  n <- design$n
-  k <- design$k
+data_from_prior <- function(condition, dataset, without_x1 = FALSE, draw_intercept_and_sd = FALSE) {
+  n <- condition$n
+  k <- condition$k
   shared <- with_seed_of(
     "data",
-    without(design, "method"),
+    without(condition, "method"),
     dataset,
     code = list(
       x = correlated_predictors(n, k, 0.3, centred = TRUE),
@@ -43,11 +43,11 @@ data_from_prior <- function(design, dataset, without_x1 = FALSE, draw_intercept_
   }
   covariance <- crossprod(shared$x) / n
 
-  in_noise_units <- with_seed_of("coefficients", design, dataset, code = {
+  in_noise_units <- with_seed_of("coefficients", condition, dataset, code = {
     if (without_x1) {
-      c(0, drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = design$method)))
+      c(0, drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = condition$method)))
     } else {
-      drop(draw_coefficients_from_prior(1, covariance, prior = design$method))
+      drop(draw_coefficients_from_prior(1, covariance, prior = condition$method))
     }
   })
   slopes <- shared$noise_sd * in_noise_units

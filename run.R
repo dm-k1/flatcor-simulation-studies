@@ -2,11 +2,8 @@
 ##  What runs now
 ##    Rscript run.R          every study
 ##    Rscript run.R 1b 3b    only these
-##  How it works: scheduler/README.md
 ## =====================================================================
-for (file in list.files("scheduler", "[.]R$", full.names = TRUE)) {
-  source(file)
-}
+library(SimScheduler) # run_plans(): what a plan and a study are is in ?plans
 
 source("project_1_validation/models/compile.R") # does nothing if they are there
 compile_models()
@@ -30,5 +27,6 @@ run_plans(
   workers = max(1, (parallelly::availableCores() - 1) %/% cores_per_batch),
   cores_per_batch = cores_per_batch,
   budget = 2500, # core hours
+  log_folder = "cache/logs/workers",
   extra = list(cmdstan = cmdstanr::cmdstan_version())
 )

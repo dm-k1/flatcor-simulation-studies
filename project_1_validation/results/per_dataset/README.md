@@ -3,7 +3,7 @@
 **A run of the present code** writes one final table per study, `<study>.csv` (such as
 `1b_invariance.csv`): a row per result, with the master seed, the task, the dataset and the design.
 There are none yet. What the columns mean is in each study's R file, and
-[`scheduler/README.md`](../../../scheduler/README.md) says how to make any of those datasets again.
+`run_one()` of [SimScheduler](https://github.com/dm-k1/SimScheduler) makes any of those datasets again.
 
 **The files here now (`study_*`) are those of the v2 run**, made by the code of tag
 [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results). The rest of this

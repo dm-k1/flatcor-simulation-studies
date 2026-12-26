@@ -1,4 +1,4 @@
-data,method,k,n,k_small,item,setting,growth,r_squared,precision_measure,precision_target,sample_size_rule,first,batch,measured_together,precision_target_share_of_slope
+generate,method,k,n,k_small,item,setting,growth,r_squared,precision_measure,precision_target,sample_size_rule,first,batch,measured_together,precision_target_share_of_slope
 set_r_squared,independent_partial_r,1,2,0,3b.1,,,1,mcse_of_log_bf,0.0486,square_root,20,5,,
 set_r_squared,independent_partial_r,2,3,0,3b.1,,,1,mcse_of_log_bf,0.0486,square_root,20,5,,
 set_r_squared,independent_partial_r,3,4,0,3b.1,,,1,mcse_of_log_bf,0.0486,square_root,20,5,,
