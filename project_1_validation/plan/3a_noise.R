@@ -9,8 +9,9 @@ priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_square
 
 size <- function(n, k) {
   create_plan(
-    function_name = "repeated_bayes_factor",
-    arg_method = priors,
+    generate = "data_from_prior",
+    analyse = "repeated_bayes_factor",
+    arg_prior = priors,
     arg_n = n,
     arg_k = k,
     arg_runs = 5,

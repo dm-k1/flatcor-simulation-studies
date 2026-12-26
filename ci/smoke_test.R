@@ -30,8 +30,8 @@ small_plan <- function(plan) {
   texts$predictors <- c("one", "two", "more")[pmin(k, 3)]
   covers <- vapply(
     names(texts),
-    function(name) paste(plan$function_name, name, texts[[name]]),
-    plan$function_name
+    function(name) paste(plan$generate, name, texts[[name]]),
+    plan$generate
   )
   covers <- matrix(covers, nrow(plan)) # also when the plan has one row
   size <- tapply(plan$arg_n * k, unit, max)

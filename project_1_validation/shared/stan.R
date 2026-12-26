@@ -1,6 +1,6 @@
 ## =====================================================================
-##  Around the fits: where compiled models are kept, cleaning up, and what is
-##  kept of a fit. The fits themselves are in bayes_factors.R, and in 1a, 2a and 2b.
+##  Fitting flatcor's models with Stan, where the compiled models are kept, and what is
+##  taken from a fit
 ## =====================================================================
 
 ## For the intercept and sigma, where the prior itself is drawn from (1a, 2a):
@@ -11,28 +11,57 @@ proper_priors <- function() {
 }
 
 ## Stan draws outside R, so each fit gets a seed drawn in R. The scheduler starts R's
-## generator for every dataset, so these are the same when a dataset is run again. Draw
-## them all before the first fit: what a fit does to R's generator does not matter then.
-new_seeds <- function(how_many) sample.int(1e9, how_many)
+## generator for every dataset, so it is the same when a dataset is run again.
+new_seed <- function() sample.int(1e9, 1)
 
 ## CmdStan's programs and BridgeStan's libraries, named after their Stan code
 ## (models/compile.R makes them)
 models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 
-## Runs a fit with the compiled models above, and deletes the files CmdStan
-## leaves, which would fill a worker's disk. Without the warning about divergent
-## transitions: divergent_transitions() counts them.
-fit_and_clean_up <- function(fit) {
+## flatcor's model, with the settings that are the same everywhere. `iter` is per chain, with
+## the 1,000 for warmup: bridge sampling needs 10,000 draws, estimates fewer. It uses the
+## compiled models above, and deletes the files CmdStan leaves, which would fill a worker's
+## disk. Without the warning about divergent transitions: divergent_transitions() counts them.
+fit_flatcor <- function(
+  formula,
+  data,
+  prior,
+  other_priors = reference_priors(), # flatcor's own: a flat intercept and 1/sigma
+  chains = 4,
+  iter = 11000,
+  adapt_delta = 0.95,
+  seed = new_seed(),
+  ...
+) {
+  force(seed) # drawn before anything else
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
   dir.create(output)
   data_files <- function() list.files(tempdir(), "^standata-.*[.]json$", full.names = TRUE)
   earlier <- data_files()
   on.exit(unlink(c(output, setdiff(data_files(), earlier)), recursive = TRUE))
-  withr::with_options(
-    list(cmdstanr_write_stan_file_dir = models_folder(), cmdstanr_output_dir = output),
-    suppressWarnings(fit)
+  withr::local_options(
+    cmdstanr_write_stan_file_dir = models_folder(),
+    cmdstanr_output_dir = output
   )
+  # what a fit does to R's generator must not change the seed of the next one
+  withr::with_preserve_seed(suppressWarnings(flatcor_brm(
+    formula,
+    data,
+    prior = prior,
+    other_priors = other_priors,
+    backend = "cmdstanr",
+    chains = chains,
+    cores = chains,
+    warmup = 1000,
+    iter = iter,
+    control = list(adapt_delta = adapt_delta),
+    seed = seed,
+    refresh = 0,
+    silent = 2,
+    sig_figs = 18, # with fewer digits a draw near R = 1 is rounded to the bound
+    ...
+  )))
 }
 
 ## On Linux every model loads CmdStan's TBB library when it starts, and a compile
@@ -52,7 +81,7 @@ use_own_tbb <- function() {
 }
 
 
-## ---- What is kept of a fit -------------------------------------------------------------
+## ---- What is taken from a fit ----------------------------------------------------------
 
 ## The number of divergent transitions, over all chains
 divergent_transitions <- function(fit) {
@@ -60,36 +89,17 @@ divergent_transitions <- function(fit) {
   sum(vapply(per_chain, function(chain) sum(chain[, "divergent__"]), 1))
 }
 
-## R-squared of each draw: f^2 / (1 + f^2), with f^2 = b' Sigma b / sigma^2.
-## `slopes`: a row per draw
-r_squared_of <- function(slopes, sigma, covariance) {
-  f_squared <- rowSums((slopes %*% covariance) * slopes) / sigma^2
-  f_squared / (1 + f_squared)
-}
-
-## R-squared of each draw of a fit (NULL without predictors)
-r_squared_draws <- function(fit) {
-  predictors <- brms::standata(fit)$X[, -1, drop = FALSE] # without the intercept
-  if (ncol(predictors) == 0) {
-    return(NULL)
-  }
-  draws <- posterior::as_draws_matrix(fit)
-  slopes <- unclass(draws)[, paste0("b_", colnames(predictors)), drop = FALSE]
-  centred <- scale(predictors, scale = FALSE)
-  r_squared_of(slopes, as.vector(draws[, "sigma"]), crossprod(centred) / nrow(centred))
-}
-
-## All draws of a fit, with R-squared
-all_draws_of <- function(fit) {
+## All draws of a fit, with R-squared: f^2 / (1 + f^2), with f^2 = b' Sigma b / sigma^2
+draws_with_r_squared <- function(fit) {
   draws <- posterior::as_draws_array(fit)
-  r_squared <- r_squared_draws(fit)
-  if (is.null(r_squared)) {
-    return(draws)
-  }
+  values <- unclass(posterior::as_draws_matrix(draws))
+  x <- brms::standata(fit)$X[, -1, drop = FALSE] # without the intercept
+  slopes <- values[, paste0("b_", colnames(x)), drop = FALSE]
+  f_squared <- rowSums((slopes %*% covariance_of(x)) * slopes) / values[, "sigma"]^2
   posterior::bind_draws(
     draws,
     posterior::as_draws_array(array(
-      r_squared,
+      f_squared / (1 + f_squared),
       dim = c(posterior::niterations(draws), posterior::nchains(draws), 1),
       dimnames = list(NULL, NULL, "R_squared")
     ))

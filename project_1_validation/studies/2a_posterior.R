@@ -4,7 +4,7 @@
 ##
 ##  Simulation-based calibration. A row of the plan (plan/2a_posterior.csv) is one
 ##  prior and size.
-##    1. true values drawn from the prior, and data from them
+##    1. true values drawn from the prior, and data from them   truth_and_data()
 ##    2. the posterior, and the rank of each true value in it   ranks_in_posterior()
 ##    3. enough datasets to know the mean rank (`mcse` in the plan)
 ##    4. ranks spread evenly?                            summarise_study()
@@ -19,19 +19,32 @@ draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 
 
-## ---- One dataset -----------------------------------------------------------------------
+## ---- The data -------------------------------------------------------------------------
+
+## The slopes, intercept and noise SD come from the prior the model gets
+truth_and_data <- function(prior, n, k) {
+  data_from_prior(prior, n, k, draw_intercept_and_sd = TRUE)
+}
+
+
+## ---- The analysis ---------------------------------------------------------------------
 
 ## A row each for x1's slope, sigma and R-squared: the true value and its rank among
-## 99 draws, from 0 (below all of them) to 99 (above all). The slopes, intercept and noise SD come from the prior the
-## model gets.
-ranks_in_posterior <- function(method, n, k) {
-  data <- data_from_prior(method, n, k, draw_intercept_and_sd = TRUE)
-  seed <- new_seeds(1)
+## 99 draws, from 0 (below all of them) to 99 (above all)
+ranks_in_posterior <- function(data, prior) {
   formula <- reformulate(colnames(data$x), response = "y")
-  fit <- fit_model(formula, data.frame(y = data$y, data$x), method, seed)
+  fit <- fit_flatcor(
+    formula,
+    data.frame(y = data$y, data$x),
+    prior,
+    other_priors = proper_priors(),
+    chains = 1,
+    iter = 1000 + draws,
+    adapt_delta = 0.8
+  )
 
   truth <- c(b_x1 = data$slopes[[1]], sigma = data$noise_sd, R_squared = data$r_squared)
-  posterior <- posterior::subset_draws(all_draws_of(fit), variable = names(truth))
+  posterior <- posterior::subset_draws(draws_with_r_squared(fit), variable = names(truth))
   ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
   ranked <- ranked[-nrow(ranked), ] # 99 draws: ranks 0 to 99, an even number of them
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
@@ -39,30 +52,12 @@ ranks_in_posterior <- function(method, n, k) {
   list(
     measured = tibble(variable = names(truth), scaled_rank = as.vector(ranks) / 99),
     other = tibble(
-      seed,
       true_value = unname(truth),
       rank = as.vector(ranks),
       ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
       divergent = divergent_transitions(fit)
-    ),
-    data = data
+    )
   )
-}
-
-fit_model <- function(formula, data, prior, seed) {
-  fit_and_clean_up(flatcor_brm(
-    formula,
-    data,
-    prior = prior,
-    other_priors = proper_priors(),
-    backend = "cmdstanr",
-    chains = 1,
-    warmup = 1000,
-    iter = 1000 + draws,
-    seed = seed,
-    refresh = 0,
-    silent = 2
-  ))
 }
 
 
@@ -75,7 +70,7 @@ summarise_study <- function(results) {
   even_sd <- sqrt(mean((even - 0.5)^2))
   even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
   ranks <- results |>
-    group_by(method, k, n, variable) |>
+    group_by(prior, k, n, variable) |>
     reframe(
       datasets = n(),
       divergent = sum(divergent),

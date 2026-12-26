@@ -4,71 +4,59 @@
 ##
 ##  The plan (plan/1b_invariance.csv) has one row. All four priors get the same datasets,
 ##  each on its own worker.
-##    1. an ordinary dataset, and the same in other units and in another coding
-##    2. the Bayes factors of all versions, for one prior       bayes_factors_of_versions()
+##    1. an ordinary dataset, and the same in other units
+##       and in another coding                                  data_in_three_versions()
+##    2. the Bayes factors of all versions, with one prior      bayes_factors_of_versions()
 ##    3. how much they change, per dataset                      changes_of()
 ##    4. enough datasets to know the size of the changes        mcse_of_sd()
 ##    5. the changes: expected 0 for every dataset              summarise_study()
 ## =====================================================================
 library(flatcor)
-library(bridgesampling)
 library(dplyr)
 
-source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/bayes_factors.R", local = TRUE)
-source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
-## ---- One dataset -----------------------------------------------------------------------
+## ---- The data -------------------------------------------------------------------------
 
 ## An ordinary regression like the package's example, with noise SD 1 and x1, x2 and x3 as
-## the true slopes, in three versions. Five Bayes factors: all predictors against
-## none, and x1. After recoding x1 is something else, so that one has no counterpart there.
-bayes_factors_of_versions <- function(n, x1, x2, x3, correlation, method) {
+## the true slopes, in three versions
+data_in_three_versions <- function(n, x1, x2, x3, correlation) {
   x <- correlated_predictors(n, 3, correlation)
-  original <- list(x = x, y = drop(x %*% c(x1, x2, x3)) + rnorm(n))
-  data <- list(original = original, rescaled = rescaled(original), recoded = recoded(original))
-
-  all_predictors <- y ~ x1 + x2 + x3
-  compare <- function(bayes_factor, version, smaller_model) {
-    frame <- data.frame(y = data[[version]]$y, data[[version]]$x)
-    tibble(
-      bayes_factor,
-      version,
-      log_bayes_factor(all_predictors, smaller_model, frame, method)
-    )
-  }
-  results <- bind_rows(
-    compare("all predictors", "original", y ~ 1),
-    compare("all predictors", "rescaled", y ~ 1),
-    compare("all predictors", "recoded", y ~ 1),
-    compare("x1", "original", y ~ x2 + x3),
-    compare("x1", "rescaled", y ~ x2 + x3)
-  )
-  main <- c("bayes_factor", "version", "log_bf")
-  list(measured = results[main], other = select(results, -all_of(main)), data = data)
+  original <- data.frame(y = drop(x %*% c(x1, x2, x3)) + rnorm(n), x)
+  list(original = original, rescaled = rescaled(original), recoded = recoded(original))
 }
 
 ## Other units: x1 -> 100 x1 + 7, x2 -> -0.01 x2, x3 -> x3 - 50, y -> 1000 y - 3
 rescaled <- function(data) {
-  list(
-    x = cbind(x1 = 100 * data$x[, 1] + 7, x2 = -0.01 * data$x[, 2], x3 = data$x[, 3] - 50),
-    y = 1000 * data$y - 3
-  )
+  mutate(data, x1 = 100 * x1 + 7, x2 = -0.01 * x2, x3 = x3 - 50, y = 1000 * y - 3)
 }
 
 ## Other coding of the same model space: x1, x2 -> x1 + x2, x1 - x2
 recoded <- function(data) {
-  list(
-    x = cbind(
-      x1 = data$x[, 1] + data$x[, 2],
-      x2 = data$x[, 1] - data$x[, 2],
-      x3 = data$x[, 3]
-    ),
-    y = data$y
-  )
+  data.frame(y = data$y, x1 = data$x1 + data$x2, x2 = data$x1 - data$x2, x3 = data$x3)
+}
+
+
+## ---- The analysis ---------------------------------------------------------------------
+
+## With one of flatcor_models, in shared/methods.R, five Bayes factors: all predictors against
+## none, and x1. After recoding x1 is something else, so that one has no counterpart there.
+bayes_factors_of_versions <- function(data, method) {
+  results <- bind_rows(lapply(names(data), function(version) {
+    model <- function(formula) method(formula, data[[version]])
+    full <- model(y ~ x1 + x2 + x3)
+    bayes_factors <- list(`all predictors` = log_bayes_factor(full, model(y ~ 1)))
+    if (version != "recoded") {
+      bayes_factors$x1 <- log_bayes_factor(full, model(y ~ x2 + x3))
+    }
+    tibble(version, bind_rows(bayes_factors, .id = "bayes_factor"))
+  }))
+  main <- c("bayes_factor", "version", "log_bf")
+  list(measured = results[main], other = select(results, -all_of(main)))
 }
 
 
@@ -76,10 +64,15 @@ recoded <- function(data) {
 
 ## Of the SD of the changes, as a share of that SD, per prior and kind of change
 ## (`target_type` in the plan)
-mcse_of_sd <- function(results) {
-  changes <- changes_of(results)
-  kind <- paste(changes$method, changes$bayes_factor, changes$version)
-  vapply(split(changes$change, kind), relative_mcse, 1)
+mcse_of_sd <- function(results, target) {
+  changes_of(results) |>
+    group_by(method, bayes_factor, version) |>
+    summarise(
+      precision = relative_mcse(change),
+      target = !!target,
+      needed = SimScheduler::datasets_needed(precision, target, datasets_now = n()),
+      .groups = "drop"
+    )
 }
 
 ## The usual standard error of an SD, divided by the SD. It takes the kurtosis from the

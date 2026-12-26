@@ -29,11 +29,11 @@ Where σ is known in advance (coverage, from which 2b's starting number follows)
 
 ## The data sets
 
-Every dataset is made by the function that the plan names in `function_name`, which then also does everything with it.
+Every dataset is made by the function that the plan names in `generate`. The one in `analyse` then does everything with it.
 
-**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so everything in the dataset follows from it: first the data, then what is done with them. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seeds()`, `shared/stan.R`). The second model of a Bayes factor gets that seed + 1, and bridge sampling the seeds of its fits.
+**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so the data follow from it. The analysis starts at a seed of its own, made from that one and the name of the method. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seed()`, `shared/stan.R`), and so does bridge sampling.
 
-- **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because all methods of a dataset start with the same seed, and each makes the data first (1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
+- **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because all methods of a dataset start with the same seed, and each makes the data first, without knowing the method (1a, 1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
 - **Where the data are drawn from the prior itself** (2a, 3a), every prior has datasets of its own.
 - **A bootstrap** for an MCSE starts from the master seed itself, so it is the same every time.
 
@@ -41,11 +41,11 @@ So the same dataset always gives the same numbers, in any order, on any number o
 
 | Data set | Function | One dataset | Used by | Why this data |
 |------------------|------------------|------------------|------------------|------------------|
-| **Prior-only predictors** | `prior_draws()` | *n* = 60 predictors: one; three and eight, each with a sample correlation of exactly 0 or .4 between every pair (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
-| **Ordinary regression** | `bayes_factors_of_versions()` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
-| **Data from the prior** | `ranks_in_posterior()` (2a), `bayes_factor_for_x1()` and `repeated_bayes_factor()` (3a), through `data_from_prior()` in `shared/data.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; in half the datasets of 3a's part A, *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
-| **Known slopes** | `estimated_slopes()` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
-| **Set R²** | `fixed_r_squared()` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
+| **Prior-only predictors** | `exact_predictors()` | *n* = 60 predictors: one; three and eight, each with a sample correlation of exactly 0 or .4 between every pair (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
+| **Ordinary regression** | `data_in_three_versions()` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
+| **Data from the prior** | `data_from_prior()` in `shared/data.R` (3a part B), and through it `truth_and_data()` (2a) and `half_without_x1()` (3a part A) | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; in half the datasets of 3a's part A, *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
+| **Known slopes** | `known_slopes()` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
+| **Set R²** | `exact_r_squared()` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
 | **Nested models** | `nested_models()` | standard normal predictors for a smaller and a larger model (the larger adds *q* null predictors, or, for the alternative, a real *x*₁ = 0.15), noise SD 1. For 3b.8 and 3b.9 the larger model grows with *n*: *k* = *n*/4 or √*n* predictors (at most 90), with no real slope, or 3 of 0.3 in both models | 3b.3–3b.6, 3b.8, 3b.9 | the rate at which the Bayes factor for the true model grows with *n*, also when the number of predictors grows |
 
 **Data from the prior, in detail.** One dataset = predictors × coefficients + noise:

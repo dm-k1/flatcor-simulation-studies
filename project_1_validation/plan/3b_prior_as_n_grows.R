@@ -6,7 +6,9 @@
 library(SimScheduler)
 
 plan <- create_plan(
-  function_name = "prior_against_limit",
+  generate = "sample_of_predictors",
+  analyse = "gap_to_limit",
+  arg_prior = c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared"),
   arg_n = c(30, 300, 100000),
   arg_k = 3,
   target_type = "count",

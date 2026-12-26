@@ -11,17 +11,20 @@ Rscript project_1_validation/plan/3b_nested_models.R
 
 **A row is one kind of dataset.** Methods that are compared on the same datasets have no rows
 of their own: the column `methods` names a list of them, and each runs on its own worker with the
-same data. The lists are in [`shared/methods.R`](../shared/methods.R). Only where the data are drawn from the
-prior itself (2a, 3a) does each prior have its own rows, in the column `arg_method`.
+same data. The lists are in [`shared/methods.R`](../shared/methods.R): flatcor's four
+priors, or those and the two defaults. Only where the data are drawn from the
+prior itself (2a, 3a), or are about the prior alone (3b.7), does each prior have its own rows, in the column
+`arg_prior`.
 
 The beginning of a column's name says who uses it. More about them: `?plans` in the package
 [SimScheduler](https://github.com/dm-k1/SimScheduler), which runs the plans.
 
 | Columns | |
 |---|---|
-| `function_name` | the study's function that does one dataset from start to finish |
-| `arg_...` | its arguments: `arg_n` (people) is passed as `n`, `arg_k` (predictors) as `k` |
-| `methods` | the methods to compare on the same datasets: 1b, 2b, and 3b's Bayes factors |
+| `generate` | the study's function that makes the data |
+| `analyse` | the study's function that analyses them, with one method |
+| `arg_...` | their arguments: `arg_n` (people) is passed as `n`, `arg_k` (predictors) as `k` |
+| `methods` | the methods to compare on the same datasets: the name of a list with a function for each |
 | `target_type`, `target` | when it is enough |
 | `first`, `batch` | datasets before the first measurement, and per batch |
 | `measured_together` | rows that are measured as one group: only in 3b, for a slope over several *n* |
@@ -43,7 +46,8 @@ There are two ways to have enough:
   results. A task starts with `first` datasets, then it is measured how precise they are,
   most often as a Monte Carlo SE (MCSE), and the task gets more datasets until that is at
   most `target`. With several methods it has to be so for each of them: the one that is
-  furthest off decides. How many more it gets is up to the package's rule `square_root`.
+  needs most datasets decides, and all methods get that many. The function that measures also says how many are
+  needed.
 
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
@@ -70,8 +74,8 @@ use the 5%, for the reasons below. The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
 An MCSE shrinks with the square root of the number of datasets. So
-`datasets * (precision / target)^2` are needed. That is an estimate, so
-the scheduler measures again when they are back.
+`datasets * (precision / target)^2` are needed, which SimScheduler's `datasets_needed()` calculates. That is an
+estimate, so the scheduler measures again when they are back.
 
 ## How each MCSE is measured
 
@@ -125,7 +129,7 @@ draws that this is at most .01, because then chance rarely gives a larger gap:
   taken at three points, not along the whole curve.
 
 One run starts, and the function `chance_gap()` says what gap chance explains now. That gap also
-halves with four times the draws, so the same `square_root` rule estimates the number of
+halves with four times the draws, so the same `datasets_needed()` estimates the number of
 runs. The results give every check's own gap next to what chance explains.
 </details>
 

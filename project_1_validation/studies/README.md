@@ -18,15 +18,27 @@ same parts:
 
 | Part | What it does |
 |---|---|
-| One dataset | the function that the plan names in `function_name` makes one dataset and does everything with it |
-| How precise | the function in `target_type` says whether there is enough. Only where the package's own `mcse` will not do |
+| The data | the function that the plan names in `generate` makes one dataset |
+| The analysis | the function in `analyse` gets those data, and one method if several are compared |
+| How precise | the function in `target_type` says how precise the results are, and how many datasets they need. Only where the package's own `mcse` will not do |
 | The results tables | `summarise_study()` puts all datasets together |
 
-Where methods are compared on the same data (1b, 2b and 3b), the function does one method. The methods
-run on different workers, and each makes the same data first, from the same seed.
+For every dataset it goes like this:
 
-The function returns `measured` (what must become precise enough), `other` (only saved) and `data` (to look
-at with `run_one()`, not saved).
+```r
+data   <- generate(n, k, ...)   # from the dataset's own seed
+result <- analyse(data, method)
+```
+
+Where methods are compared on the same data (1a, 1b, 2b and 3b), there is a list with a function per
+method, in [`shared/methods.R`](../shared/methods.R). Such a function only makes a model of the data. The
+analysis takes from it what the study needs: draws, estimates or a Bayes factor. The methods run on different workers, and each makes the same data first, from the same seed. A method
+can be added to the list later, and then only that one has to run.
+
+In 2a and 3a the data are drawn from the prior itself. So there the prior is an argument of both functions, and
+every prior has datasets of its own. 3b.7 does the same: it is about the prior alone, without a model.
+
+The analysis returns `measured` (what must become precise enough) and `other` (only saved).
 
 ## 1a. Does flatcor draw the prior it claims?
 

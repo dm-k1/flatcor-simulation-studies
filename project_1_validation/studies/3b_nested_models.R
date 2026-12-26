@@ -4,8 +4,8 @@
 ##
 ##  Two models: one has only x1, x2 and x3 (or fewer, or none), the other also has the
 ##  `tested` predictors. A row of the plan (plan/3b_nested_models.csv) is one n.
-##    1. data in which the tested predictors do nothing, or are real (`tested_slope`)
-##    2. with one method the log Bayes factor for the model that is true
+##    1. data in which the tested predictors do nothing, or are real      nested_models()
+##    2. with one method, the log Bayes factor for the true model  evidence_for_true_model()
 ##    3. the slope of its median against log n. The rows that belong to one slope are
 ##       `measured_together`, until it is precise enough     mcse_of_slope()
 ##    4. each slope next to the rate that is expected        summarise_study()
@@ -13,35 +13,26 @@
 ##  get the same data, each on its own worker.
 ## =====================================================================
 library(flatcor)
-library(bridgesampling)
 library(dplyr)
 
-source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/methods.R", local = TRUE)
 source("project_1_validation/shared/bayes_factors.R", local = TRUE)
-source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 
-## ---- One dataset -----------------------------------------------------------------------
+## ---- The data --------------------------------------------------------------------------
 
 ## x1, x2, x3: the true slopes of the predictors in both models. Uncorrelated predictors, and
-## noise with SD 1
-nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slope, method) {
+## noise with SD 1. With the formulas of the two models
+nested_models <- function(n, x1 = NULL, x2 = NULL, x3 = NULL, tested, tested_slope) {
   in_both <- c(x1, x2, x3)
   slopes <- c(in_both, rep(tested_slope, tested))
   x <- correlated_predictors(n, length(slopes), 0)
-  data <- data.frame(y = drop(x %*% slopes) + rnorm(n), x)
-
-  without_tested <- formula_of(head(colnames(x), length(in_both)))
-  with_tested <- formula_of(colnames(x))
-  result <- log_bayes_factor(without_tested, with_tested, data, method)
-  # `log_bf` is for the model without them, which is true when they do nothing
-  result$log_bf_true <- if (tested_slope == 0) result$log_bf else -result$log_bf
   list(
-    measured = select(result, log_bf_true),
-    other = select(result, -log_bf_true),
-    data = data
+    observed = data.frame(y = drop(x %*% slopes) + rnorm(n), x),
+    without_tested = formula_of(head(colnames(x), length(in_both))),
+    with_tested = formula_of(colnames(x))
   )
 }
 
@@ -50,19 +41,37 @@ formula_of <- function(columns) {
 }
 
 
+## ---- The analysis ---------------------------------------------------------------------
+
+## With one of all_models, in shared/methods.R
+evidence_for_true_model <- function(data, method, tested_slope) {
+  result <- log_bayes_factor(
+    method(data$without_tested, data$observed),
+    method(data$with_tested, data$observed)
+  )
+  # `log_bf` is for the model without them, which is true when they do nothing
+  log_bf_true <- if (tested_slope == 0) result$log_bf else -result$log_bf
+  list(measured = tibble(log_bf_true), other = result)
+}
+
+
 ## ---- How precise -----------------------------------------------------------------------
 
 ## Of the slope, per method (`target_type` in the plan), with its target:
 ##   the rate is known         the plan's `target` times that rate
 ##   only its sign matters     a tenth of the slope itself, at least `target`
-mcse_of_slope <- function(results) {
+mcse_of_slope <- function(results, target) {
   bind_rows(lapply(split(results, results$method), function(results) {
     slope <- slope_of_medians(results)
     rate <- expected_rate(results)
-    target <- results$target[1]
     tibble(
       precision = slope$mcse,
-      target = if (is.na(rate)) max(target, 0.1 * abs(slope$estimate)) else target * rate
+      target = if (is.na(rate)) max(target, 0.1 * abs(slope$estimate)) else target * rate,
+      needed = SimScheduler::datasets_needed(
+        precision,
+        target,
+        nrow(results) / n_distinct(results$n)
+      )
     )
   }))
 }

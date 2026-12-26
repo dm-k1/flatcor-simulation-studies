@@ -9,8 +9,9 @@ priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_square
 
 size <- function(n, k) {
   create_plan(
-    function_name = "ranks_in_posterior",
-    arg_method = priors,
+    generate = "truth_and_data",
+    analyse = "ranks_in_posterior",
+    arg_prior = priors,
     arg_n = n,
     arg_k = k,
     target_type = "mcse",

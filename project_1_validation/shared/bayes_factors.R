@@ -1,73 +1,42 @@
 ## =====================================================================
-##  A Bayes factor with one of the methods (studies 1b, 3a and 3b)
-##    flatcor's priors          both models are fitted, then bridge sampling
-##    JZS and Zellner-Siow      the BayesFactor package's formula, without Stan
+##  A Bayes factor from two models that the same method made (studies 1b, 3a and 3b).
+##  The methods: methods.R
 ## =====================================================================
+
+source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # BridgeStan's density
 
 ## The log Bayes factor of model a against model b, with its approximate Monte Carlo SE
 ## (`error`): one row
-log_bayes_factor <- function(model_a, model_b, data, method) {
-  seed <- new_seeds(1)
-  # a study can ask for several Bayes factors of one dataset: what a fit does to R's
-  # generator must not change the seed of the next one
-  result <- withr::with_preserve_seed(
-    if (method %in% flatcor_priors) {
-      with_bridge_sampling(model_a, model_b, data, method, seed)
-    } else {
-      with_formula(model_a, model_b, data, default_scales[[method]])
-    }
-  )
-  tibble::tibble(seed, result)
-}
-
-## Both marginal likelihoods, divided. Bridge sampling needs many more draws than an
-## estimate: 10,000 per chain.
-with_bridge_sampling <- function(model_a, model_b, data, prior, seed) {
-  fit <- function(model, seed) {
-    fit_and_clean_up(flatcor_brm(
-      model,
-      data,
-      prior = prior, # flat intercept, 1/sigma: flatcor's reference_priors()
-      backend = "cmdstanr",
-      chains = 4,
-      cores = 4,
-      warmup = 1000,
-      iter = 11000,
-      control = list(adapt_delta = 0.95),
-      seed = seed,
-      refresh = 0,
-      silent = 2,
-      sig_figs = 18 # with fewer digits a draw near R = 1 is rounded to the bound
-    ))
-  }
-  fits <- list(fit(model_a, seed), fit(model_b, seed + 1))
-  bridges <- list(
-    bridge_sampler(bridgestan_density(fits[[1]], dir = models_folder()), seed = seed),
-    bridge_sampler(bridgestan_density(fits[[2]], dir = models_folder()), seed = seed + 1)
-  )
-  errors <- vapply(bridges, function(bridge) bridgesampling::error_measures(bridge)$cv, 1)
+log_bayes_factor <- function(model_a, model_b) {
+  # both are made before the bridge sampling, so the order of the seeds is clear
+  force(model_a)
+  force(model_b)
+  evidence <- if (inherits(model_a, "brmsfit")) marginal_likelihood else against_intercept
+  a <- evidence(model_a)
+  b <- evidence(model_b)
   tibble::tibble(
-    log_bf = bayes_factor(bridges[[1]], bridges[[2]], log = TRUE)$bf,
-    error = sqrt(sum(errors^2)),
-    divergent = sum(vapply(fits, divergent_transitions, 1))
+    log_bf = a$log - b$log,
+    error = sqrt(a$error^2 + b$error^2),
+    divergent = a$divergent + b$divergent
   )
 }
 
-## Each model against the intercept, from its R-squared, and then divided
-with_formula <- function(model_a, model_b, data, scale) {
-  against_intercept <- function(model) {
-    k <- length(attr(terms(model), "term.labels"))
-    if (k == 0) {
-      return(list(bf = 0, properror = 0))
-    }
-    r_squared <- summary(lm(model, data))$r.squared
-    BayesFactor::linearReg.R2stat(nrow(data), k, r_squared, rscale = scale, simple = FALSE)
-  }
-  a <- against_intercept(model_a)
-  b <- against_intercept(model_b)
-  tibble::tibble(
-    log_bf = a$bf - b$bf,
-    error = sqrt(a$properror^2 + b$properror^2),
-    divergent = 0
+## With bridge sampling, for a model fitted with Stan
+marginal_likelihood <- function(fit) {
+  density <- bridgestan_density(fit, dir = models_folder())
+  bridge <- bridgesampling::bridge_sampler(density, seed = new_seed())
+  list(
+    log = bridge$logml,
+    error = bridgesampling::error_measures(bridge)$cv,
+    divergent = divergent_transitions(fit)
   )
+}
+
+## BayesFactor gives the Bayes factor against the model without predictors (NULL)
+against_intercept <- function(model) {
+  if (is.null(model)) {
+    return(list(log = 0, error = 0, divergent = 0))
+  }
+  result <- BayesFactor::extractBF(model, logbf = TRUE)
+  list(log = result$bf, error = result$error, divergent = 0)
 }

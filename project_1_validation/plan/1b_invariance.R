@@ -6,13 +6,14 @@
 library(SimScheduler)
 
 plan <- create_plan(
-  function_name = "bayes_factors_of_versions",
+  generate = "data_in_three_versions",
+  analyse = "bayes_factors_of_versions",
   arg_n = 60,
   arg_x1 = 0.3,
   arg_x2 = 0.2,
   arg_x3 = 0,
   arg_correlation = 0.4,
-  methods = "flatcor_priors",
+  methods = "flatcor_models",
   target_type = "mcse_of_sd",
   target = 0.1,
   first = 50,

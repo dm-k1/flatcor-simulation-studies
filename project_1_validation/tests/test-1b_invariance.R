@@ -1,12 +1,13 @@
-root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
-opened <- withr::with_dir(root, SimScheduler::read_study("1b_invariance"))
+opened <- open_plan("1b_invariance")
 study <- opened$functions
 
 test_that("rescaling and recoding keep the model space: the fit stays as good", {
   x <- withr::with_seed(1, matrix(rnorm(180), 60))
-  original <- list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + withr::with_seed(2, rnorm(60)))
+  colnames(x) <- c("x1", "x2", "x3")
+  y <- drop(x %*% c(0.3, 0.2, 0)) + withr::with_seed(2, rnorm(60))
+  original <- data.frame(y, x)
   data <- list(rescaled = study$rescaled(original), recoded = study$recoded(original))
-  r_squared <- function(data) summary(lm(data$y ~ data$x))$r.squared
+  r_squared <- function(data) summary(lm(y ~ ., data))$r.squared
   expect_equal(r_squared(data$rescaled), r_squared(original))
   expect_equal(r_squared(data$recoded), r_squared(original))
 })
@@ -42,12 +43,14 @@ test_that("every prior has to be precise, for each of its three changes", {
     dataset = 1:20,
     version = c("original", "rescaled", "recoded"),
     bayes_factor = c("all predictors", "x1"),
-    method = study$flatcor_priors,
+    method = names(study$flatcor_models),
     stringsAsFactors = FALSE
   )
   results <- results[!(results$bayes_factor == "x1" & results$version == "recoded"), ]
   results$log_bf <- withr::with_seed(1, rnorm(nrow(results)))
-  expect_length(study$mcse_of_sd(results), 12)
+  now <- study$mcse_of_sd(results, target = 0.1)
+  expect_equal(nrow(now), 12)
+  expect_equal(now$needed, SimScheduler::datasets_needed(now$precision, 0.1, 20))
   expect_equal(nrow(study$summarise_study(results)$changes), 12)
 })
 
@@ -65,21 +68,14 @@ test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
   expect_gt(mixed[1], 1.2 * normal[1])
 })
 
-test_that("every version is analysed, and every prior gets the same data", {
-  original <- study$log_bayes_factor
-  withr::defer(study$log_bayes_factor <- original)
-  study$log_bayes_factor <- function(model_a, model_b, data, method) {
-    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
-  } # no fits
-  ones <- lapply(opened$arguments, function(arguments) {
-    withr::with_seed(1, do.call(study$bayes_factors_of_versions, arguments))
-  })
-  expect_length(ones, 4)
-  one <- ones[[1]]
-  expect_equal(dim(one$data$original$x), c(60, 3))
+test_that("every version is analysed, for every prior", {
+  expect_length(opened$arguments, 4)
+  opened <- open_plan("1b_invariance") # its functions change here
+  with_made_up_bayes_factors(opened$functions, 0)
+  data <- data_of(opened, 1)
+  expect_named(data, c("original", "rescaled", "recoded"))
+  expect_equal(dim(data$original), c(60, 4))
+  one <- analysis_of(opened, 1, data, method = no_model)
   expect_equal(nrow(one$measured), 5)
   expect_false(anyDuplicated(one$measured[c("bayes_factor", "version")]) > 0)
-  for (other in ones) {
-    expect_identical(other$data, one$data)
-  }
 })

@@ -7,10 +7,12 @@ library(SimScheduler)
 
 predictors <- function(k, correlation) {
   create_plan(
-    function_name = "prior_draws",
+    generate = "exact_predictors",
+    analyse = "prior_draws",
     arg_n = 60,
     arg_k = k,
     arg_correlation = correlation,
+    methods = "flatcor_models",
     target_type = "chance_gap",
     target = 0.01,
     first = 1

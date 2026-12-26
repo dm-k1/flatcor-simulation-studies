@@ -11,14 +11,15 @@ library(SimScheduler)
 ##   tested_slope   their true slope
 over_n <- function(criterion, n, x1 = NA, x2 = NA, x3 = NA, tested, tested_slope = 0, name) {
   plan <- create_plan(
-    function_name = "nested_models",
+    generate = "nested_models",
+    analyse = "evidence_for_true_model",
     arg_n = n,
     arg_x1 = x1,
     arg_x2 = x2,
     arg_x3 = x3,
     arg_tested = NA,
     arg_tested_slope = tested_slope,
-    methods = "priors_and_defaults",
+    methods = "all_models",
     target_type = "mcse_of_slope",
     target = 0.051,
     first = 50,

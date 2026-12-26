@@ -1,23 +1,21 @@
-root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
-read <- function(study) withr::with_dir(root, SimScheduler::read_study(study))
-nested <- read("3b_nested_models")
+nested <- open_plan("3b_nested_models")
 study <- nested$functions
 plan <- nested$plan
-methods <- study$priors_and_defaults
+methods <- names(study$all_models)
 
 test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
-  opened <- read("3b_fixed_r_squared")
-  opened$functions$log_bayes_factor <- function(model_a, model_b, data, method) {
-    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
-  } # no fits
-  for (arguments in opened$arguments) {
-    one <- do.call(opened$functions$fixed_r_squared, arguments)
-    expect_equal(nrow(one$measured), 1)
-    expect_equal(dim(one$data), c(arguments$n, arguments$k + 1))
-    fit <- suppressWarnings(summary(lm(y ~ ., one$data)))
-    expect_equal(fit$r.squared, arguments$r_squared)
-  }
+  opened <- open_plan("3b_fixed_r_squared")
+  with_made_up_bayes_factors(opened$functions, 0)
   expect_length(opened$arguments, 4 * nrow(opened$plan)) # each with every prior
+  for (task in names(opened$arguments)) {
+    arguments <- opened$arguments[[task]]
+    data <- data_of(opened, task)
+    expect_equal(dim(data), c(arguments$n, arguments$k + 1))
+    fit <- suppressWarnings(summary(lm(y ~ ., data)))
+    expect_equal(fit$r.squared, arguments$r_squared)
+    one <- analysis_of(opened, task, data, method = no_model)
+    expect_equal(nrow(one$measured), 1)
+  }
 })
 
 test_that("every slope is measured over several n, and only n differs, or n and k", {
@@ -33,44 +31,33 @@ test_that("every slope is measured over several n, and only n differs, or n and 
 })
 
 test_that("the two models are nested, and the evidence is for the true one", {
-  asked <- list()
-  answer <- function(model_a, model_b, data, method) {
-    asked <<- list(a = all.vars(model_a)[-1], b = all.vars(model_b)[-1])
-    tibble::tibble(seed = 1, log_bf = 2, error = 0, divergent = 0)
-  }
-  original <- study$log_bayes_factor
-  withr::defer(study$log_bayes_factor <- original)
-  study$log_bayes_factor <- answer
-  first <- plan$task[!duplicated(plan$measured_together)]
-  for (arguments in nested$arguments[paste0(first, "/flat_r")]) {
-    one <- do.call(study$nested_models, arguments)
-    in_both <- sum(names(arguments) %in% c("x1", "x2", "x3"))
-    predictors <- paste0("x", seq_len(in_both + arguments$tested))
-    expect_identical(names(one$data), c("y", predictors))
-    expect_equal(nrow(one$data), arguments$n)
-    expect_identical(asked$a, head(predictors, in_both))
-    expect_identical(asked$b, predictors)
-    expect_equal(one$measured$log_bf_true, if (arguments$tested_slope == 0) 2 else -2)
+  opened <- open_plan("3b_nested_models") # its functions change here
+  with_made_up_bayes_factors(opened$functions, 2)
+  for (i in which(!duplicated(plan$measured_together))) {
+    row <- plan[i, ]
+    slopes <- as.list(row[c("arg_x1", "arg_x2", "arg_x3")])
+    names(slopes) <- c("x1", "x2", "x3")
+    slopes <- Filter(Negate(is.na), slopes)
+    data <- do.call(
+      study$nested_models,
+      c(list(n = row$arg_n, tested = row$arg_tested, tested_slope = row$arg_tested_slope), slopes)
+    )
+    predictors <- paste0("x", seq_len(length(slopes) + row$arg_tested))
+    expect_identical(names(data$observed), c("y", predictors))
+    expect_equal(nrow(data$observed), row$arg_n)
+    expect_identical(all.vars(data$without_tested)[-1], head(predictors, length(slopes)))
+    expect_identical(all.vars(data$with_tested)[-1], predictors)
+    one <- opened$functions$evidence_for_true_model(data, no_model, row$arg_tested_slope)
+    expect_equal(one$measured$log_bf_true, if (row$arg_tested_slope == 0) 2 else -2)
   }
 })
 
 test_that("the slopes in the data are those of the plan", {
-  study_fits <- study$log_bayes_factor
-  withr::defer(study$log_bayes_factor <- study_fits)
-  study$log_bayes_factor <- function(model_a, model_b, data, method) {
-    tibble::tibble(seed = 1, log_bf = 0, error = 0, divergent = 0)
-  }
-  ones <- lapply(methods, function(method) {
-    withr::with_seed(
-      1,
-      study$nested_models(1e5, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15, method = method)
-    )
-  })
-  one <- ones[[1]]
-  for (other in ones) {
-    expect_identical(other$data, one$data) # every method gets the same data
-  }
-  expect_equal(unname(coef(lm(y ~ ., one$data))), c(0, 0.2, 0, 0.15), tolerance = 0.05)
+  data <- withr::with_seed(
+    1,
+    study$nested_models(1e5, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15)
+  )
+  expect_equal(unname(coef(lm(y ~ ., data$observed))), c(0, 0.2, 0, 0.15), tolerance = 0.05)
 })
 
 ## Log Bayes factors that grow with log n, with this slope, for each of these methods
@@ -84,13 +71,16 @@ group_rows <- function(criterion, slope, methods = "flat_r") {
 }
 
 test_that("a target is a tenth of the rate, or of the slope when only its sign matters", {
-  target <- function(...) study$mcse_of_slope(group_rows(...))$target
+  target <- function(...) study$mcse_of_slope(group_rows(...), 0.051)$target
   expect_equal(target("3b.6", 2), 0.1 * 2)
   expect_equal(target("3b.6", -2), 0.1 * 2)
   expect_equal(target("3b.6", 0.1), 0.051)
   expect_equal(target("3b.3", 2), 0.051 / 2) # the rate is 1/2, whatever the slope
   # every method has its own rate
   expect_equal(target("3b.5", 2, c("flat_r", "flat_r_squared")), 0.051 * c(1 / 2, 1))
+  # what is needed is the number per n, not that of all n together
+  now <- study$mcse_of_slope(group_rows("3b.3", 2), 0.051)
+  expect_equal(now$needed, SimScheduler::datasets_needed(now$precision, now$target, 50))
 })
 
 test_that("the slope and its MCSE are the same every time", {
@@ -123,9 +113,12 @@ test_that("the results table has every slope, next to the rate that is expected"
 })
 
 test_that("3b.7: the prior settles down as n grows, for every prior", {
-  opened <- read("3b_prior_as_n_grows")
-  one <- withr::with_seed(3, do.call(opened$functions$prior_against_limit, opened$arguments[[3]]))
-  expect_equal(opened$arguments[[3]]$n, 100000)
-  expect_length(one$measured$gap, 4)
-  expect_true(all(one$measured$gap < 1.2 * one$other$chance_gap)) # 1 in 100 is just above it
+  opened <- open_plan("3b_prior_as_n_grows")
+  largest <- names(which(vapply(opened$arguments, function(one) one$n == 100000, NA)))
+  expect_length(largest, 4)
+  withr::local_seed(3)
+  for (task in largest) {
+    one <- analysis_of(opened, task, data_of(opened, task))
+    expect_lt(one$measured$gap, 1.2 * one$other$chance_gap) # 1 in 100 is just above it
+  }
 })
