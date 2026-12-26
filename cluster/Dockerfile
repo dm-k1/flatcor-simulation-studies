@@ -52,17 +52,20 @@ RUN mkdir -p /opt/bridgestan \
 ENV BRIDGESTAN=/opt/bridgestan/bridgestan-${BRIDGESTAN_VERSION}
 
 # R packages at the versions in renv.lock, into the image's site library.
-# The CRAN packages come ready-built for this Ubuntu from Posit's package
-# manager (the same versions, older ones included); cmdstanr comes from the
-# Stan r-universe, SBC and bridgestan from R-multiverse, flatcor and cached from
-# GitHub, all built here. The last two go last: renv installs in parallel and
-# cannot see a GitHub package's dependencies before downloading it, so it once
-# started flatcor before them.
+# The CRAN packages come ready-built from Posit's package manager (the same
+# versions, older ones included), for the Ubuntu of this image: its name comes from
+# /etc/os-release, because another R version can bring another Ubuntu. cmdstanr
+# comes from the Stan r-universe, SBC and bridgestan from R-multiverse, flatcor and
+# cached from GitHub, all built here. The last two go last: renv installs in
+# parallel and cannot see a GitHub package's dependencies before downloading it, so
+# it once started flatcor before them.
 COPY renv.lock /tmp/renv.lock
-ARG PACKAGE_REPOS='c(CRAN = "https://p3m.dev/cran/__linux__/noble/latest", RMultiverse = "https://r-multiverse.r-universe.dev")'
-RUN Rscript -e 'install.packages("renv", repos = "https://cloud.r-project.org")' \
- && Rscript -e 'renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], prompt = FALSE, exclude = c("flatcor", "cached"), repos = eval(str2lang(Sys.getenv("PACKAGE_REPOS"))))' \
- && Rscript -e 'renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], prompt = FALSE, packages = c("flatcor", "cached"), repos = eval(str2lang(Sys.getenv("PACKAGE_REPOS"))))'
+RUN . /etc/os-release \
+ && export CRAN="https://p3m.dev/cran/__linux__/$VERSION_CODENAME/latest" \
+ && export RESTORE='repos <- c(CRAN = Sys.getenv("CRAN"), RMultiverse = "https://r-multiverse.r-universe.dev"); restore <- function(...) renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], prompt = FALSE, repos = repos, ...)' \
+ && Rscript -e 'install.packages("renv", repos = "https://cloud.r-project.org")' \
+ && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(exclude = c("flatcor", "cached"))' \
+ && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(packages = c("flatcor", "cached"))'
 
 # A check right away, so a broken package fails the build here and not in the
 # tests: every package in renv.lock loads (a ready-built package missing a system
