@@ -278,6 +278,27 @@
         "R (>= 4.1.0)"
       ]
     },
+    "SimScheduler": {
+      "Package": "SimScheduler",
+      "Version": "0.0.0.9000",
+      "Source": "GitHub",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "dm-k1",
+      "RemoteRepo": "SimScheduler",
+      "RemoteRef": "main",
+      "RemoteSha": "3a849c9bd14dce19b545983b63ebcd26c7ff4c6a",
+      "Requirements": [
+        "cached",
+        "crew",
+        "digest",
+        "dplyr",
+        "rlang",
+        "stats",
+        "utils",
+        "withr"
+      ]
+    },
     "StanHeaders": {
       "Package": "StanHeaders",
       "Version": "2.39.2",

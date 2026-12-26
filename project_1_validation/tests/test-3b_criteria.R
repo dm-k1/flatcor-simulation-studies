@@ -72,13 +72,22 @@ group_rows <- function(criterion, slope, methods = "flat_r") {
   dplyr::bind_rows(lapply(methods, function(method) cbind(method, results)))
 }
 
-test_that("the estimates are the slopes of the medians, per method", {
-  results <- group_rows("3b.8", 0.7, c("flat_r", "flat_r_squared"))
-  results$log_bf_true <- results$log_bf_true * ifelse(results$method == "flat_r", 1, 2)
-  expect_equal(study$estimates(results), c(flat_r = 0.7, flat_r_squared = 1.4))
-  medians <- tapply(results$log_bf_true, list(results$n, results$method), median)
-  line <- lm(medians[, "flat_r"] ~ log(as.numeric(rownames(medians))))
-  expect_equal(study$estimates(results)[["flat_r"]], coef(line)[[2]])
+test_that("a target is a tenth of the rate, or of the slope when only its sign matters", {
+  target <- function(...) study$mcse_of_slope(group_rows(...))$target
+  expect_equal(target("3b.6", 2), 0.1 * 2)
+  expect_equal(target("3b.6", -2), 0.1 * 2)
+  expect_equal(target("3b.6", 0.1), 0.051)
+  expect_equal(target("3b.3", 2), 0.051 / 2) # the rate is 1/2, whatever the slope
+  # every method has its own rate
+  expect_equal(target("3b.5", 2, c("flat_r", "flat_r_squared")), 0.051 * c(1 / 2, 1))
+})
+
+test_that("the slope and its MCSE are the same every time", {
+  results <- group_rows("3b.8", 0.7)
+  slope <- study$slope_of_medians(results)
+  expect_equal(slope$estimate, 0.7)
+  expect_gt(slope$mcse, 0)
+  expect_identical(study$slope_of_medians(results), slope)
 })
 
 test_that("the results table has every slope, next to the rate that is expected", {
@@ -87,7 +96,6 @@ test_that("the results table has every slope, next to the rate that is expected"
   results <- results[rep(seq_len(nrow(results)), each = 3), ]
   results$log_bf_true <- 0.5 * log(results$n) + c(-1, 0, 1)
   results$divergent <- 0
-  results$dataset <- 1:3
   slopes <- study$summarise_study(results)$slopes
   expect_equal(nrow(slopes), 12 * length(methods))
   expect_equal(slopes$estimate, rep(0.5, nrow(slopes)))

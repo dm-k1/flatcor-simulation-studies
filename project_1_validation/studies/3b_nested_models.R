@@ -7,14 +7,13 @@
 ##    1. data in which the tested predictors do nothing, or are real (`tested_slope`)
 ##    2. per method the log Bayes factor for the model that is true
 ##    3. the slope of its median against log n. The rows that belong to one slope are
-##       `measured_together`, until it is precise enough     estimates()
+##       `measured_together`, until it is precise enough     mcse_of_slope()
 ##    4. each slope next to the rate that is expected        summarise_study()
 ##  The methods: flatcor's four priors, and JZS and Zellner-Siow to compare with.
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
 library(dplyr)
-library(SimScheduler) # bootstrap_mcse()
 
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
@@ -86,15 +85,57 @@ reference_bayes_factor <- function(model_a, model_b, data, method) {
 }
 
 
-## ---- The estimates ---------------------------------------------------------------------
+## ---- How precise -----------------------------------------------------------------------
 
-## Per method the slope of the median log Bayes factor against log n, for the rows of one
-## slope
-estimates <- function(results) {
-  medians <- tapply(results$log_bf_true, list(results$method, results$n), median)
-  log_n <- log(as.numeric(colnames(medians)))
-  distance <- log_n - mean(log_n)
-  drop(medians %*% distance) / sum(distance^2) # as lm() would
+## Of the slope, per method (`target_type` in the plan), with its target:
+##   the rate is known         the plan's `target` times that rate
+##   only its sign matters     a tenth of the slope itself, at least `target`
+mcse_of_slope <- function(results) {
+  bind_rows(lapply(split(results, results$method), function(results) {
+    slope <- slope_of_medians(results)
+    rate <- expected_rate(results)
+    target <- results$target[1]
+    tibble(
+      precision = slope$mcse,
+      target = if (is.na(rate)) max(target, 0.1 * abs(slope$estimate)) else target * rate
+    )
+  }))
+}
+
+## Slope of the median log BF against log n, with a bootstrap MCSE from resampling
+## the datasets within each n. The seed makes it the same every time it is calculated.
+slope_of_medians <- function(results) {
+  by_n <- split(results$log_bf_true, results$n)
+  sizes <- as.numeric(names(by_n))
+  slope <- function(medians) coef(lm(medians ~ log(sizes)))[[2]]
+
+  withr::with_seed(master_seed, {
+    bootstrap <- replicate(1000, {
+      slope(vapply(by_n, function(v) median(sample(v, replace = TRUE)), numeric(1)))
+    })
+  })
+  tibble(estimate = slope(vapply(by_n, median, numeric(1))), mcse = sd(bootstrap))
+}
+
+## The rate of one method. Evidence that q predictors do nothing grows with q / 2 per log n.
+## Against the model without any predictor it grows with the prior's shape: the a of
+## R-squared ~ Beta(a, 1), 1/2 for flat_r and 1 for flat_r_squared, whatever q is. For the
+## others that is q / 2 too: near zero, independent_partial_r is flat on the q partial
+## correlations, and JZS and Zellner-Siow on the q slopes. Unknown (NA) when the tested
+## predictor is real, or q grows with n: then the slope should only be positive.
+expected_rate <- function(results) {
+  q <- unique(results$tested)
+  if (length(q) > 1 || results$tested_slope[1] != 0) {
+    return(NA_real_)
+  }
+  against_intercept <- is.na(results$x1[1])
+  if (against_intercept && results$method[1] == "flat_r") {
+    1 / 2
+  } else if (against_intercept && results$method[1] == "flat_r_squared") {
+    1
+  } else {
+    q / 2
+  }
 }
 
 
@@ -103,15 +144,12 @@ estimates <- function(results) {
 summarise_study <- function(results) {
   list(
     slopes = results |>
-      group_by(criterion, measured_together) |>
+      group_by(criterion, measured_together, method) |>
       group_modify(function(results, group) {
-        slopes <- estimates(results)
-        tibble(
-          method = names(slopes),
-          datasets = nrow(results) / length(slopes), # of all n together
-          estimate = unname(slopes),
-          mcse = bootstrap_mcse(results, estimates),
-          expected = vapply(names(slopes), expected_rate, 1, results = results, USE.NAMES = FALSE)
+        bind_cols(
+          datasets = nrow(results),
+          slope_of_medians(results),
+          expected = expected_rate(bind_cols(results, group["method"]))
         )
       }) |>
       ungroup() |>
@@ -125,25 +163,4 @@ summarise_study <- function(results) {
         .groups = "drop"
       )
   )
-}
-
-## The rate of one method. Evidence that q predictors do nothing grows with q / 2 per log n.
-## Against the model without any predictor it grows with the prior's shape: the a of
-## R-squared ~ Beta(a, 1), 1/2 for flat_r and 1 for flat_r_squared, whatever q is. For the
-## others that is q / 2 too: near zero, independent_partial_r is flat on the q partial
-## correlations, and JZS and Zellner-Siow on the q slopes. Unknown (NA) when the tested
-## predictor is real, or q grows with n: then the slope should only be positive.
-expected_rate <- function(method, results) {
-  q <- unique(results$tested)
-  if (length(q) > 1 || results$tested_slope[1] != 0) {
-    return(NA_real_)
-  }
-  against_intercept <- is.na(results$x1[1])
-  if (against_intercept && method == "flat_r") {
-    1 / 2
-  } else if (against_intercept && method == "flat_r_squared") {
-    1
-  } else {
-    q / 2
-  }
 }

@@ -46,8 +46,22 @@ test_that("every prior has to be precise, for each of its three changes", {
   )
   results <- results[!(results$bayes_factor == "x1" & results$version == "recoded"), ]
   results$log_bf <- withr::with_seed(1, rnorm(nrow(results)))
-  expect_length(study$estimates(results), 12)
+  expect_length(study$mcse_of_sd(results), 12)
   expect_equal(nrow(study$summarise_study(results)$changes), 12)
+})
+
+test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
+  measured_and_real <- function(draw) {
+    sets <- withr::with_seed(1, replicate(4000, draw(200)))
+    sds <- apply(sets, 2, sd)
+    c(median(apply(sets, 2, study$relative_mcse)), sd(sds) / mean(sds))
+  }
+  normal <- measured_and_real(rnorm)
+  expect_equal(normal[1], normal[2], tolerance = 0.05)
+  # some larger changes: less certain, and the measure sees it
+  mixed <- measured_and_real(function(n) rnorm(n) * sample(c(1, 2), n, replace = TRUE))
+  expect_equal(mixed[1], mixed[2], tolerance = 0.1)
+  expect_gt(mixed[1], 1.2 * normal[1])
 })
 
 test_that("every version is analysed with every prior", {

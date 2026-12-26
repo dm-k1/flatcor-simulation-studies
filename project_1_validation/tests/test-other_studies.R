@@ -178,39 +178,19 @@ test_that("2b: every method is compared with OLS on the same datasets", {
   expect_equal(of("coverage"), rep(1, 7))
   expect_true(all(table$mcse[startsWith(table$quantity, "coverage")] > 0)) # not 0
   expect_equal(unique(table$divergent), 20) # per fit, not per slope
-  expect_equal(as.vector(study$estimates(results)), rep(0.25, 6))
+  expect_length(study$mcse_of_score(results), 6)
 })
 
-test_that("the bootstrap MCSE is the spread of the estimates over many simulations", {
-  # per study: made-up results of one simulation, whose estimates vary as in the study
-  spread_and_mcse <- function(study, simulated) {
-    many <- replicate(400, study$estimates(simulated())[1])
-    mcse <- replicate(30, SimScheduler::bootstrap_mcse(simulated(), study$estimates, 200)[1])
-    c(sd(many), mean(mcse))
+test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations", {
+  study <- open_plan("2b_estimation")$functions
+  simulated <- function() {
+    shared <- rexp(100)
+    fits <- expand.grid(dataset = 1:100, method = study$methods, stringsAsFactors = FALSE)
+    fits$score <- shared[fits$dataset] * ifelse(fits$method == "OLS", 1, 0.8) + rexp(nrow(fits)) / 2
+    unlist(study$against_ols(fits, "score")[1, c("estimate", "mcse")])
   }
-  score <- open_plan("2b_estimation")$functions
-  noise <- open_plan("3a_noise")$functions
-  slope <- open_plan("3b_nested_models")$functions
-  withr::with_seed(1, {
-    # OLS and the others on the same 100 datasets
-    of_2b <- spread_and_mcse(score, function() {
-      fits <- expand.grid(dataset = 1:100, method = score$methods, stringsAsFactors = FALSE)
-      width <- rexp(100)[fits$dataset] * ifelse(fits$method == "OLS", 1, 0.8) + rexp(700) / 2
-      data.frame(fits, lower = 0, upper = width, truth = 0)
-    })
-    # noise that differs between datasets
-    of_3a <- spread_and_mcse(noise, function() {
-      sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
-      data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
-    })
-    of_3b <- spread_and_mcse(slope, function() {
-      n <- rep(c(50, 200, 1000), each = 60)
-      data.frame(task = n, n, dataset = 1:60, method = "flat_r", log_bf_true = log(n) + rnorm(180))
-    })
-  })
-  expect_equal(of_2b[2], of_2b[1], tolerance = 0.12)
-  expect_equal(of_3a[2], of_3a[1], tolerance = 0.12)
-  expect_equal(of_3b[2], of_3b[1], tolerance = 0.12)
+  many <- withr::with_seed(1, replicate(500, simulated()))
+  expect_equal(mean(many["mcse", ]), sd(many["estimate", ]), tolerance = 0.1)
 })
 
 test_that("2b: the interval score is the width, plus 40 times the miss", {
@@ -239,7 +219,7 @@ test_that("2b: least squares' score is over all slopes", {
   expect_equal(cbind(results$lower, results$upper), interval)
   expect_equal(results$sd, unname(summary(fit)$coefficients[-1, "Std. Error"]))
   missed <- pmax(interval[, 1] - true_slopes, true_slopes - interval[, 2], 0)
-  score <- mean(study$interval_score(results$lower, results$upper, results$truth))
+  score <- study$per_fit(cbind(results, dataset = 1))$interval_score
   expect_equal(score, mean(interval[, 2] - interval[, 1] + 40 * missed))
 })
 
@@ -268,7 +248,17 @@ test_that("3a: the noise is that of the runs on one dataset", {
   results$divergent <- 0
   noise <- study$noise(results)
   expect_equal(c(noise$datasets, noise$sd_of_log_bf, noise$times_reported), c(50, sd(1:5), 2))
-  expect_equal(noise$relative_mcse_of_sd, 0)
+  expect_equal(study$mcse_of_spread(results), 0)
+  # noise that differs between datasets: the MCSE is the spread over many simulations
+  many <- withr::with_seed(
+    1,
+    replicate(1000, {
+      sizes <- rep(sample(c(1, 2), 100, replace = TRUE), each = 5)
+      results <- data.frame(dataset = rep(1:100, each = 5), log_bf = rnorm(500, sd = sizes))
+      c(sqrt(mean(tapply(results$log_bf, results$dataset, var))), study$mcse_of_spread(results))
+    })
+  )
+  expect_equal(mean(many[2, ]), sd(many[1, ]) / mean(many[1, ]), tolerance = 0.1)
 })
 
 test_that("3a: calibration finds right Bayes factors, too high ones and too strong ones", {
@@ -295,9 +285,12 @@ test_that("every study has the same parts, and every CSV is what its R file make
   for (file in files) {
     code <- readLines(sub("csv$", "R", sub("/plan/", "/studies/", file, fixed = TRUE)))
     parts <- gsub("^## ---- | -+$", "", grep("^## ----", code, value = TRUE))
-    expect_identical(parts[c(1, length(parts))], c("One dataset", "The results tables"))
-    # not the mean of a column, or not an MCSE
-    expect_true(all(parts %in% c(parts[c(1, length(parts))], "The estimates", "How precise")))
+    if (length(parts) == 2) {
+      # the plan's `target_type` is the package's own
+      expect_identical(parts, c("One dataset", "The results tables"))
+    } else {
+      expect_identical(parts, c("One dataset", "How precise", "The results tables"))
+    }
 
     # run the R file in an empty folder, and compare
     folder <- withr::local_tempdir()

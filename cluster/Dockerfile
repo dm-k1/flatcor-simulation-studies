@@ -55,17 +55,18 @@ ENV BRIDGESTAN=/opt/bridgestan/bridgestan-${BRIDGESTAN_VERSION}
 # The CRAN packages come ready-built from Posit's package manager (the same
 # versions, older ones included), for the Ubuntu of this image: its name comes from
 # /etc/os-release, because another R version can bring another Ubuntu. cmdstanr
-# comes from the Stan r-universe, SBC and bridgestan from R-multiverse, flatcor and
-# cached from GitHub, all built here. The last two go last: renv installs in
+# comes from the Stan r-universe, SBC and bridgestan from R-multiverse, flatcor,
+# cached and SimScheduler from GitHub, all built here. The last three go last: renv installs in
 # parallel and cannot see a GitHub package's dependencies before downloading it, so
-# it once started flatcor before them.
+# it once started flatcor before them. SimScheduler needs cached, so it comes after it.
 COPY renv.lock /tmp/renv.lock
 RUN . /etc/os-release \
  && export CRAN="https://p3m.dev/cran/__linux__/$VERSION_CODENAME/latest" \
  && export RESTORE='repos <- c(CRAN = Sys.getenv("CRAN"), RMultiverse = "https://r-multiverse.r-universe.dev"); restore <- function(...) renv::restore(lockfile = "/tmp/renv.lock", library = .libPaths()[1], prompt = FALSE, repos = repos, ...)' \
  && Rscript -e 'install.packages("renv", repos = "https://cloud.r-project.org")' \
- && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(exclude = c("flatcor", "cached"))' \
- && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(packages = c("flatcor", "cached"))'
+ && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(exclude = c("flatcor", "cached", "SimScheduler"))' \
+ && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(packages = c("flatcor", "cached"))' \
+ && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(packages = "SimScheduler")'
 
 # A check right away, so a broken package fails the build here and not in the
 # tests: every package in renv.lock loads (a ready-built package missing a system
