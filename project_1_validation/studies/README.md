@@ -13,23 +13,27 @@ What each study does, in plain words. For the exact design and the references, s
 | [3a](#3a-are-the-bayes-factors-right) | Are the Bayes factors right? |
 | [3b](#3b-do-the-bayes-factors-meet-the-criteria-for-default-priors) | Do the Bayes factors meet the criteria for default priors? |
 
-Every study file has the same four parts:
+A study with several kinds of data has a file for each: 3a has two, and 3b has three. Every file has the
+same parts:
 
 | Part | What it does |
 |---|---|
-| The data | the function that the plan names in `generate` makes one dataset |
-| One dataset | `analyse()` does everything that is done with one dataset |
-| How precise | the function that the plan names in `precision_measure` says whether there is enough |
+| One dataset | the function that the plan names in `function_name` makes one dataset and does everything with it |
+| How precise | the function in `target_type` says whether there is enough. Only where the package's own `mcse` will not do |
 | The results tables | `summarise_study()` puts all datasets together |
+
+The function returns `measured` (what must become precise enough), `other` (only saved) and `data` (to look
+at with `run_one()`, not saved).
 
 ## 1a. Does flatcor draw the prior it claims?
 
 A mistake in the Stan code could give a slightly different prior without any error message. So
 we let flatcor draw from the prior alone, without data, and look at what comes out.
 
-1. **Draw from the prior.** The model runs without data, 10,000 draws at a time.
-2. **Calculate what the prior makes a claim about:** *R*², or the partial correlation of each
-   predictor.
+1. **Draw from each of the four priors,** for the same predictors: one, three or eight of them,
+   uncorrelated or correlated. The model runs without data, 10,000 draws at a time.
+2. **Calculate what the prior makes a claim about,** from those draws: *R*² and the partial
+   correlation of each predictor.
 3. **Look up the distribution it should follow.** For *R*² that is known for three of the
    priors. The partial correlations show something *R*² cannot: whether the total is
    divided fairly over the predictors. Their distribution is known too. Only *R*² of the
@@ -50,12 +54,11 @@ Whether height is measured in metres or in centimetres should not change the evi
 2. **Make two copies that say the same thing differently.** *Rescaled*: other units, such as
    *x*₁ times 100 plus 7. *Recoded*: the sum and the difference of *x*₁ and *x*₂ instead of
    *x*₁ and *x*₂.
-3. **Calculate the Bayes factors:** all predictors against none, for all three versions; and with
+3. **Calculate the Bayes factors,** with each of the four priors: all predictors against none, for all three versions; and with
    *x*₁ against without it, for the original and the rescaled one. After recoding, *x*₁ is
    something else.
 4. **Subtract:** the log Bayes factor of the copy minus that of the original.
-5. **Repeat until the size of the changes is known well enough,** which takes 50 datasets or more
-   for each prior. Then look at the mean change and at the size of the changes. The
+5. **Repeat until the size of the changes is known well enough,** which takes 50 datasets or more. Then look at the mean change and at the size of the changes. The
    size matters because changes up and down cancel out in a mean.
 
 **It is fine when** the mean change is 0, given its MCSE, and the changes are small: .095 would be a
@@ -109,7 +112,7 @@ intervals are narrower. That pays off when most slopes are zero, and less when t
 If flatcor says that *x*₁ matters with a probability of 80%, that should be true in 80% of such
 cases.
 
-**Part A: are they right?**
+**Part A: are they right?** (`3a_calibration.R`)
 
 1. **Make datasets for which we know the answer.** The odd ones come from a model without *x*₁, the
    even ones from a model with it. The effects are drawn from flatcor's own prior.
@@ -120,7 +123,7 @@ cases.
 4. **Compare the probabilities with the truth, dataset by dataset** (the calibration slope). This
    shows what a mean cannot: evidence that is too strong in both directions.
 
-**Part B: how much noise is in them?**
+**Part B: how much noise is in them?** (`3a_noise.R`)
 
 5. **Calculate the same Bayes factor five times,** with new draws each time, for 15 datasets or
    more.
@@ -134,10 +137,13 @@ small: an SD of .01 means that a Bayes factor is about 1% off.
 A default prior should behave sensibly without anybody tuning it. Bayarri and colleagues (2012)
 list criteria for that. 1b covers one of them, the units; this study covers the others.
 
+It has three files, one per kind of data: `3b_fixed_r_squared.R` (3b.1, 3b.2),
+`3b_nested_models.R` (3b.3 to 3b.6, 3b.8, 3b.9) and `3b_prior_as_n_grows.R` (3b.7).
+
 Every criterion is checked in the same way:
 
 1. **Make data for which we know what should happen.**
-2. **Calculate the Bayes factor.**
+2. **Calculate the Bayes factor,** with each of the four priors on the same data.
 3. **Look whether it happens.** Mostly that is about growth: with more people, the evidence for the
    true model should grow. So we take the median log Bayes factor for several numbers of people, and
    the slope of the line through them, against the log of that number.
@@ -152,7 +158,7 @@ Every criterion is checked in the same way:
 | 3b.7 | With more people the prior settles down to one fixed shape | with 100,000 people, the gap to that shape is no larger than chance explains |
 | 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the slope is positive |
 
-3b.7 is about the prior alone, so it needs no Bayes factors. 3b.8 and 3b.9 also show JZS and
+3b.7 is about the prior alone, so it needs no Bayes factors. The nested models also show JZS and
 Zellner–Siow, to compare with.
 
 **It is fine when** the slopes with a known rate are at that rate, given their MCSEs, and the others are

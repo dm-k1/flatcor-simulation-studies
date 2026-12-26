@@ -3,51 +3,73 @@
 ##  What is expected and why: docs/validation_tests.md, study 1a
 ##
 ##  flatcor's model runs without data, so all it can do is draw from the prior.
-##  A row of the plan (plan/1a_prior_sampling.csv) is one check, for example:
-##    flat_r, k = 3, correlation 0.4:  R_squared should follow beta, beta_a = 0.5
-##    1. draw from the prior                              analyse()
-##    2. calculate `quantity` from the draws              analyse()
-##    3. the largest gap to the `distribution` it should
-##       follow, next to the gap that chance explains     summarise_study()
-##  A "dataset" is a run of four chains. A check gets more runs until chance explains
-##  a gap of at most 1 percentage point (plan/README.md).
+##  A row of the plan (plan/1a_prior_sampling.csv) is one set of predictors.
+##    1. the predictors, and draws from each of the four priors
+##    2. from those, R-squared and the partial correlations     prior_draws()
+##    3. enough draws: chance explains a gap of at most
+##       1 percentage point (plan/README.md)                    chance_gap()
+##    4. the largest gap to the distribution each should
+##       follow, next to the gap that chance explains           summarise_study()
+##  What each should follow is in one place: expected_distribution(). A "dataset" is a
+##  run of four chains per prior.
 ## =====================================================================
 library(flatcor)
 library(dplyr)
 
-source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
+source("project_1_validation/shared/flatcor.R", local = TRUE)
 
 recipe_size <- 200000 # draws
 
 
-## ---- The data --------------------------------------------------------------------------
+## ---- One dataset -----------------------------------------------------------------------
 
-## Only the predictors matter, and every run has the same ones, with the same
-## correlation between every pair. The model ignores the outcome.
-prior_only <- function(condition, dataset) {
-  with_seed_of(
-    "data",
-    condition[c("k", "n", "correlation")],
-    code = list(
-      x = correlated_predictors(condition$n, condition$k, condition$correlation),
-      y = rnorm(condition$n)
+## Per prior a row for R-squared and, with several predictors, one per partial correlation
+## (with one, R-squared is its square). `draws` holds its 10,000 draws (iterations x chains).
+prior_draws <- function(n, k, correlation) {
+  data <- predictors_with_exactly(n, k, correlation)
+  seeds <- setNames(new_seeds(length(flatcor_priors)), flatcor_priors)
+  results <- bind_rows(lapply(flatcor_priors, function(method) {
+    fit <- draw_from_prior(data, method, seeds[[method]])
+    all <- unclass(posterior::as_draws_matrix(all_draws_of(fit)))
+    values <- all[, "R_squared", drop = FALSE]
+    if (k > 1) {
+      slopes <- all[, paste0("b_", colnames(data$x))] / all[, "sigma"]
+      values <- cbind(values, partial_correlations(slopes, covariance_of(data$x)))
+    }
+    draws <- lapply(colnames(values), function(variable) matrix(values[, variable], ncol = 4))
+    tibble(
+      method,
+      quantity = if_else(colnames(values) == "R_squared", "R_squared", "partial_correlations"),
+      variable = colnames(values),
+      draws,
+      seed = seeds[[method]],
+      ess = vapply(draws, effective_draws, 1),
+      divergent = divergent_transitions(fit)
     )
+  }))
+  list(
+    measured = select(results, method, quantity, variable, draws),
+    other = select(results, seed, ess, divergent),
+    data = data
   )
 }
 
+## Only the predictors' covariance matters, because the prior depends on it: it is exactly
+## the same in every run. The model ignores the outcome.
+predictors_with_exactly <- function(n, k, correlation) {
+  uncorrelated <- qr.Q(qr(correlated_predictors(n, k, 0, centred = TRUE))) * sqrt(n)
+  x <- uncorrelated %*% chol(correlation_matrix(k, correlation))
+  colnames(x) <- paste0("x", seq_len(k))
+  list(x = x, y = rnorm(n))
+}
 
-## ---- One dataset -----------------------------------------------------------------------
-
-## A row for R-squared, or one per partial correlation. `draws` holds its 10,000
-## draws (iterations x chains).
-analyse <- function(condition, data, dataset) {
-  seed <- seed_of("fit", condition, dataset)
-  fit <- clean_fit(flatcor_brm(
+draw_from_prior <- function(data, method, seed) {
+  clean_fit(flatcor_brm(
     reformulate(colnames(data$x), response = "y"),
     data.frame(y = data$y, data$x),
-    prior = condition$method,
+    prior = method,
     other_priors = proper_priors(),
     sample_prior = "only",
     backend = "cmdstanr",
@@ -61,24 +83,6 @@ analyse <- function(condition, data, dataset) {
     silent = 2,
     sig_figs = 18
   ))
-
-  all <- unclass(posterior::as_draws_matrix(all_draws_of(fit)))
-  values <- switch(
-    condition$quantity,
-    R_squared = all[, "R_squared", drop = FALSE],
-    partial_correlations = partial_correlations(
-      all[, paste0("b_", colnames(data$x))] / all[, "sigma"],
-      covariance_of(data$x)
-    )
-  )
-  draws <- lapply(colnames(values), function(variable) matrix(values[, variable], ncol = 4))
-  tibble(
-    seed,
-    variable = colnames(values),
-    ess = vapply(draws, effective_draws, 1),
-    divergent = divergent_transitions(fit),
-    draws
-  )
 }
 
 ## Each slope in noise units, times the spread its predictor has left after the
@@ -95,14 +99,15 @@ covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## The largest gap to the expected distribution that chance alone explains now, per
-## variable (`precision_measure` in the plan). It depends only on the number of draws,
+## The largest gap to the expected distribution that chance alone explains now, per prior
+## and variable (`target_type` in the plan). It depends only on the number of draws,
 ## not on whether they follow the prior.
 chance_gap <- function(results) {
   vapply(
-    split(results$draws, results$variable),
+    split(results, paste(results$method, results$variable)),
     function(runs) {
-      gap_by_chance(effective_draws(do.call(cbind, runs)), results$distribution[1])
+      expected <- expected_distribution(runs$method[1], runs$quantity[1], runs$k[1])
+      gap_by_chance(effective_draws(do.call(cbind, runs$draws)), expected$distribution)
     },
     numeric(1)
   )
@@ -122,13 +127,16 @@ gap_by_chance <- function(ess, distribution) {
 
 ## ---- The results tables ----------------------------------------------------------------
 
-## One table: per variable the gap that was found, and the gap that chance explains
+## One table: per prior and variable the gap that was found, and the gap that chance explains
 summarise_study <- function(results) {
   gaps <- results |>
-    group_by(method, k, n, correlation, quantity, distribution, beta_a, variable) |>
-    group_modify(function(results, check) {
+    group_by(k, n, correlation, method, quantity, variable) |>
+    group_modify(function(results, group) {
       x <- do.call(cbind, results$draws)
+      check <- bind_cols(group, expected_distribution(group$method, group$quantity, group$k))
       tibble(
+        distribution = check$distribution,
+        beta_a = check$beta_a,
         runs = nrow(results),
         divergent = sum(results$divergent),
         ess = effective_draws(x),
@@ -138,6 +146,29 @@ summarise_study <- function(results) {
     }) |>
     ungroup()
   list(gaps = gaps)
+}
+
+## The distribution that a quantity should follow, for one prior and k predictors:
+##   beta            Beta(a, 1)
+##   uniform         flat from -1 to 1
+##   share_of_beta   one predictor's fair share of an R-squared ~ Beta(a, 1)
+##   recipe          no formula: the same prior drawn in R, without Stan
+expected_distribution <- function(method, quantity, k) {
+  a <- switch(
+    method,
+    independent_partial_r = if (k == 1) 1 / 2 else NA,
+    joint_partial_r = k / 2,
+    flat_r = 1 / 2,
+    flat_r_squared = 1
+  )
+  distribution <- if (quantity == "R_squared") {
+    if (is.na(a)) "recipe" else "beta"
+  } else if (method %in% c("independent_partial_r", "joint_partial_r")) {
+    "uniform"
+  } else {
+    "share_of_beta"
+  }
+  tibble(distribution, beta_a = if (distribution %in% c("beta", "share_of_beta")) a else NA)
 }
 
 ## The largest gap between the cumulative distribution of the draws and the one they
@@ -175,9 +206,7 @@ share_of_beta <- function(a, k) {
 ## Independent flat partial r has no formula for R-squared with several predictors, so
 ## its prior is drawn in another way, in R without Stan
 recipe_of <- function(check) {
-  covariance <- covariance_of(prior_only(check, 1)$x)
-  slopes <- with_seed_of("recipe", check[c("method", "k", "n", "correlation")], code = {
-    draw_coefficients_from_prior(recipe_size, covariance, prior = check$method)
-  })
+  covariance <- correlation_matrix(check$k, check$correlation)
+  slopes <- draw_coefficients_from_prior(recipe_size, covariance, prior = check$method)
   as.vector(attr(slopes, "R_squared"))
 }

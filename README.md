@@ -18,10 +18,11 @@ preparation.
 
 ## How it works
 
-- A **plan** (`project_*/plan/<study>.csv`) says what a study runs: every row is a task, with its
-  condition, how precise its result has to be, and how many datasets it starts with.
-- A **study** (`project_*/studies/<study>.R`) says how: the function that makes a dataset, what is
-  calculated from it, how precise the results are, and the results tables.
+- A **plan** (`project_*/plan/<study>.csv`, made by the R file next to it) says what a study runs:
+  every row is one kind of dataset, with how precise its result has to be and how many datasets it
+  starts with.
+- A **study** (`project_*/studies/<study>.R`) says how: the function that does one dataset from start to finish,
+  how precise the results are, and the results tables.
 - The **scheduler**, the R package [SimScheduler](https://github.com/dm-k1/SimScheduler), runs the tasks on several
   workers until each is precise enough. It knows nothing about the studies.
 

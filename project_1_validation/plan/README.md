@@ -2,26 +2,46 @@
 
 What each study does, step by step: [`studies/README.md`](../studies/README.md).
 
-Every CSV here is the plan of one study: a row is a task, and the columns from
-`precision_measure` on say how much to run. What those columns mean:
-`?plans` in the package [SimScheduler](https://github.com/dm-k1/SimScheduler), which runs them.
+Every study has its plan here as a CSV. The R file with the same name makes it, so change that one
+and run it again:
 
-Every plan has the same three blocks:
+```bash
+Rscript project_1_validation/plan/3b_nested_models.R
+```
 
-| Block | Columns |
+**A row is one kind of dataset.** Methods that are compared on the same datasets have no rows
+of their own: the study runs all of them on every dataset. Only where the data are drawn from the
+prior itself (2a, 3a) does each prior have its own rows, in the column `arg_method`.
+
+The beginning of a column's name says who uses it. More about them: `?plans` in the package
+[SimScheduler](https://github.com/dm-k1/SimScheduler), which runs the plans.
+
+| Columns | |
 |---|---|
-| The same in every study | `generate`, `method`, `k` (predictors), `n` |
-| What only this study varies | 1a: `correlation`, `quantity`, `distribution`, `beta_a`. 2b: `correlation`, `others`, `slope_x1`. 3a: `runs`. 3b: `k_small`, `item`, `setting`, `growth`, `r_squared` |
-| How much to run | `precision_measure`, `precision_target`, `sample_size_rule`, `first`, `batch`, `measured_together`. After these, 3b has a target as a share of the slope |
+| `function_name` | the study's function that does one dataset from start to finish |
+| `arg_...` | its arguments: `arg_n` (people) is passed as `n`, `arg_k` (predictors) as `k` |
+| `target_type`, `target` | when it is enough |
+| `first`, `batch` | datasets before the first measurement, and per batch |
+| `measured_together` | rows that are measured as one group: only in 3b, for a slope over several *n* |
+| `label_...` | only for the results tables |
+
+True slopes have a column each: `arg_x1`, `arg_x2`, `arg_x3`. A blank one means that the predictor is not there.
+Two plans have too many predictors for that:
+
+- **2b:** `arg_others` is the slope of every predictor after *x*₂. `label_slopes` is "sparse" (one real slope next to
+  *x*₁) or "dense" (all are real, and small).
+- **3b, nested models:** `arg_x1` to `arg_x3` are in both models. Only the larger model has the `arg_tested` other
+  predictors, each with the true slope `arg_tested_slope`.
 
 There are two ways to have enough:
 
-- **Derived** (`precision_measure` is `none`): the number is known before the run, because we know
+- **Derived** (`target_type` is `count`, and `target` that number): the number is known before the run, because we know
   beforehand how much the result varies. Every task gets exactly that many.
-- **Estimated** (`precision_measure` names a function): how much the result varies is only known from the
-  results. A task starts with `first` datasets, the function measures how precise they are,
+- **Estimated** (`target_type` is `mcse`, or a function of the study): how much the result varies is only known from the
+  results. A task starts with `first` datasets, then it is measured how precise they are,
   most often as a Monte Carlo SE (MCSE), and the task gets more datasets until that is at
-  most `precision_target`. How many more it gets is up to the `sample_size_rule`.
+  most `target`. With several methods it has to be so for each of them: the one that is
+  furthest off decides. How many more it gets is up to the package's rule `square_root`.
 
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
@@ -47,8 +67,8 @@ simulation studies, at the loose end (5% is the stricter one). 2a and 2b
 use the 5%, for the reasons below. The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
-An MCSE shrinks with the square root of the number of datasets. So the `sample_size_rule` is
-`square_root` everywhere: `datasets * (precision / target)^2` are needed. That is an estimate, so
+An MCSE shrinks with the square root of the number of datasets. So
+`datasets * (precision / target)^2` are needed. That is an estimate, so
 the scheduler measures again when they are back.
 
 ## Per study
@@ -66,8 +86,8 @@ draws that this is at most .01, because then chance rarely gives a larger gap:
 
     n = (1.63 / 0.01)^2 = 26,569 draws
 
-- **The 1 percentage point is our choice.** All 36 checks together take about
-  20 core minutes.
+- **The 1 percentage point is our choice.** The whole study takes about 15
+  core minutes.
 - **Stan's draws are related to each other**, so 10,000 of them tell us as much as another number
   of independent ones: the effective draws. That number differs along the curve. In a trial,
   the quartiles had about half of what the middle had. The smallest of the three quartiles
@@ -78,7 +98,7 @@ draws that this is at most .01, because then chance rarely gives a larger gap:
   compared with an exact distribution.
 - **The rule looks only at precision**, never at whether the prior looks right. So it cannot
   stop at a convenient moment.
-- **1 in 100 is still above it by chance.** The 36 checks look at 108 quantities, so about one
+- **1 in 100 is still above it by chance.** The study looks at 108 quantities, so about one
   gap above its limit is expected when every prior is right.
 - **It is an approximation.** The number of effective draws is itself an estimate, and it is
   taken at three points, not along the whole curve.
@@ -99,10 +119,10 @@ changes: their SD. The MCSE of an SD, as a share of that SD, is
 - For normally distributed changes the kurtosis is 3, and 10% takes 50 datasets. A few larger
   changes give a higher kurtosis, and then it takes more. So the kurtosis is measured. In the
   data of an earlier full run, 50 datasets gave 8% to 13.5%; the last one would need about 90.
-- It has to be at most 10% for each kind of change: rescaled or recoded, and for *x*₁.
+- It has to be at most 10% for every prior and each kind of change: rescaled or recoded, and for *x*₁.
 - **Here the MCSE itself is 10%, not 10% / 1.96**, so the 95% margin is about 20% of the SD. The question
   is only how large the changes are, roughly, next to a change that would matter. The stricter
-  target would take about 200 datasets or more per prior, and these fits are slow.
+  target would take about 200 datasets or more, and these fits are slow.
 
 The mean change is far more precise than needed with this many datasets.
 </details>
@@ -184,15 +204,17 @@ Delta is 10% of that rate:
 | 3/2 | 0.15 | 0.0765 |
 | 3 | 0.3 | 0.153 |
 
-The rate is a slope over several *n*, so those rows are measured together.
+The rate is a slope over several *n*, so those rows are measured together. The plan has one
+`target`, 0.1 / 1.96 = 0.051, and `mcse_of_slope()` multiplies it by the rate, because in 3b.5
+the rate differs between the priors.
 </details>
 
 <details>
 <summary><b>3b.6, 3b.8 and 3b.9: is the slope positive?</b> (estimated)</summary>
 
-Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope
-(`precision_target_share_of_slope`), which puts the slope ten MCSEs from 0. For a slope near 0 that would
-take endless datasets, so the target is never smaller than 0.051 (`precision_target`).
+Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope,
+which puts the slope ten MCSEs from 0. For a slope near 0 that would
+take endless datasets, so the target is never smaller than 0.051 (`target` in the plan).
 
 An earlier run asked for half of that. Then flat R² with *k* = *n* / 4 took 4,680 datasets, for a slope of
 0.49 whose sign was clear long before. That one question took more than half of all the time.

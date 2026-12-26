@@ -1,14 +1,13 @@
 root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
 study <- withr::with_dir(root, SimScheduler::read_study("1b_invariance"))$functions
 
-condition <- list(method = "flat_r", k = 3, n = 60)
-
 test_that("rescaling and recoding keep the model space: the fit stays as good", {
-  data <- study$ordinary_regression(condition, 1)
+  x <- withr::with_seed(1, matrix(rnorm(180), 60))
+  original <- list(x = x, y = drop(x %*% c(0.3, 0.2, 0)) + withr::with_seed(2, rnorm(60)))
+  data <- list(rescaled = study$rescaled(original), recoded = study$recoded(original))
   r_squared <- function(data) summary(lm(data$y ~ data$x))$r.squared
-  expect_equal(r_squared(data$rescaled), r_squared(data$original))
-  expect_equal(r_squared(data$recoded), r_squared(data$original))
-  expect_identical(study$ordinary_regression(condition, 1), data)
+  expect_equal(r_squared(data$rescaled), r_squared(original))
+  expect_equal(r_squared(data$recoded), r_squared(original))
 })
 
 test_that("the changes are per dataset, and their size shows when their mean is 0", {
@@ -37,6 +36,20 @@ test_that("the changes are per dataset, and their size shows when their mean is 
   expect_equal(changes$largest_change, c(0.1, 0.2, 0.2))
 })
 
+test_that("every prior has to be precise, for each of its three changes", {
+  results <- expand.grid(
+    dataset = 1:20,
+    version = c("original", "rescaled", "recoded"),
+    bayes_factor = c("all predictors", "x1"),
+    method = study$flatcor_priors,
+    stringsAsFactors = FALSE
+  )
+  results <- results[!(results$bayes_factor == "x1" & results$version == "recoded"), ]
+  results$log_bf <- withr::with_seed(1, rnorm(nrow(results)))
+  expect_length(study$mcse_of_sd(results), 12)
+  expect_equal(nrow(study$summarise_study(results)$changes), 12)
+})
+
 test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
   measured_and_real <- function(draw) {
     sets <- withr::with_seed(1, replicate(4000, draw(200)))
@@ -49,4 +62,14 @@ test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
   mixed <- measured_and_real(function(n) rnorm(n) * sample(c(1, 2), n, replace = TRUE))
   expect_equal(mixed[1], mixed[2], tolerance = 0.1)
   expect_gt(mixed[1], 1.2 * normal[1])
+})
+
+test_that("every version is analysed with every prior", {
+  fits <- study$bayes_factor_of
+  withr::defer(study$bayes_factor_of <- fits)
+  study$bayes_factor_of <- function(...) tibble::tibble(log_bf = 0, error = 0)
+  one <- study$bayes_factors_of_versions(60, x1 = 0.3, x2 = 0.2, x3 = 0, correlation = 0.4)
+  expect_equal(dim(one$data$original$x), c(60, 3))
+  expect_equal(nrow(one$measured), 20)
+  expect_false(anyDuplicated(one$measured[c("method", "bayes_factor", "version")]) > 0)
 })

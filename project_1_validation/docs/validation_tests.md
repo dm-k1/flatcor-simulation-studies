@@ -19,7 +19,7 @@ Notation: *n* the sample size of one dataset, *k* the number of predictors, *a* 
 - **every other quantity with an expected value**: a relative error of 10% of that value, in 2a and 2b 5% (the common criteria for relative bias are 5% and 10%); for a log Bayes factor, a Bayes factor off by 10% (log 1.1 = .095); for an expectation of 0, the same scale as its companion quantity, said in its row;
 - **a direction** ("increases", "positive"): only the sign counts, not the size. The Monte Carlo SE must be at most 10% of the slope itself, or .051 for a slope near 0, where 10% would demand the impossible. A slope that reaches the 10% is ten Monte Carlo SEs from 0. This is the relative fixed-width rule (Glynn & Whitt, 1992; for MCMC output, Flegal & Gong, 2015). It asks for the same precision whether a slope is positive or negative, so it does not stop on a slope that looks clearly positive (which would be optional stopping).
 
-Where σ is known in advance (coverage, from which 2b's starting number follows), *n*<sub>sim</sub> is computed. Elsewhere it is **measured**, by the classical sequential fixed-width rule (Chow & Robbins, 1965; shown valid for stochastic simulations by Glynn & Whitt, 1992, and for MCMC output by Jones et al., 2006): every cell starts with **50 datasets** (500 in 2a, 475 in 2b, 15 in 3a part B, 20 in 3b.1), fixed in advance, so that its Monte Carlo SE is estimated from enough datasets (the rule's guard against stopping on a lucky, too small estimate; 50 is our choice, as bootstrap SEs of medians and slopes are unreliable on fewer); when its datasets are done the SE is estimated again; a cell short of its target gets the datasets it is estimated to lack, and the cell **stops as soon as its Monte Carlo SE is at most Δ / 1.96** (the functions the plan names in `precision_measure` and `sample_size_rule`). Each cell goes its own way: it is judged on its own results as soon as its own datasets are done, and the datasets it lacks start at once, without waiting for the other cells (`?run_plans` in [SimScheduler](https://github.com/dm-k1/SimScheduler)). This changes only when work runs, not what the rule decides: a cell's numbers come from its datasets' names, and its verdict only from its own results. The rule looks only at the Monte Carlo SE, never at the estimate itself, and it is fixed before the run: adapting a simulation's size becomes a questionable practice when it is undisclosed or serves a preferred result (Pawel et al., 2024). The whole run has a budget of 2,500 core hours (about €20). As the run goes, it estimates what it still has to do: every dataset the rule has asked for and not yet run, times what a dataset of its task has cost so far. When what it has spent plus that estimate is more than the budget, the run stops: nothing new starts, and what is finished is kept. The progress file shows what is left per task. The researcher then decides, on that cost alone: raise the budget, or loosen a target (a Δ) and say so, and continue where the run stopped. No study's results are made from cells that have not reached their target. This is written down before the run, as the template of Siepe et al. (2024) asks.
+Where σ is known in advance (coverage, from which 2b's starting number follows), *n*<sub>sim</sub> is computed. Elsewhere it is **measured**, by the classical sequential fixed-width rule (Chow & Robbins, 1965; shown valid for stochastic simulations by Glynn & Whitt, 1992, and for MCMC output by Jones et al., 2006): every cell starts with **50 datasets** (500 in 2a, 475 in 2b, 15 in 3a part B, 20 in 3b.1), fixed in advance, so that its Monte Carlo SE is estimated from enough datasets (the rule's guard against stopping on a lucky, too small estimate; 50 is our choice, as bootstrap SEs of medians and slopes are unreliable on fewer); when its datasets are done the SE is estimated again; a cell short of its target gets the datasets it is estimated to lack, and the cell **stops as soon as its Monte Carlo SE is at most Δ / 1.96** (the plan's `target_type` and `target`). Each cell goes its own way: it is judged on its own results as soon as its own datasets are done, and the datasets it lacks start at once, without waiting for the other cells (`?run_plans` in [SimScheduler](https://github.com/dm-k1/SimScheduler)). This changes only when work runs, not what the rule decides: a cell's numbers come from its datasets' names, and its verdict only from its own results. The rule looks only at the Monte Carlo SE, never at the estimate itself, and it is fixed before the run: adapting a simulation's size becomes a questionable practice when it is undisclosed or serves a preferred result (Pawel et al., 2024). The whole run has a budget of 2,500 core hours (about €20). As the run goes, it estimates what it still has to do: every dataset the rule has asked for and not yet run, times what a dataset of its task has cost so far. When what it has spent plus that estimate is more than the budget, the run stops: nothing new starts, and what is finished is kept. The progress file shows what is left per task. The researcher then decides, on that cost alone: raise the budget, or loosen a target (a Δ) and say so, and continue where the run stopped. No study's results are made from cells that have not reached their target. This is written down before the run, as the template of Siepe et al. (2024) asks.
 
 **Monte Carlo errors are measured, never taken from a method's own report** (Koehler et al., 2009; Morris et al., 2019). A quantity averaged over datasets gets the SD of its estimates over those datasets / √*n*<sub>sim</sub> (or a bootstrap, for medians and slopes), which includes every source of noise, bridge sampling's among them. The error that bridge sampling reports itself is only shown; 3a part B compares it with the real spread.
 
@@ -29,39 +29,36 @@ Where σ is known in advance (coverage, from which 2b's starting number follows)
 
 ## The data sets
 
-Every dataset is made by the function that the plan names in `generate`.
+Every dataset is made by the function that the plan names in `function_name`, which then also does everything with it.
 
-**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. The scheduler gives it to each study, and the study makes all its seeds from it in one way (`seed_of()`, `shared/seeds.R`): the master seed, what the seed is for ("data", "fit"), the columns of the design it depends on with their values, and the dataset's number are put in one text, which is hashed to a number (`digest::digest2int`).
+**Randomness.** Every random number follows from one master seed, `run_plans(seed = 0)`. From that, the study, the row of the plan and the dataset's number, the scheduler makes one seed for every dataset. R's generator starts there, so everything in the dataset follows from it: first the data, then what is done with them. Stan draws outside R, so each fit gets a seed that is drawn in R (`new_seeds()`, `shared/stan.R`). The second model of a Bayes factor gets that seed + 1, and bridge sampling the seeds of its fits.
 
-- **The data do not depend on `method`**, so all methods get the same datasets (common random numbers; Morris et al., 2019). Where the effects are drawn from the prior itself (2a, 3a), only those differ between the priors. In 3b.1 and 3b.2 every *R*² has the same predictors.
-- **A fit** depends on the whole design and the dataset. The second model of a Bayes factor gets the seed + 1, and bridge sampling the seeds of its fits.
-- **A bootstrap** for an MCSE depends only on its own group of tasks, not on what else is measured.
-- **Anything else random in a dataset** falls under the seed that the scheduler gives R before each dataset, made in the same way from the study, the task and the dataset's number.
+- **Methods that are compared get the same datasets** (common random numbers; Morris et al., 2019), because one dataset is analysed with all of them (1b, 2b, 3b). If one method fails on a dataset, that dataset is left out for all methods.
+- **Where the data are drawn from the prior itself** (2a, 3a), every prior has datasets of its own.
+- **A bootstrap** for an MCSE starts from the master seed itself, so it is the same every time.
 
 So the same dataset always gives the same numbers, in any order, on any number of workers and whatever the batch size. More datasets for a task add new ones and leave the earlier ones as they are. Another master seed repeats the whole validation with fresh numbers.
 
 | Data set | Function | One dataset | Used by | Why this data |
 |------------------|------------------|------------------|------------------|------------------|
-| **Prior-only predictors** | `prior_only()` | fixed predictors, *n* = 60: one; three and eight, each uncorrelated and with correlation .4 (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
-| **Ordinary regression** | `ordinary_regression()` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
-| **Data from the prior** | `from_prior()` (2a), `half_without_x1()` and `all_with_x1()` (3a), through `data_from_prior()` in `shared/data.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; with *x*₁ = "reduced", *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
-| **Known slopes** | `known_slopes()` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
-| **Set R²** | `set_r_squared()` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
-| **Nested models** | `nested_models()` | standard normal predictors for a smaller and a larger model (the larger adds *q* null predictors, or, for the alternative, a real *x*₁ = 0.15), noise SD 1 | 3b.3–3b.6 | the rate at which the Bayes factor for the true model grows with *n* |
-| **Growing *k*** | `growing_k()` | *k* = *n*/4 or √*n* standard normal predictors (at most 90); no slope (null true), or 3 slopes of 0.3 | 3b.8, 3b.9 | consistency when the number of predictors grows with *n* |
+| **Prior-only predictors** | `prior_draws()` | *n* = 60 predictors: one; three and eight, each with a sample correlation of exactly 0 or .4 between every pair (no outcome: the model draws the prior) | 1a | one predictor (where joint flat partial r and flat R coincide), a few and many; with correlation, because the prior's direction is defined relative to the predictors' covariance |
+| **Ordinary regression** | `bayes_factors_of_versions()` | *n* = 60, three predictors with correlation .4, slopes 0.3, 0.2, 0, noise SD 1 | 1b | the package's own example: realistic, and the same for every prior |
+| **Data from the prior** | `ranks_in_posterior()` (2a), `bayes_factor_for_x1()` and `repeated_bayes_factor()` (3a), through `data_from_prior()` in `shared/data.R` | predictors (correlation .3) × coefficients drawn from the prior being tested + noise; in half the datasets of 3a's part A, *x*₁ = 0 and the others from the prior of the model without *x*₁ | 2a, 3a | SBC and Bayes factor calibration are statements about data drawn from the prior itself |
+| **Known slopes** | `estimated_slopes()` | predictors (correlation ρ) × fixed slopes (*x*₁ = 0.2; the others sparse, one at 0.3, or dense, all 0.1) + noise SD 1 | 2b | estimation is judged against a known truth |
+| **Set R²** | `fixed_r_squared()` | predictors and an outcome built so that the sample *R*² is exactly a given value | 3b.1, 3b.2 | predictive matching and information consistency are statements about given values of *R*² |
+| **Nested models** | `nested_models()` | standard normal predictors for a smaller and a larger model (the larger adds *q* null predictors, or, for the alternative, a real *x*₁ = 0.15), noise SD 1. For 3b.8 and 3b.9 the larger model grows with *n*: *k* = *n*/4 or √*n* predictors (at most 90), with no real slope, or 3 of 0.3 in both models | 3b.3–3b.6, 3b.8, 3b.9 | the rate at which the Bayes factor for the true model grows with *n*, also when the number of predictors grows |
 
 **Data from the prior, in detail.** One dataset = predictors × coefficients + noise:
 
-| Part | How | Shared by the four priors? |
-|------------------------|------------------------|------------------------|
-| Predictors | *n* × *k*, normal, correlation .3, centred | **yes** |
-| Noise | standard normal draws, times the noise SD | **yes** |
-| Intercept and noise SD | 2a: drawn from N(0, 10) and lognormal(0, 1), the proper priors the model gets there (σ is a parameter whose rank is checked); 3a: 0 and 1 (the Bayes factor does not depend on them) | **yes** |
-| Which model it comes from | 3a: odd replications from the model without *x*₁, even ones from the model with all *k* | **yes** |
-| Coefficients | **drawn afresh for every dataset from the prior being tested**: *R*² \~ Beta(*a*, 1) and a uniform direction (independent flat partial r: each partial correlation flat on its own, through `draw_coefficients_from_prior()`) | **no**: each prior gets effects from itself |
+| Part | How |
+|---|---|
+| Predictors | *n* × *k*, normal, correlation .3, centred |
+| Noise | standard normal draws, times the noise SD |
+| Intercept and noise SD | 2a: drawn from N(0, 10) and lognormal(0, 1), the proper priors the model gets there (σ is a parameter whose rank is checked); 3a: 0 and 1 (the Bayes factor does not depend on them) |
+| Which model it comes from | 3a: odd replications from the model without *x*₁, even ones from the model with all *k* |
+| Coefficients | **drawn afresh for every dataset from the prior being tested**: *R*² \~ Beta(*a*, 1) and a uniform direction (independent flat partial r: each partial correlation flat on its own, through `draw_coefficients_from_prior()`) |
 
 - **No fixed effect size.** SBC and calibration are statements about data drawn from the prior: over all datasets the effect sizes cover everything the prior allows, as often as it allows. With one fixed effect size the check would test something else (a frequentist property, as in 2b).
-- **Everything but the coefficients shared** (common random numbers; Morris et al., 2019): only the prior differs between the priors' datasets, so a difference between priors cannot come from different data.
 - **Predictor correlation .3.** The checks hold for any predictors, since the model conditions on them. Correlated rather than independent, because each prior's direction is defined relative to the predictors' covariance (the unit conversion, factor 3 of the prior), which independent predictors would barely exercise; .3 is a modest, realistic value (0 or .5 would serve as well).
 
 ------------------------------------------------------------------------
@@ -70,7 +67,7 @@ So the same dataset always gives the same numbers, in any order, on any number o
 
 flatcor's brms model without data (`sample_prior = "only"`) can only draw from the prior. What is calculated from those draws should follow the distribution the prior claims. Nothing is estimated here.
 
-**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one check: a setting, a quantity and the distribution it should follow (36 rows).
+**Design:** prior (4) × predictors (one; three and eight, both uncorrelated and with correlation .4) = 20 settings, *n* = 60. Three and eight predictors both come with and without correlation, so a problem with either can be told apart. A row of the plan (`plan/1a_prior_sampling.csv`) is one set of predictors (5 rows). All four priors are drawn for each, and all quantities come from the same draws. What each should follow is in `expected_distribution()` in the study.
 
 | Quantity | Settings | Should follow (`distribution`) | Why |
 |------------|------------|------------|------------|
@@ -81,7 +78,7 @@ flatcor's brms model without data (`sample_prior = "only"`) can only draw from t
 
 Only that one *R*² needs the **recipe**, the same prior drawn in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
 
-**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A check starts with one run of four chains (10,000 draws) and gets more until chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 108 here ([`plan/README.md`](../plan/README.md)).
+**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A row starts with one run of four chains per prior (10,000 draws) and gets more until, for every prior and quantity, chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 108 here ([`plan/README.md`](../plan/README.md)).
 
 Also shown: the number of runs and Stan's divergent transitions. All draws are kept in the batches, for a figure of both cumulative curves: where a prior is off (in the middle, in the tails) shows there, not in the gap.
 
@@ -102,7 +99,7 @@ Bayarri et al. (2012): rescaling, shifting or recoding the predictors and the ou
 | the mean change over the datasets, with MCSE (SD / √*n*<sub>sim</sub>) | 0 | a change in one direction shows here |
 | the size of the changes: their SD and the largest one | as small as the noise; a change of .095 is a Bayes factor 10% off (log 1.1) | changes up and down cancel out in the mean, not here |
 
-**Number of datasets:** measured, from 50 per prior, until the MCSE of the SD of the changes is at most 10% of that SD ([`plan/README.md`](../plan/README.md)). For normally distributed changes that takes about 50 datasets, with some larger ones more.
+**Number of datasets:** measured, from 50, until the MCSE of the SD of the changes is at most 10% of that SD for every prior ([`plan/README.md`](../plan/README.md)). For normally distributed changes that takes about 50 datasets, with some larger ones more.
 
 ------------------------------------------------------------------------
 
@@ -175,13 +172,13 @@ Shown with them: Stan's divergent transitions and the largest reported error.
 
 The criteria of Bayarri, Berger, Forte and García-Donato (2012); invariance is [1b](#1b-is-the-bayes-factor-invariant-to-units-and-coding). Where the expectation is a direction or a limit, the row says so.
 
-**Designs:**
+**Designs** (every dataset is analysed with all four priors):
 
-- 3b.1: prior (4) × *k* (1, 2, 3) at *n* = *k* + 1 = 12 cells. Data: set R².
-- 3b.2: prior (4) × *R*² (.9, .99, .999, .9999) at *n* = 20, *k* = 3 = 16 cells. Data: set R².
-- 3b.3–3b.6: setting (3b.3: one null next to two real; 3b.4: *x*₁ real, *q* = 1, 3, 6; 3b.5: intercept only, *q* = 1, 3, 6; 3b.6: alternative) × *n* (50, 200, 1,000, 5,000; the alternative from 200) × prior (4) = 124 cells. Data: nested models.
-- 3b.7: prior (4) × *n* (30, 300, 100,000) = 12 cells. Data: three predictors with correlation .5; draws from the prior in R, no Bayes factors.
-- 3b.8, 3b.9: growth (*k* = *n*/4 at *n* = 50, 100, 200, 360; *k* = √*n* at *n* = 50 to 2,000) × truth (null; a small model) × method (the four priors, JZS, Zellner–Siow) = 120 cells. Data: growing *k*.
+- 3b.1: *k* (1, 2, 3) at *n* = *k* + 1 = 3 cells. Data: set R².
+- 3b.2: *R*² (.9, .99, .999, .9999) at *n* = 20, *k* = 3 = 4 cells. Data: set R².
+- 3b.3–3b.6: setting (3b.3: one null next to two real; 3b.4: *x*₁ real, *q* = 1, 3, 6; 3b.5: intercept only, *q* = 1, 3, 6; 3b.6: alternative) × *n* (50, 200, 1,000, 5,000; the alternative from 200) = 31 cells. Data: nested models.
+- 3b.7: *n* (30, 300, 100,000) = 3 cells. Data: three predictors with correlation .5; draws from the prior in R, no Bayes factors.
+- 3b.8, 3b.9: growth (*k* = *n*/4 at *n* = 50, 100, 200, 360; *k* = √*n* at *n* = 50 to 2,000) × truth (null; a small model) = 20 cells. Data: nested models. All nested models are also analysed with JZS and Zellner–Siow.
 
 | Item | Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
 |------------|------------|------------|------------|------------|------------|------------|

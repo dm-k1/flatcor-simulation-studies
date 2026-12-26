@@ -1,7 +1,7 @@
 ## =====================================================================
 ##  flatcor as a user would call it: a fit, and a Bayes factor from two fits
 ##  (studies 1b, 2b, 3a and 3b). 1a and 2a draw from the prior itself, which takes
-##  other settings, so they have a fit_model() of their own.
+##  other settings, so they have a fit of their own.
 ## =====================================================================
 
 flatcor_priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared")

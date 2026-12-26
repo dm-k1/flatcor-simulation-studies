@@ -10,6 +10,11 @@ proper_priors <- function() {
     brms::set_prior("lognormal(0, 1)", class = "sigma")
 }
 
+## Stan draws outside R, so each fit gets a seed drawn in R. The scheduler starts R's
+## generator for every dataset, so these are the same when a dataset is run again. Draw
+## them all before the first fit: what a fit does to R's generator does not matter then.
+new_seeds <- function(how_many) sample.int(1e9, how_many)
+
 ## CmdStan's programs and BridgeStan's libraries, named after their Stan code
 ## (models/compile.R makes them)
 models_folder <- function() file.path(getwd(), "cache", "flatcor_models")

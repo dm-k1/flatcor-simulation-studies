@@ -11,37 +11,56 @@
 ##    - one dataset per study gives the same numbers when it is run again
 ## =====================================================================
 
+library(SimScheduler)
+
+
 ## ---- Small plans ------------------------------------------------------------------------
 
-## The smallest tasks that together have every kind of data with every method, and
-## every other text of the condition (an item, a distribution). Of tasks that are
-## measured together: those with the three smallest n
+## The smallest tasks that together have every function, every text (a prior, a criterion),
+## and one predictor, two and more. Of tasks that are measured together: those with the
+## three smallest n
 small_plan <- function(plan) {
   unit <- ifelse(
     is.na(plan$measured_together),
     paste("row", seq_len(nrow(plan))),
     plan$measured_together
   )
-  condition <- plan[seq_len(match("precision_measure", names(plan)) - 1)]
-  texts <- condition[vapply(condition, is.character, NA)]
-  covers <- mapply(function(name, text) paste(plan$generate, name, text), names(texts), texts)
-  size <- tapply(plan$n * plan$k, unit, max)
+  texts <- plan[grepl("^(arg|label)_", names(plan)) & vapply(plan, is.character, NA)]
+  k <- predictors(plan)
+  texts$predictors <- c("one", "two", "more")[pmin(k, 3)]
+  covers <- vapply(
+    names(texts),
+    function(name) paste(plan$function_name, name, texts[[name]]),
+    plan$function_name
+  )
+  covers <- matrix(covers, nrow(plan)) # also when the plan has one row
+  size <- tapply(plan$arg_n * k, unit, max)
   seen <- character()
   keep <- integer()
   for (one in names(sort(size))) {
-    results <- which(unit == one)
-    if (all(covers[results, ] %in% seen)) {
+    rows <- which(unit == one)
+    if (all(covers[rows, ] %in% seen)) {
       next
     }
-    seen <- union(seen, covers[results, ])
-    keep <- c(keep, results[plan$n[results] %in% utils::head(sort(unique(plan$n[results])), 3)])
+    seen <- union(seen, covers[rows, ])
+    n <- plan$arg_n[rows]
+    keep <- c(keep, rows[n %in% utils::head(sort(unique(n)), 3)])
   }
   plan <- plan[sort(keep), ]
   plan$first <- pmin(plan$first, 4)
   plan$batch <- pmin(plan$batch, 2)
   # so wide that the first datasets are nearly always enough
-  plan$precision_target <- ifelse(is.na(plan$precision_target), NA, 10)
+  plan$target <- ifelse(plan$target_type == "count", 1, 10)
   plan
+}
+
+## `arg_k`, or in 3b's nested models the slopes that are there and the tested ones
+predictors <- function(plan) {
+  if ("arg_k" %in% names(plan)) {
+    return(plan$arg_k)
+  }
+  slopes <- rowSums(!is.na(plan[grepl("^arg_x", names(plan))]))
+  if ("arg_tested" %in% names(plan)) slopes + plan$arg_tested else slopes
 }
 
 copy_with_small_plans <- function(folder) {
@@ -64,7 +83,8 @@ copy_with_small_plans <- function(folder) {
   }
   for (file in Sys.glob(file.path(folder, "project_*", "plan", "*.csv"))) {
     plan <- utils::read.csv(file, na.strings = "", check.names = FALSE)
-    utils::write.csv(small_plan(plan), file, na = "", row.names = FALSE, quote = FALSE)
+    plan[setdiff(c("first", "measured_together"), names(plan))] <- NA
+    write_plan(small_plan(plan), file)
   }
 }
 
@@ -114,7 +134,6 @@ run()
 if (!identical(before, saved_batches())) {
   stop("A second run changed or added batches")
 }
-library(SimScheduler)
 for (plan_file in Sys.glob("project_*/plan/*.csv")) {
   check_study(plan_file)
 }

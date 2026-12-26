@@ -1,5 +1,2 @@
-generate,method,k,n,precision_measure,precision_target,sample_size_rule,first,batch,measured_together
-ordinary_regression,independent_partial_r,3,60,mcse_of_sd,0.1,square_root,50,5,
-ordinary_regression,joint_partial_r,3,60,mcse_of_sd,0.1,square_root,50,5,
-ordinary_regression,flat_r,3,60,mcse_of_sd,0.1,square_root,50,5,
-ordinary_regression,flat_r_squared,3,60,mcse_of_sd,0.1,square_root,50,5,
+function_name,arg_n,arg_x1,arg_x2,arg_x3,arg_correlation,target_type,target,first,batch
+bayes_factors_of_versions,60,0.3,0.2,0,0.4,mcse_of_sd,0.1,50,2

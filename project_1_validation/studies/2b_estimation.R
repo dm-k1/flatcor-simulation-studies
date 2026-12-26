@@ -2,19 +2,17 @@
 ##  Study 2b: how close are the estimates to a known truth?
 ##  What is expected and why: docs/validation_tests.md, study 2b
 ##
-##  A row of the plan (plan/2b_estimation.csv) is one method on one kind of data:
-##  flatcor's four priors, the defaults JZS and Zellner-Siow, and least squares (OLS).
-##    1. data with known slopes                                 known_slopes()
-##    2. every slope's estimate and 95% interval                analyse()
+##  A row of the plan (plan/2b_estimation.csv) is one kind of data. Every dataset is
+##  analysed with seven methods: flatcor's four priors, the defaults JZS and Zellner-Siow,
+##  and least squares (OLS).
+##    1. data with known slopes
+##    2. every slope's estimate and 95% interval, per method    estimated_slopes()
 ##    3. enough datasets to know the interval score             mcse_of_score()
 ##    4. each method against OLS; bias and coverage             summarise_study()
-##  The seven methods get the same datasets and are measured together, because they are
-##  compared with OLS.
 ## =====================================================================
 library(flatcor)
 library(dplyr)
 
-source("project_1_validation/shared/seeds.R", local = TRUE)
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/flatcor.R", local = TRUE)
@@ -23,48 +21,42 @@ draws <- 1000 # per chain
 methods <- c(flatcor_priors, "JZS default", "Zellner-Siow", "OLS")
 
 
-## ---- The data --------------------------------------------------------------------------
-
-## Fixed true slopes, noise SD 1: x1's is given; the others are "sparse" (one of
-## 0.3, the rest 0) or "dense" (all 0.1)
-known_slopes <- function(condition, dataset) {
-  k <- condition$k
-  others <- if (condition$others == "sparse") c(0.3, rep(0, k - 2)) else rep(0.1, k - 1)
-  slopes <- c(condition$slope_x1, others)
-  with_seed_of("data", without(condition, "method"), dataset, code = {
-    x <- correlated_predictors(condition$n, k, condition$correlation)
-    list(x = x, y = drop(x %*% slopes) + rnorm(condition$n), slopes = slopes)
-  })
-}
-
-
 ## ---- One dataset -----------------------------------------------------------------------
 
-## A row per slope, with everything the results are calculated from: the true value, the
-## estimate (posterior mean), its SD (OLS: standard error) and the 95% interval. The same in
-## every row of a fit: the error in predicting new data, (b - beta)' Sigma (b - beta).
-analyse <- function(condition, data, dataset) {
-  frame <- data.frame(data$x, y = data$y)
-  formula <- reformulate(colnames(data$x), response = "y")
-  seed <- seed_of("fit", condition, dataset)
-  slopes <- switch(
-    condition$method,
-    `JZS default` = with_bayesfactor(formula, frame, sqrt(2) / 4, seed),
-    `Zellner-Siow` = with_bayesfactor(formula, frame, 1, seed),
-    OLS = with_least_squares(formula, frame),
-    with_flatcor(formula, frame, condition$method, seed)
-  )
+## The true slopes: x1, x2 and, with more predictors than that, `others` for each of them.
+## Noise SD 1. A row per method and slope, with everything the results are calculated from:
+## the true value, the estimate (posterior mean), its SD (OLS: standard error) and the 95%
+## interval. The same in every row of a fit: the error in predicting new data,
+## (b - beta)' Sigma (b - beta).
+estimated_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
+  true_slopes <- c(x1, x2, if (k > 2) rep(others, k - 2))
+  x <- correlated_predictors(n, k, correlation)
+  data <- data.frame(x, y = drop(x %*% true_slopes) + rnorm(n))
 
-  covariance <- matrix(condition$correlation, condition$k, condition$k)
-  diag(covariance) <- 1
-  error <- slopes$estimate - data$slopes
-  tibble(
-    seed,
-    slope = colnames(data$x),
-    truth = data$slopes,
-    slopes,
-    prediction_error = drop(t(error) %*% covariance %*% error)
-  )
+  formula <- reformulate(colnames(x), response = "y")
+  covariance <- correlation_matrix(k, correlation)
+  seeds <- setNames(new_seeds(length(methods)), methods)
+  results <- bind_rows(lapply(methods, function(method) {
+    seed <- seeds[[method]]
+    slopes <- switch(
+      method,
+      `JZS default` = with_bayesfactor(formula, data, sqrt(2) / 4, seed),
+      `Zellner-Siow` = with_bayesfactor(formula, data, 1, seed),
+      OLS = with_least_squares(formula, data),
+      with_flatcor(formula, data, method, seed)
+    )
+    error <- slopes$estimate - true_slopes
+    tibble(
+      method,
+      slope = colnames(x),
+      truth = true_slopes,
+      slopes,
+      seed,
+      prediction_error = drop(t(error) %*% covariance %*% error)
+    )
+  }))
+  main <- c("method", "slope", "truth", "estimate", "lower", "upper")
+  list(measured = results[main], other = select(results, -all_of(main)), data = data)
 }
 
 with_flatcor <- function(formula, data, prior, seed) {
@@ -114,7 +106,7 @@ of_draws <- function(slopes, divergent) {
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Of every method's interval score as a share of OLS's (`precision_measure` in the plan)
+## Of every method's interval score as a share of OLS's (`target_type` in the plan)
 mcse_of_score <- function(results) against_ols(per_fit(results), "interval_score")$mcse
 
 ## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width, plus a
@@ -138,11 +130,9 @@ per_fit <- function(results) {
     )
 }
 
-## The mean of a column as a share of OLS's mean, on the datasets that no method failed
-## on. The MCSE is that of a ratio of two means over the same datasets.
+## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means over the same datasets.
 against_ols <- function(fits, column) {
-  complete <- names(which(table(fits$dataset) == length(methods)))
-  fits <- arrange(filter(fits, dataset %in% complete), dataset)
+  fits <- arrange(fits, dataset)
   values <- split(fits[[column]], fits$method)
   bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
     ratio <- mean(values[[method]]) / mean(values$OLS)
@@ -161,7 +151,7 @@ against_ols <- function(fits, column) {
 ## The interval score is the main result; the others explain it
 summarise_study <- function(results) {
   estimates <- results |>
-    group_by(k, n, correlation, others) |>
+    group_by(k, n, correlation, slopes) |>
     group_modify(function(results, kind) {
       fits <- per_fit(results)
       bind_rows(
