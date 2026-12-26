@@ -21,8 +21,8 @@ thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 
 ## ---- One dataset -----------------------------------------------------------------------
 
-## A row each for x1's slope, sigma and R-squared: the true value and its rank, from 0 (below
-## all draws) to 1 (above all). The slopes, intercept and noise SD come from the prior the
+## A row each for x1's slope, sigma and R-squared: the true value and its rank among
+## 99 draws, from 0 (below all of them) to 99 (above all). The slopes, intercept and noise SD come from the prior the
 ## model gets.
 ranks_in_posterior <- function(method, n, k) {
   data <- data_from_prior(method, n, k, draw_intercept_and_sd = TRUE)
@@ -37,10 +37,11 @@ ranks_in_posterior <- function(method, n, k) {
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
 
   list(
-    measured = tibble(variable = names(truth), rank = as.vector(ranks) / 99),
+    measured = tibble(variable = names(truth), scaled_rank = as.vector(ranks) / 99),
     other = tibble(
       seed,
       true_value = unname(truth),
+      rank = as.vector(ranks),
       ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
       divergent = divergent_transitions(fit)
     ),
@@ -81,8 +82,8 @@ summarise_study <- function(results) {
       lowest_ess = min(ess),
       quantity = c("mean rank", "SD of the ranks"),
       expected = c(0.5, even_sd),
-      estimate = c(mean(rank), sd(rank)),
-      mcse = c(sd(rank), even_sd * sqrt((even_kurtosis - 1) / 4)) / sqrt(datasets)
+      estimate = c(mean(scaled_rank), sd(scaled_rank)),
+      mcse = c(sd(scaled_rank), even_sd * sqrt((even_kurtosis - 1) / 4)) / sqrt(datasets)
     ) |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
   list(ranks = ranks)

@@ -19,7 +19,8 @@ same parts:
 | Part | What it does |
 |---|---|
 | One dataset | the function that the plan names in `function_name` makes one dataset and does everything with it |
-| How precise | the function in `target_type` says whether there is enough. Only where the package's own `mcse` will not do |
+| The estimates | `estimates()` says what the study estimates. Only where that is not simply a mean |
+| How precise | only in 1a: its own rule for when there is enough |
 | The results tables | `summarise_study()` puts all datasets together |
 
 The function returns `measured` (what must become precise enough), `other` (only saved) and `data` (to look

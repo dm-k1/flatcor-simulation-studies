@@ -1,2 +1,2 @@
 function_name,arg_n,arg_x1,arg_x2,arg_x3,arg_correlation,target_type,target,first,batch
-bayes_factors_of_versions,60,0.3,0.2,0,0.4,mcse_of_sd,0.1,50,2
+bayes_factors_of_versions,60,0.3,0.2,0,0.4,relative_mcse,0.1,50,2

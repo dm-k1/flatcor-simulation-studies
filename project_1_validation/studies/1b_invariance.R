@@ -7,12 +7,13 @@
 ##    1. an ordinary dataset, and the same in other units and in another coding
 ##    2. the Bayes factors of all versions, for every prior     bayes_factors_of_versions()
 ##    3. how much they change, per dataset                      changes_of()
-##    4. enough datasets to know the size of the changes        mcse_of_sd()
+##    4. enough datasets to know their size, the SD             estimates()
 ##    5. the changes: expected 0 for every dataset              summarise_study()
 ## =====================================================================
 library(flatcor)
 library(bridgesampling)
 library(dplyr)
+library(SimScheduler) # bootstrap_mcse()
 
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
@@ -74,33 +75,22 @@ recoded <- function(data) {
 }
 
 
-## ---- How precise -----------------------------------------------------------------------
+## ---- The estimates ---------------------------------------------------------------------
 
-## Of the SD of the changes, as a share of that SD, per prior and kind of change
-## (`target_type` in the plan)
-mcse_of_sd <- function(results) {
+## The size of the changes: their SD, per prior and kind of change
+estimates <- function(results) {
   changes <- changes_of(results)
-  kind <- paste(changes$method, changes$bayes_factor, changes$version)
-  vapply(split(changes$change, kind), relative_mcse, 1)
+  tapply(changes$change, kind_of(changes), sd)
 }
 
-## The usual standard error of an SD, divided by the SD. It takes the kurtosis from the
-## data, because a few large changes make an SD less certain.
-relative_mcse <- function(x) {
-  centred <- x - mean(x)
-  kurtosis <- mean(centred^4) / mean(centred^2)^2
-  sqrt((kurtosis - 1) / (4 * length(x)))
-}
+kind_of <- function(changes) paste(changes$method, changes$bayes_factor, changes$version)
 
 ## Per dataset: the log Bayes factor of a changed version minus that of the original
 changes_of <- function(results) {
-  original <- results |>
-    filter(version == "original") |>
-    select(method, dataset, bayes_factor, original = log_bf)
-  results |>
-    filter(version != "original") |>
-    inner_join(original, by = c("method", "dataset", "bayes_factor")) |>
-    mutate(change = log_bf - original)
+  fit <- paste(results$method, results$dataset, results$bayes_factor)
+  original <- results$version == "original"
+  results$change <- results$log_bf - results$log_bf[original][match(fit, fit[original])]
+  results[!original, ]
 }
 
 
@@ -110,7 +100,10 @@ changes_of <- function(results) {
 ## because changes up and down cancel out in a mean. All that can change a Bayes factor
 ## is the noise of the draws and of bridge sampling.
 summarise_study <- function(results) {
-  changes <- changes_of(results) |>
+  relative_mcse <- bootstrap_mcse(results, estimates) / estimates(results)
+  changes <- changes_of(results)
+  changes$kind <- kind_of(changes)
+  changes <- changes |>
     group_by(method, bayes_factor, version) |>
     summarise(
       datasets = n(),
@@ -120,7 +113,7 @@ summarise_study <- function(results) {
       mcse = sd(change) / sqrt(n()),
       distance_in_mcse = (estimate - expected) / mcse,
       sd_of_change = sd(change),
-      relative_mcse_of_sd = relative_mcse(change),
+      relative_mcse_of_sd = relative_mcse[[kind[1]]],
       largest_change = max(abs(change)),
       .groups = "drop"
     )

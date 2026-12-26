@@ -9,7 +9,18 @@ library(SimScheduler)
 ##   x1, x2, x3     the true slopes of the predictors in both models (NA: not there)
 ##   tested         how many predictors only the larger model has: one number, or one per n
 ##   tested_slope   their true slope
-over_n <- function(criterion, n, x1 = NA, x2 = NA, x3 = NA, tested, tested_slope = 0, name) {
+##   target         MCSE as a share of the slope: 0.2 is enough to see its sign
+over_n <- function(
+  criterion,
+  n,
+  x1 = NA,
+  x2 = NA,
+  x3 = NA,
+  tested,
+  tested_slope = 0,
+  name,
+  target = 0.2
+) {
   plan <- create_plan(
     function_name = "nested_models",
     arg_n = n,
@@ -18,8 +29,8 @@ over_n <- function(criterion, n, x1 = NA, x2 = NA, x3 = NA, tested, tested_slope
     arg_x3 = x3,
     arg_tested = NA,
     arg_tested_slope = tested_slope,
-    target_type = "mcse_of_slope",
-    target = 0.051,
+    target_type = "relative_mcse",
+    target = target,
     first = 50,
     batch = 5,
     measured_together = paste(criterion, name),
@@ -33,15 +44,17 @@ n <- c(50, 200, 1000, 5000)
 few <- c(50, 100, 200, 360)
 many <- c(50, 100, 200, 500, 1000, 2000)
 
+known_rate <- 0.051 # the size of the slope matters too
+
 plan <- rbind(
   # the tested predictors do nothing, next to real ones or alone
-  over_n("3b.3", n, x1 = 0.3, x2 = 0.2, tested = 1, name = "tests 1"),
-  over_n("3b.4", n, x1 = 0.5, tested = 1, name = "tests 1"),
-  over_n("3b.4", n, x1 = 0.5, tested = 3, name = "tests 3"),
-  over_n("3b.4", n, x1 = 0.5, tested = 6, name = "tests 6"),
-  over_n("3b.5", n, tested = 1, name = "tests 1"),
-  over_n("3b.5", n, tested = 3, name = "tests 3"),
-  over_n("3b.5", n, tested = 6, name = "tests 6"),
+  over_n("3b.3", n, x1 = 0.3, x2 = 0.2, tested = 1, name = "tests 1", target = known_rate),
+  over_n("3b.4", n, x1 = 0.5, tested = 1, name = "tests 1", target = known_rate),
+  over_n("3b.4", n, x1 = 0.5, tested = 3, name = "tests 3", target = known_rate),
+  over_n("3b.4", n, x1 = 0.5, tested = 6, name = "tests 6", target = known_rate),
+  over_n("3b.5", n, tested = 1, name = "tests 1", target = known_rate),
+  over_n("3b.5", n, tested = 3, name = "tests 3", target = known_rate),
+  over_n("3b.5", n, tested = 6, name = "tests 6", target = known_rate),
   # the tested predictor is real
   over_n("3b.6", n[-1], x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15, name = "tests 1"),
   # more predictors as n grows, that do nothing

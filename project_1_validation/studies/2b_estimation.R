@@ -7,11 +7,12 @@
 ##  and least squares (OLS).
 ##    1. data with known slopes
 ##    2. every slope's estimate and 95% interval, per method    estimated_slopes()
-##    3. enough datasets to know the interval score             mcse_of_score()
+##    3. enough datasets to know the interval score             estimates()
 ##    4. each method against OLS; bias and coverage             summarise_study()
 ## =====================================================================
 library(flatcor)
 library(dplyr)
+library(SimScheduler) # bootstrap_mcse(), mcse_proportion()
 
 source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
@@ -104,10 +105,20 @@ of_draws <- function(slopes, divergent) {
 }
 
 
-## ---- How precise -----------------------------------------------------------------------
+## ---- The estimates ---------------------------------------------------------------------
 
-## Of every method's interval score as a share of OLS's (`target_type` in the plan)
-mcse_of_score <- function(results) against_ols(per_fit(results), "interval_score")$mcse
+## Every method's interval score as a share of OLS's
+estimates <- function(results) {
+  results$interval_score <- interval_score(results$lower, results$upper, results$truth)
+  against_ols(results, "interval_score")
+}
+
+## The mean of a column as a share of OLS's mean over the same datasets
+against_ols <- function(results, column) {
+  means <- tapply(results[[column]], results$method, mean)
+  others <- setdiff(methods, "OLS")
+  means[others] / means[["OLS"]]
+}
 
 ## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width, plus a
 ## penalty of 2 / 0.05 = 40 times the distance by which it misses the true value. Lower is
@@ -115,34 +126,6 @@ mcse_of_score <- function(results) against_ols(per_fit(results), "interval_score
 interval_score <- function(lower, upper, truth) {
   missed_by <- pmax(lower - truth, truth - upper, 0)
   (upper - lower) + 2 / 0.05 * missed_by
-}
-
-## A row per fit: the means over all its slopes
-per_fit <- function(results) {
-  results |>
-    group_by(method, dataset) |>
-    summarise(
-      interval_score = mean(interval_score(lower, upper, truth)),
-      width = mean(upper - lower),
-      prediction_error = first(prediction_error),
-      divergent = first(divergent),
-      .groups = "drop"
-    )
-}
-
-## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means over the same datasets.
-against_ols <- function(fits, column) {
-  fits <- arrange(fits, dataset)
-  values <- split(fits[[column]], fits$method)
-  bind_rows(lapply(setdiff(methods, "OLS"), function(method) {
-    ratio <- mean(values[[method]]) / mean(values$OLS)
-    tibble(
-      method,
-      expected = 1,
-      estimate = ratio,
-      mcse = sd(values[[method]] - ratio * values$OLS) / sqrt(length(values$OLS)) / mean(values$OLS)
-    )
-  }))
 }
 
 
@@ -155,9 +138,9 @@ summarise_study <- function(results) {
     group_modify(function(results, kind) {
       fits <- per_fit(results)
       bind_rows(
-        "interval score / OLS" = against_ols(fits, "interval_score"),
-        "interval width / OLS" = against_ols(fits, "width"),
-        "prediction error / OLS" = against_ols(fits, "prediction_error"),
+        "interval score / OLS" = ratio(fits, "interval_score"),
+        "interval width / OLS" = ratio(fits, "width"),
+        "prediction error / OLS" = ratio(fits, "prediction_error"),
         "bias of x1 (share of its slope)" = bias(filter(results, slope == "x1")),
         "coverage of x1's 95% interval" = coverage(filter(results, slope == "x1")),
         .id = "quantity"
@@ -170,6 +153,29 @@ summarise_study <- function(results) {
     ungroup() |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
   list(estimates = estimates)
+}
+
+## A row per fit: the means over its slopes
+per_fit <- function(results) {
+  summarise(
+    results,
+    interval_score = mean(interval_score(lower, upper, truth)),
+    width = mean(upper - lower),
+    prediction_error = first(prediction_error),
+    divergent = first(divergent),
+    .by = c(method, dataset)
+  )
+}
+
+ratio <- function(fits, column) {
+  share <- function(fits) against_ols(fits, column)
+  estimate <- share(fits)
+  tibble(
+    method = names(estimate),
+    expected = 1,
+    estimate = as.vector(estimate),
+    mcse = bootstrap_mcse(fits, share)
+  )
 }
 
 bias <- function(x1) {
@@ -186,14 +192,8 @@ coverage <- function(x1) {
   summarise(
     x1,
     expected = 0.95,
+    mcse = mcse_proportion(lower <= truth & truth <= upper),
     estimate = mean(lower <= truth & truth <= upper),
-    mcse = mcse_of_proportion(estimate, n()),
     .by = method
   )
-}
-
-## The Agresti-Coull adjusted proportion: a share of 0 or 1 does not get an MCSE of 0
-mcse_of_proportion <- function(p, n) {
-  adjusted <- (p * n + 2) / (n + 4)
-  sqrt(adjusted * (1 - adjusted) / (n + 4))
 }

@@ -14,7 +14,7 @@ size <- function(n, k) {
     arg_n = n,
     arg_k = k,
     arg_runs = 5,
-    target_type = "mcse_of_spread",
+    target_type = "relative_mcse",
     target = 0.2,
     first = 15,
     batch = 5

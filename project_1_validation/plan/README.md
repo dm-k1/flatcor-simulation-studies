@@ -37,11 +37,23 @@ There are two ways to have enough:
 
 - **Derived** (`target_type` is `count`, and `target` that number): the number is known before the run, because we know
   beforehand how much the result varies. Every task gets exactly that many.
-- **Estimated** (`target_type` is `mcse`, or a function of the study): how much the result varies is only known from the
-  results. A task starts with `first` datasets, then it is measured how precise they are,
-  most often as a Monte Carlo SE (MCSE), and the task gets more datasets until that is at
+- **Estimated**: how much the result varies is only known from the results. A task starts with `first` datasets,
+  then it is measured how precise they are, and the task gets more datasets until that is at
   most `target`. With several methods it has to be so for each of them: the one that is
   furthest off decides. How many more it gets is up to the package's rule `square_root`.
+
+The estimated ones differ only in `target_type`:
+
+| `target_type` | What has to be at most `target` | Used by |
+|---|---|---|
+| `mcse` | the Monte Carlo SE (MCSE) of the estimate | 2a, 2b, 3a part A, 3b.1 |
+| `relative_mcse` | the same, as a share of the estimate: for a size (an SD or a slope), which is never 0 | 1b, 3a part B, 3b's nested models |
+| `chance_gap` | a function of 1a, because the draws within a run are related | 1a |
+
+What the estimate is, is the mean of what each dataset gave, with the usual formula: SD / √*n*. A study that
+estimates something else says so in its function `estimates()`, and then the package draws the datasets again a
+thousand times (a bootstrap) to see how much the estimate varies. On the results of the earlier full run that gave
+the same MCSEs as the formulas for an SD and a ratio, to within 8%.
 
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
@@ -53,8 +65,8 @@ There are two ways to have enough:
 | 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
 | 3b.1 | a Bayes factor that is 10% off would show | estimated | MCSE ≤ 0.0486, from 20 datasets |
 | 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
-| 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
-| 3b.6, 3b.8, 3b.9 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 datasets per *n* |
+| 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 5.1% of the rate, from 50 datasets per *n* |
+| 3b.6, 3b.8, 3b.9 | the sign of the slope is clear | estimated | MCSE ≤ 20% of the slope, from 50 datasets per *n* |
 | 3b.7 | as 1a, for two sets of draws | derived | 1 sample of predictors, 26,569 independent draws each |
 
 ## Where a target comes from
@@ -112,12 +124,10 @@ runs. The results give every check's own gap next to what chance explains.
 <summary><b>1b: the MCSE of the SD of the changes, at most 10%</b> (estimated)</summary>
 
 The Bayes factor should not change at all for any dataset, so what counts is the size of the
-changes: their SD. The MCSE of an SD, as a share of that SD, is
+changes: their SD, with its MCSE as a share of that SD.
 
-    sqrt((kurtosis - 1) / (4 n))
-
-- For normally distributed changes the kurtosis is 3, and 10% takes 50 datasets. A few larger
-  changes give a higher kurtosis, and then it takes more. So the kurtosis is measured. In the
+- For normally distributed changes that share is 1 / √(2*n*), and 10% takes 50 datasets. A few larger
+  changes make an SD less certain, and then it takes more. In the
   data of an earlier full run, 50 datasets gave 8% to 13.5%; the last one would need about 90.
 - It has to be at most 10% for every prior and each kind of change: rescaled or recoded, and for *x*₁.
 - **Here the MCSE itself is 10%, not 10% / 1.96**, so the 95% margin is about 20% of the SD. The question
@@ -169,8 +179,8 @@ MCSE is measured, and the method that is furthest from the target decides.
 - **Part B:** the SD of repeated log Bayes factors, with an MCSE of at most 20% of that SD. So the 95%
   margin is about 40%. That is wide, but the question is only how large the noise is, roughly: in an
   earlier run it was about 1% of the Bayes factor, and 1.4% would change nothing.
-  Some datasets give far more noise than others, so the MCSE is measured from the variances of the
-  datasets. In that run 20% would have taken 4 to 25 datasets per row; 10% up to 100, at
+  Some datasets give far more noise than others, so the bootstrap draws whole datasets,
+  with their five Bayes factors. In that run 20% would have taken 4 to 25 datasets per row; 10% up to 100, at
   five Bayes factors each.
 </details>
 
@@ -204,18 +214,21 @@ Delta is 10% of that rate:
 | 3/2 | 0.15 | 0.0765 |
 | 3 | 0.3 | 0.153 |
 
-The rate is a slope over several *n*, so those rows are measured together. The plan has one
-`target`, 0.1 / 1.96 = 0.051, and `mcse_of_slope()` multiplies it by the rate, because in 3b.5
-the rate differs between the priors.
+The rate is a slope over several *n*, so those rows are measured together. The target in the plan is a share,
+0.1 / 1.96 = 0.051, because in 3b.5 the rate differs between the priors. It is a share of the estimated
+rate, which should be close to the expected one.
 </details>
 
 <details>
 <summary><b>3b.6, 3b.8 and 3b.9: is the slope positive?</b> (estimated)</summary>
 
-Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope,
-which puts the slope ten MCSEs from 0. For a slope near 0 that would
-take endless datasets, so the target is never smaller than 0.051 (`target` in the plan).
+Here only the direction is expected, not a size. An MCSE of 20% of the slope puts the slope five MCSEs from 0, so
+its sign is clear. It has to be a share, because the slopes of the priors in one row differ from about 0.2 to 30.
 
-An earlier run asked for half of that. Then flat R² with *k* = *n* / 4 took 4,680 datasets, for a slope of
-0.49 whose sign was clear long before. That one question took more than half of all the time.
+Most rows then stop at the first 50 datasets. In the data of an earlier run, only flat R with *k* = *n* / 4 needed
+more, about 115. That run asked for far more precision: flat R² took 4,680 datasets there, for a slope of 0.49 whose sign
+was clear long before. That one question took more than half of all the time.
+
+If a slope is really 0, its share never gets small enough. The run's budget then stops it, and the
+progress file shows which one it is.
 </details>
