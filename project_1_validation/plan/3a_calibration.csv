@@ -1,0 +1,9 @@
+generate,analyse,arg_prior,arg_n,arg_k,target_type,target,first,batch
+half_without_x1,probability_without_x1,independent_partial_r,50,3,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,joint_partial_r,50,3,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,flat_r,50,3,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,flat_r_squared,50,3,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,independent_partial_r,200,8,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,joint_partial_r,200,8,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,flat_r,200,8,mcse,0.0255,50,10
+half_without_x1,probability_without_x1,flat_r_squared,200,8,mcse,0.0255,50,10

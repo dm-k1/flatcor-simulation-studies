@@ -1,15 +1,14 @@
 #!/bin/bash
 ## =====================================================================
-##  A project's run on one AWS EC2 instance (Amazon Linux 2023), as user data
+##  A run on one AWS EC2 instance (Amazon Linux 2023), as user data
 ##
-##  Runs the project in the published image, copies the log and the
+##  Runs the studies in the published image, copies the log and the
 ##  results to S3, and shuts the instance down; launched with shutdown
 ##  behaviour "terminate", it then deletes itself. A safety cutoff shuts
 ##  it down after MAX_HOURS whatever happens. cluster/README.md, "On AWS".
 ##
 ##  A spot instance can be taken back by AWS at any moment, and its disk
-##  with it. So a real run copies the pipeline's store (every finished
-##  piece) to S3 every 15 minutes, and starts by copying back what an
+##  with it. So a real run copies the finished batches to S3 every 15 minutes, and starts by copying back what an
 ##  earlier instance with the same RUN_NAME left there: launched again
 ##  after an interruption, it continues where that one was, losing at most
 ##  15 minutes of work. (The smoke test always starts from scratch.)
@@ -23,8 +22,8 @@
 ##                https://github.com/dm-k1/flatcor-simulation-studies.git)
 ##    CHECKOUT    which version of it to run: a commit (or a branch); every
 ##                machine of a run should run the same commit, so pin one
-##    PROJECT     the project folder to run, as project_1_validation
-##    STUDIES     the studies to run ("" for all), as for run_all.R
+##    STUDIES     the studies to run, as "1b 3b" ("" for all), as for run.R; the
+##                smoke test always runs all
 ##    MAX_HOURS   the safety cutoff
 ## =====================================================================
 BUCKET="__BUCKET__"
@@ -32,7 +31,6 @@ RUN_NAME="__RUN_NAME__"
 SMOKE="__SMOKE__"
 REPOSITORY="__REPOSITORY__"
 CHECKOUT="__CHECKOUT__"
-PROJECT="__PROJECT__"
 STUDIES="__STUDIES__"
 MAX_HOURS="__MAX_HOURS__"
 
@@ -43,7 +41,7 @@ set -x
 ## every value filled in, or stop here (cluster/aws/keep_running.sh then
 ## stops too, instead of launching new machines that would stop the same way)
 unfilled=""
-for name in BUCKET RUN_NAME SMOKE REPOSITORY CHECKOUT PROJECT STUDIES MAX_HOURS; do
+for name in BUCKET RUN_NAME SMOKE REPOSITORY CHECKOUT STUDIES MAX_HOURS; do
   case "${!name}" in __*__) unfilled="$unfilled $name" ;; esac
 done
 if [ -n "$unfilled" ]; then
@@ -59,21 +57,27 @@ shutdown -h "+$((MAX_HOURS * 60))"
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
   cd /opt/flatcor-simulation-studies 2>/dev/null || true
-  results="$PROJECT/results"
-  [ "$SMOKE" = "1" ] && results="cache/$PROJECT/smoke_results"
-  [ "$SMOKE" = "1" ] || backup_store
-  aws s3 sync "$results" "s3://$BUCKET/$RUN_NAME/results" --only-show-errors || true
-  aws s3 sync cache/logs "s3://$BUCKET/$RUN_NAME/logs" --only-show-errors || true
+  folder=.
+  [ "$SMOKE" = "1" ] && folder=cache/smoke
+  [ "$SMOKE" = "1" ] || backup_batches
+  for project in "$folder"/project_*; do
+    for part in results progress; do
+      aws s3 sync "$project/$part" "s3://$BUCKET/$RUN_NAME/$(basename "$project")/$part" --only-show-errors || true
+    done
+  done
+  aws s3 sync "$folder/cache/logs" "s3://$BUCKET/$RUN_NAME/logs" --only-show-errors || true
   aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
   shutdown -h now
 }
 trap finish EXIT
 
-## the store to S3 (targets writes each piece to a temporary file first and
-## then moves it in place, so a copy never holds half a piece)
-backup_store() {
-  aws s3 sync "_targets/$PROJECT" "s3://$BUCKET/$RUN_NAME/store" \
-    --exclude "scratch/*" --only-show-errors || true
+## the batches to S3 (the scheduler writes each file under a temporary name first
+## and then renames it, so a copy never holds half a batch)
+backup_batches() {
+  for project in project_*; do
+    aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \
+      --exclude "*.partial" --only-show-errors || true
+  done
 }
 
 ## Docker, git and the code, from where the launch says, at the version it says
@@ -83,7 +87,6 @@ git clone "$REPOSITORY" /opt/flatcor-simulation-studies || { echo "Cannot downlo
 cd /opt/flatcor-simulation-studies || exit 1
 git checkout --quiet "$CHECKOUT" || { echo "No such commit or branch: $CHECKOUT"; exit 1; }
 git log --oneline -1
-[ -d "$PROJECT" ] || { echo "No project folder $PROJECT at $CHECKOUT"; exit 1; }
 
 ## the image built for this checkout's environment (cluster/image_tag.sh); a
 ## commit whose environment has no published image stops here
@@ -93,13 +96,19 @@ docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; 
 ## a real run: first what an earlier instance of this run left, then a copy
 ## every 15 minutes while it runs
 if [ "$SMOKE" != "1" ]; then
-  aws s3 sync "s3://$BUCKET/$RUN_NAME/store" "_targets/$PROJECT" --only-show-errors
-  ls "_targets/$PROJECT/meta" 2>/dev/null && echo "continuing from the store in S3"
-  while true; do sleep 900; backup_store; done &
+  for project in project_*; do
+    aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
+    [ -d "$project/batches" ] && echo "continuing from the batches of $project in S3"
+  done
+  while true; do sleep 900; backup_batches; done &
 fi
 
 ## the run
 echo "cores: $(nproc)"
-# shellcheck disable=SC2086  # STUDIES is a list of words on purpose
-docker run --rm -v "$PWD":/project -e VALIDATION_SMOKE="$SMOKE" "$IMAGE" Rscript run_all.R "$PROJECT" $STUDIES
-echo "run_all.R exited with status $?"
+if [ "$SMOKE" = "1" ]; then
+  docker run --rm -v "$PWD":/project "$IMAGE" Rscript ci/smoke_test.R
+else
+  # shellcheck disable=SC2086  # STUDIES is a list of words on purpose
+  docker run --rm -v "$PWD":/project "$IMAGE" Rscript run.R $STUDIES
+fi
+echo "run.R exited with status $?"
