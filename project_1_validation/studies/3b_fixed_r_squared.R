@@ -48,11 +48,15 @@ set_r_squared <- function(n, k, from_r_squared, to_r_squared, steps) {
 
 ## ---- The analysis ---------------------------------------------------------------------
 
-## With one of flatcor_models, in shared/methods.R: a row per step
+## With one of flatcor_models, in shared/methods.R: a row per step. A (nearly) perfect fit is
+## hard to sample, so Stan takes smaller steps than in the other studies
 evidence_for_predictors <- function(data, method) {
   all_predictors <- reformulate(names(data$observed[[1]])[-1], response = "y")
   evidence <- bind_rows(lapply(data$observed, function(observed) {
-    log_bayes_factor(method(all_predictors, observed), method(y ~ 1, observed))
+    log_bayes_factor(
+      method(all_predictors, observed, adapt_delta = 0.99),
+      method(y ~ 1, observed, adapt_delta = 0.99)
+    )
   }))
   list(
     measured = select(evidence, log_bf),
