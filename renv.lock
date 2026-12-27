@@ -287,7 +287,7 @@
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "SimScheduler",
       "RemoteRef": "main",
-      "RemoteSha": "14b2463b9af38460ef771dd3403281f4e1c5853b",
+      "RemoteSha": "924ee3a4215613db7c77addcefe08c10f8cee0e4",
       "Requirements": [
         "cached",
         "crew",
