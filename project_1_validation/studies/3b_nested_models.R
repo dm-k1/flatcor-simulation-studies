@@ -8,9 +8,9 @@
 ##       The tested predictors do nothing, or are real                    growing_data()
 ##    2. with one method, the log Bayes factor for the true model at every step
 ##                                                             evidence_as_data_grow()
-##    3. its slope against log n within each dataset, until the mean slope is precise
-##       enough                                                         mcse_of_slope()
-##    4. each mean slope next to the rate that is expected, and in how many datasets the
+##    3. how fast it grows within each dataset, until the mean is precise enough: per
+##       log n, or per person in 3b.6                                   mcse_of_growth()
+##    4. each mean growth next to the rate that is expected, and in how many datasets the
 ##       evidence grew                                                summarise_study()
 ##  The methods: flatcor's four priors, and JZS and Zellner-Siow to compare with. They
 ##  get the same data, each on its own worker.
@@ -97,46 +97,61 @@ first_predictors <- function(k) {
 
 ## ---- How precise -----------------------------------------------------------------------
 
-## Of the mean slope, per method (`target_type` in the plan), with its target:
+## Of the mean growth, per method (`target_type` in the plan), with its target:
 ##   the rate is known         the plan's `target` times that rate
-##   only its sign matters     a tenth of the slope itself, at least `target`
-mcse_of_slope <- function(results, target) {
+##   only its sign matters     a tenth of the growth itself, at least `target`
+mcse_of_growth <- function(results, target) {
   bind_rows(lapply(split(results, results$method), function(results) {
-    slopes <- slope_per_dataset(results)$slope
+    growth <- growth_per_dataset(results)$growth
     rate <- expected_rate(results)
     tibble(
-      precision = sd(slopes) / sqrt(length(slopes)),
-      target = if (is.na(rate)) max(target, 0.1 * abs(mean(slopes))) else target * rate,
-      needed = SimScheduler::datasets_needed(precision, target, length(slopes))
+      precision = sd(growth) / sqrt(length(growth)),
+      target = if (is.na(rate)) max(target, 0.1 * abs(mean(growth))) else target * rate,
+      needed = SimScheduler::datasets_needed(precision, target, length(growth))
     )
   }))
 }
 
-## Of the log BF against log n, as lm() gives it
-slope_per_dataset <- function(results) {
+## Per log n: the slope of the log BF, as lm() gives it. When the tested predictor is real
+## (3b.6) the evidence grows with n itself, so per person, over the last step
+growth_per_dataset <- function(results) {
+  per_person <- grows_per_person(results)
   results |>
+    arrange(n) |>
     group_by(dataset) |>
-    summarise(slope = cov(log(n), log_bf_true) / var(log(n)))
+    summarise(
+      growth = if (per_person) {
+        diff(tail(log_bf_true, 2)) / diff(tail(n, 2))
+      } else {
+        cov(log(n), log_bf_true) / var(log(n))
+      }
+    )
 }
 
-## The rate of one method. Evidence that q predictors do nothing grows with q / 2 per log n.
-## Against the model without any predictor it grows with the prior's shape: the a of
-## R-squared ~ Beta(a, 1), 1/2 for flat_r and 1 for flat_r_squared, whatever q is. For the
-## others that is q / 2 too: near zero, independent_partial_r is flat on the q partial
-## correlations, and JZS and Zellner-Siow on the q slopes. Unknown (NA) when the tested
-## predictor is real, or q grows with n: then the slope should only be positive.
+## `tested_slope` is NA in 3b.10, where the slopes shrink as predictors are added
+grows_per_person <- function(results) {
+  isTRUE(results$tested_slope[1] != 0)
+}
+
+## The rate of one method, NA when only the direction is expected (3b.9, 3b.10, and in 3b.8
+## the methods without a shape). Why these: docs/validation_tests.md, "The expected rates"
 expected_rate <- function(results) {
-  q <- results$tested[1] # NA: it grows
-  if (is.na(q) || results$tested_slope[1] != 0) {
+  row <- results[1, ]
+  if (grows_per_person(results)) {
+    n <- tail(sort(unique(results$n)), 2)
+    return(log(1 + row$tested * row$tested_slope^2) / 2 - row$tested / 2 * diff(log(n)) / diff(n))
+  }
+  if (is.na(row$tested_slope)) {
     return(NA_real_)
   }
-  against_intercept <- is.na(results$x1[1])
-  if (against_intercept && results$method[1] == "flat_r") {
-    1 / 2
-  } else if (against_intercept && results$method[1] == "flat_r_squared") {
-    1
+  # the a of R-squared ~ Beta(a, 1), which counts against the model without any predictor
+  shape <- switch(as.character(row$method), flat_r = 1 / 2, flat_r_squared = 1, NA)
+  if (!is.na(row$x1) || is.na(shape)) {
+    row$tested / 2 # NA when their number grows
+  } else if (is.na(row$k_grows)) {
+    shape
   } else {
-    q / 2
+    shape * switch(row$k_grows, `n/4` = 1 / 2, `sqrt(n)` = 3 / 4)
   }
 }
 
@@ -145,21 +160,23 @@ expected_rate <- function(results) {
 
 summarise_study <- function(results) {
   list(
-    slopes = results |>
+    growth = results |>
       group_by(criterion, tested, k_grows, method) |>
       group_modify(function(results, group) {
-        slopes <- slope_per_dataset(results)$slope
+        results <- bind_cols(results, group)
+        growth <- growth_per_dataset(results)$growth
         tibble(
-          datasets = length(slopes),
-          estimate = mean(slopes),
-          mcse = sd(slopes) / sqrt(datasets),
-          expected = expected_rate(bind_cols(results, group)),
-          share_that_grew = mean(slopes > 0) # in how many datasets the slope is positive
+          datasets = length(growth),
+          per = if (grows_per_person(results)) "person" else "log n",
+          estimate = mean(growth),
+          mcse = sd(growth) / sqrt(datasets),
+          expected = expected_rate(results),
+          share_that_grew = mean(growth > 0) # in how many datasets it is positive
         )
       }) |>
       ungroup() |>
       mutate(distance_in_mcse = (estimate - expected) / mcse),
-    steps = results |> # what the slopes are made from
+    steps = results |> # what the growth is calculated from
       group_by(criterion, tested, k_grows, method, n, k) |>
       summarise(
         datasets = n(),

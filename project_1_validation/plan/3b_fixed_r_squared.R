@@ -16,9 +16,8 @@ perfect_fit <- function(k) {
     arg_to_r_squared = 1,
     arg_steps = 1,
     methods = "flatcor_models",
-    target_type = "mcse",
-    target = 0.0486,
-    first = 20,
+    target_type = "count",
+    target = 20,
     batch = 5,
     label_criterion = "3b.1"
   )

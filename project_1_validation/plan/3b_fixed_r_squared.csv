@@ -1,5 +1,5 @@
-generate,analyse,arg_n,arg_k,arg_from_r_squared,arg_to_r_squared,arg_steps,methods,target_type,target,first,batch,label_criterion
-set_r_squared,evidence_for_predictors,2,1,1,1,1,flatcor_models,mcse,0.0486,20,5,3b.1
-set_r_squared,evidence_for_predictors,3,2,1,1,1,flatcor_models,mcse,0.0486,20,5,3b.1
-set_r_squared,evidence_for_predictors,4,3,1,1,1,flatcor_models,mcse,0.0486,20,5,3b.1
-set_r_squared,evidence_for_predictors,20,3,0.9,0.9999,4,flatcor_models,count,20,,5,3b.2
+generate,analyse,arg_n,arg_k,arg_from_r_squared,arg_to_r_squared,arg_steps,methods,target_type,target,batch,label_criterion
+set_r_squared,evidence_for_predictors,2,1,1,1,1,flatcor_models,count,20,5,3b.1
+set_r_squared,evidence_for_predictors,3,2,1,1,1,flatcor_models,count,20,5,3b.1
+set_r_squared,evidence_for_predictors,4,3,1,1,1,flatcor_models,count,20,5,3b.1
+set_r_squared,evidence_for_predictors,20,3,0.9,0.9999,4,flatcor_models,count,20,5,3b.2

@@ -176,21 +176,22 @@ The criteria of Bayarri, Berger, Forte and García-Donato (2012); invariance is 
 - 3b.1: *k* (1, 2, 3) at *n* = *k* + 1 = 3 cells. Data: set R².
 - 3b.2: *n* = 20, *k* = 3 = one cell. In every dataset *R*² rises: .9, .99, .999, .9999. Data: set R².
 - 3b.3–3b.6: setting (3b.3: one null next to two real; 3b.4: *x*₁ real, *q* = 1, 3, 6; 3b.5: intercept only, *q* = 1, 3, 6; 3b.6: alternative) = 8 cells. In every dataset *n* grows from 50 to 5,000 in 4 steps (50, 232, 1,077, 5,000); the alternative from 200 in 3 (200, 1,000, 5,000). Data: nested models.
-- 3b.7: one cell. One sample of three predictors with correlation .5 grows from 30 to 100,000 people in 4 steps (30, 448, 6,694, 100,000); draws from the prior in R, no Bayes factors.
+- 3b.7: one cell. 20 samples of three predictors with correlation .5 grow from 30 to 100,000 people in 4 steps (30, 448, 6,694, 100,000); draws from the prior in R, no Bayes factors.
 - 3b.8, 3b.9: growth (*k* = *n*/4 at *n* = 50, 97, 186, 360; *k* = √*n* in 6 steps from *n* = 50 to 2,000) × truth (null; a small model) = 4 cells. Data: nested models. All nested models are also analysed with JZS and Zellner–Siow.
 - 3b.10: the same two ways to grow = 2 cells. All predictors are real, with equal slopes, and together explain *R*² = .2 of the population, however many there are. So at every step the outcome is made again, from the same people, predictors and noise. Data: nested models.
 
 | Item | Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
 |------------|------------|------------|------------|------------|------------|------------|
-| 3b.1 | mean log BF against the intercept-only model at *n* = *k* + 1 | 0, for every dataset | predictive matching: every model fits exactly, the data say nothing | SD over the datasets / √*n*<sub>sim</sub> | .095: the Bayes factor off by 10% (log 1.1) | measured, from 20 |
-| 3b.2 | log BF as *R*² → 1 in one dataset | rises at every step, in every dataset (a direction) | information consistency: a statement about a sequence of datasets of the same size whose evidence goes to infinity | — (shown: bridge sampling's error, about .002 next to log BFs of 13 to 62) | — | 20 datasets, our choice |
+| 3b.1 | log BF against the intercept-only model at *n* = *k* + 1: mean, lowest and highest | 0, for every prior and dataset | predictive matching: every model fits exactly, the data say nothing | SD over the datasets / √*n*<sub>sim</sub> | — | 20 datasets, our choice |
+| 3b.2 | log BF as *R*² → 1 in one dataset | rises at every step, in every dataset (a direction); its slope against −log(1 − *R*²) is (*n* − *k* − 3)/2 = 7 for joint, flat R and flat R² | information consistency: a statement about a sequence of datasets of the same size whose evidence goes to infinity | — (shown: bridge sampling's error, about .002 next to log BFs of 13 to 62) | — | 20 datasets, our choice |
 | 3b.3 | mean slope of the log BF for the truth against log *n*, one per growing dataset | ½ (asymptotic) | model-selection consistency: evidence for a true null grows like *q*/2 log *n* | SD of the slopes / √*n*<sub>sim</sub> | 10% of ½: .05 | measured |
 | 3b.4 | the same | *q*/2 (asymptotic) | the same | the same | 10% of *q*/2 | measured |
 | 3b.5 | the same, against the intercept-only model | *a* (asymptotic) | the rate against the intercept-only model is the prior's shape | the same | 10% of *a* | measured |
-| 3b.6 | the same, for a real effect | positive (a direction) | consistency under the alternative | the same | only the sign: MCSE ≤ 10% of the slope, or .051 | measured |
+| 3b.6 | mean growth of the log BF for the truth per person, over the last step (1,000 to 5,000 people) | .0109, for every method (asymptotic) | consistency under the alternative | SD of the growth / √*n*<sub>sim</sub> | 10% of the rate | measured |
 | 3b.7 | KS distance of the prior with the sample covariance to that with the population covariance | falls below its .01 critical value (a limit) | intrinsic consistency | — | — (a limit) | 26,569 draws from each: chance alone gives at most .014 in 99% of cases, 1.63 × √(2/26,569) (draws only, no Stan fits) |
-| 3b.8, 3b.9 | the same, with more predictors as *n* grows | positive (a direction) | consistency as *k* grows | the same | only the sign: MCSE ≤ 10% of the slope, or .051 | measured |
-| 3b.10 | the same, when all the added predictors are real | positive (a direction) | consistency as *k* grows, with the larger model true | the same | only the sign: MCSE ≤ 10% of the slope, or .51 | measured |
+| 3b.8 | mean slope against log *n*, with more predictors as *n* grows | flat R ¼ and flat R² ½ at *k* = *n*/4, ⅜ and ¾ at *k* = √*n* (asymptotic); positive for the others (a direction) | consistency as *k* grows | the same as 3b.3 | 10% of the rate; for the others only the sign: MCSE ≤ 10% of the slope, or .051 | measured |
+| 3b.9 | the same, next to three real predictors | positive (a direction) | consistency as *k* grows | the same | only the sign, as in 3b.8 | measured |
+| 3b.10 | the same, when all the added predictors are real | positive (a direction) | consistency as *k* grows, with the larger model true | the same | only the sign, as in 3b.8 | measured |
 
 Also shown: Stan's divergent transitions.
 
@@ -198,7 +199,17 @@ Also shown: Stan's divergent transitions.
 
 **One dataset that grows.** With other datasets at every *n*, only the averages can be compared. Here every dataset gives a slope of its own, so the results also show in how many datasets the evidence for the truth grew.
 
-**Why 3b.8 to 3b.10.** They are not in Bayarri et al. (2012) as such, but stretch their criterion of model-selection consistency to a harder case. That criterion is about *n* alone, and is usually shown for a fixed number of predictors. With many predictors, *k* grows with *n*, and then a default prior can fail. Berger et al. (2003) show this when *k* grows in proportion to *n*: under the Smooth Cauchy prior, the evidence can end up at the model without effects although the effects are real, if they are small. The multivariate Cauchy prior of Zellner and Siow (1980) does not have this problem in their setting. In 3b.8 and 3b.9 the smaller model is the true one, so they show whether the evidence against useless predictors keeps growing. 3b.10 is the case in which Berger et al. found the failure: the larger model is true, and its number of real effects grows.
+**The expected rates.** They are for large *n*, and are checked within 10%. Where no rate is known, only the direction is checked and the size is not.
+
+- 3b.2: as *R*² goes to 1, the Bayes factor against the intercept-only model grows like (1 − *R*²)^−(*n* − *k* − 3)/2 for every prior with *R*² ~ Beta(*a*, 1). Independent flat partial r has no such prior, so it should only rise. No distance in MCSE is shown: for the other three every dataset says the same.
+- 3b.6: a predictor with slope *b* adds log(1 + *b*²)/2 per person, and its extra parameter costs log(*n*)/2 in all. From *n*₁ to *n*₂ people that is log(1 + *b*²)/2 − log(*n*₂/*n*₁)/(2(*n*₂ − *n*₁)) per person. The prior hardly matters.
+- 3b.8: without real effects, the data only rule out a population *R*² above about √*k*/*n*. A prior with *R*² ~ Beta(*a*, 1) puts about (√*k*/*n*)^*a* below that, so the log Bayes factor for the true model grows like *a* log(*n*/√*k*): *a*/2 per log *n* at *k* = *n*/4, and 3*a*/4 at *k* = √*n*. This needs an *a* that stays the same as *k* grows, so flat R (*a* = ½) and flat R² (*a* = 1).
+
+For these *n*, a calculation without Stan gives mean slopes within 1% (*k* = *n*/4) and 4% (*k* = √*n*) of the rates in 3b.8. In 3b.3 to 3b.5 it is within about 6% for joint, flat R, flat R² and Zellner–Siow, but JZS is slower to get there: up to 19% below the rate, in 3b.5 with six predictors.
+
+**Why 3b.8 to 3b.10.** They are not in Bayarri et al. (2012) as such, but stretch their criterion of model-selection consistency to a harder case. That criterion is about *n* alone, and is usually shown for a fixed number of predictors. With many predictors, *k* grows with *n*, and then a default prior can fail. In 3b.8 and 3b.9 the smaller model is the true one, so they show whether the evidence against useless predictors keeps growing. In 3b.10 the larger model is true, and its number of real effects grows.
+
+That failure is known for *k* in proportion to *n*, when the larger model is true but its total effect is small. In regression, the Bayes factor of Zellner and Siow (1980) then ends up at the model without effects (Moreno et al., 2015; Wang, 2017). With *n*/*k* = 4 this happens below a population *R*² of about .4, and 3b.10 has .2. So Zellner–Siow is expected to fail there. The test stays the same for all six methods: the evidence for the true model should grow. When *k* grows more slowly than *n*, as with *k* = √*n*, Zellner–Siow is consistent (Wang, 2017). Berger et al. (2003) found no such failure for the multivariate Cauchy prior, only for the Smooth Cauchy prior. But they assume a known noise variance, and mix over priors that get ever narrower, which takes the failure away (Moreno et al., 2010; Wang, 2017). All of this is about a fixed total *R*²; when every slope stays the same, *R*² grows with *k*.
 
 **Choices.** *n* from 50 to 5,000 for the rates: a slope against log *n* needs a wide range. *k* at most 90 for growing *k*: a model has *k* + 3 parameters, and bridge sampling has been shown to work up to 96 (Gronau et al., 2017). Not included: whether information consistency starts exactly at *n* = *k* + 3 (it needs *R*² within 10⁻⁸ of 1, beyond what a sampler resolves).
 
@@ -217,9 +228,12 @@ Also shown: Stan's divergent transitions.
 - Gronau, Q. F., Singmann, H., & Wagenmakers, E.-J. (2020). bridgesampling: An R package for estimating normalizing constants. *Journal of Statistical Software*, *92*(10), 1–29.
 - Jones, G. L., Haran, M., Caffo, B. S., & Neath, R. (2006). Fixed-width output analysis for Markov chain Monte Carlo. *Journal of the American Statistical Association*, *101*(476), 1537–1547.
 - Koehler, E., Brown, E., & Haneuse, S. J.-P. A. (2009). On the assessment of Monte Carlo error in simulation-based statistical analyses. *The American Statistician*, *63*(2), 155–162.
+- Moreno, E., Girón, F. J., & Casella, G. (2010). Consistency of objective Bayes factors as the model dimension grows. *Annals of Statistics*, *38*(4), 1937–1952.
+- Moreno, E., Girón, J., & Casella, G. (2015). Posterior model consistency in variable selection as the model dimension grows. *Statistical Science*, *30*(2), 228–241.
 - Morris, T. P., White, I. R., & Crowther, M. J. (2019). Using simulation studies to evaluate statistical methods. *Statistics in Medicine*, *38*(11), 2074–2102.
 - Pawel, S., Kook, L., & Reeve, K. (2024). Pitfalls and potentials in simulation studies: Questionable research practices in comparative simulation studies allow for spurious claims of superiority of any method. *Biometrical Journal*, *66*(1), e2200091.
 - Schad, D. J., Nicenboim, B., Bürkner, P.-C., Betancourt, M., & Vasishth, S. (2023). Workflow techniques for the robust use of Bayes factors. *Psychological Methods*, *28*(6), 1404–1426.
 - Siepe, B. S., Bartoš, F., Morris, T. P., Boulesteix, A.-L., Heck, D. W., & Pawel, S. (2024). Simulation studies for methodological research in psychology: A standardized template for planning, preregistration, and reporting. *Psychological Methods*. Advance online publication.
 - Talts, S., Betancourt, M., Simpson, D., Vehtari, A., & Gelman, A. (2018). Validating Bayesian inference algorithms with simulation-based calibration. arXiv:1804.06788.
+- Wang, M. (2017). Mixtures of g-priors for analysis of variance models with a diverging number of parameters. *Bayesian Analysis*, *12*(2), 511–532.
 - Zellner, A., & Siow, A. (1980). Posterior odds ratios for selected regression hypotheses. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M. Smith (Eds.), *Bayesian Statistics* (pp. 585–603). University Press, Valencia.

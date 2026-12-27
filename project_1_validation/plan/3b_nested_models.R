@@ -5,14 +5,13 @@
 ## =====================================================================
 library(SimScheduler)
 
-## One way for a dataset to grow, and so one slope of the evidence against log n.
+## One way for a dataset to grow, and so one number for how fast the evidence grows.
 ##   from_n, to_n   the first and last number of people, with `steps` in all
 ##   x1, x2, x3     the true slopes of the predictors in both models (NA: not there)
 ##   tested         how many predictors only the larger model has, or
 ##   k_grows        all predictors of the larger model, "n/4" or "sqrt(n)"
 ##   tested_slope   the true slope of the tested ones, or
 ##   total_r_squared   what they explain together, in equal parts
-##   target         see plan/README.md
 grows <- function(
   criterion,
   from_n = 50,
@@ -24,8 +23,7 @@ grows <- function(
   tested = NA,
   k_grows = NA,
   tested_slope = 0,
-  total_r_squared = NA,
-  target = 0.051
+  total_r_squared = NA
 ) {
   create_plan(
     generate = "growing_data",
@@ -41,8 +39,8 @@ grows <- function(
     arg_tested_slope = tested_slope,
     arg_total_r_squared = total_r_squared,
     methods = "all_models",
-    target_type = "mcse_of_slope",
-    target = target,
+    target_type = "mcse_of_growth",
+    target = 0.051,
     first = 50,
     batch = 1, # one dataset is all steps already
     label_criterion = criterion
@@ -50,7 +48,7 @@ grows <- function(
 }
 
 all_real <- function(...) {
-  grows("3b.10", tested_slope = NA, total_r_squared = 0.2, target = 0.51, ...)
+  grows("3b.10", tested_slope = NA, total_r_squared = 0.2, ...)
 }
 
 plan <- rbind(

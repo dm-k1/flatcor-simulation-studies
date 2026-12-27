@@ -36,8 +36,8 @@ prior to brms's Stan model, which draws the prior and gives the posterior. The
 Bayes factor between two linear models comes from each model's marginal
 likelihood, estimated by bridge sampling. The intercept is flat and σ has
 1/σ, not the brms defaults, so that only the slopes' prior differs between the
-methods (JZS and Zellner–Siow have the same two built in). Why these four, and why the default is joint flat partial r: the
-paper, in preparation.
+methods (JZS and Zellner–Siow have the same two built in). All of them get the same tests, without
+a favourite. Why these four: the paper, in preparation.
 
 ## The validation
 

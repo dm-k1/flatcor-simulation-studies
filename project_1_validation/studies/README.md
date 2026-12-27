@@ -182,12 +182,13 @@ Every criterion is checked in the same way:
 | | What should happen | How we see it |
 |---|---|---|
 | 3b.1 | With only just enough people to fit the model, the data say nothing | the log Bayes factor is 0 |
-| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | *R*² rises within a dataset, and the log Bayes factor rises at every step |
+| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | *R*² rises within a dataset, and the log Bayes factor rises at every step; for joint, flat R and flat R² by 7 per unit of −log(1 − *R*²) |
 | 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the mean slope is half the number of effects that are tested |
 | 3b.5 | The same against the model without any predictors | the mean slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
-| 3b.6 | If an effect is there, the evidence for it grows | the mean slope is positive |
-| 3b.7 | With more people the prior settles down to one fixed shape | one sample grows to 100,000 people; at the end, the gap to that shape is no larger than chance explains |
-| 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the mean slope is positive |
+| 3b.6 | If an effect is there, the evidence for it grows with every person | the mean growth is .0109 per person, for every method |
+| 3b.7 | With more people the prior settles down to one fixed shape | 20 samples grow to 100,000 people; at the end, the gap to that shape is no larger than chance explains (by chance alone 1 in 100 is) |
+| 3b.8 | The evidence still points to the true model when the number of predictors grows too, and none of them is real | the mean slope is ¼ for flat R and ½ for flat R² when *k* = *n*/4, ⅜ and ¾ when *k* = √*n*, and positive for the others |
+| 3b.9 | The same next to three real predictors | the mean slope is positive |
 | 3b.10 | The same when all those predictors are real, but small: together they always explain 20% | the mean slope is positive |
 
 3b.8 to 3b.10 are not in that list as such. They stretch one of its criteria, that the evidence should end up at
@@ -198,4 +199,4 @@ number grows too. In 3b.8 and 3b.9 the smaller model is true, in 3b.10 the large
 Zellner–Siow, to compare with.
 
 **It is fine when** the slopes with a known rate are at that rate, given their MCSEs, and the others are
-positive. The rates hold for many people; with few they can be a little off.
+positive; of those the size is not checked. The rates hold for many people; with few they can be a little off.

@@ -9,7 +9,8 @@
 ##    2. with one prior, the Bayes factor of all predictors
 ##       against none, at every step                            evidence_for_predictors()
 ##    3. 3b.1: with n = k + 1 the data say nothing, so its log should be 0
-##       3b.2: it should rise at every step, within every dataset
+##       3b.2: it should rise at every step, within every dataset, and at a known rate
+##                                                              summarise_study()
 ## =====================================================================
 library(flatcor)
 library(dplyr)
@@ -73,6 +74,8 @@ summarise_study <- function(results) {
         quantity = "log BF at n = k + 1",
         expected = 0,
         estimate = mean(log_bf),
+        lowest = min(log_bf),
+        highest = max(log_bf),
         mcse = sd(log_bf) / sqrt(n()),
         distance_in_mcse = (estimate - expected) / mcse,
         .groups = "drop"
@@ -91,6 +94,23 @@ summarise_study <- function(results) {
         highest = max(log_bf),
         share_that_rose = mean(rose), # in how many datasets, since the step before
         .groups = "drop"
-      )
+      ),
+    information_rate = results |> # 3b.2: how fast it rises, one slope per dataset
+      filter(criterion == "3b.2") |>
+      group_by(method, k, n, dataset) |>
+      summarise(
+        slope = cov(-log(1 - r_squared), log_bf) / var(-log(1 - r_squared)),
+        .groups = "drop"
+      ) |>
+      group_by(method, k, n) |>
+      summarise(
+        datasets = n(),
+        estimate = mean(slope),
+        lowest = min(slope),
+        highest = max(slope),
+        .groups = "drop"
+      ) |> # no rate is known for independent_partial_r. No distance in MCSE: for the other
+      # three every dataset says the same, so the MCSE is only bridge sampling's error
+      mutate(expected = if_else(method == "independent_partial_r", NA, (n - k - 3) / 2))
   )
 }

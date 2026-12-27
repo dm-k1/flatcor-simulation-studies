@@ -33,10 +33,26 @@ test_that("3b.2: the table says in how many datasets the evidence rose", {
   # in one dataset it goes down at the last step
   results$log_bf[results$dataset == 2 & results$r_squared == 0.999] <- 0
   results <- cbind(results, criterion = "3b.2", method = "flat_r", k = 3, n = 20, divergent = 0)
+  results <- rbind(results, transform(results[1, ], criterion = "3b.1"))
   table <- functions$summarise_study(results)$information_consistency
   expect_equal(table$r_squared, c(0.9, 0.99, 0.999))
   expect_equal(table$share_that_rose, c(NA, 1, 0.75))
   expect_equal(table$lowest, c(9, 9.9, 0))
+})
+
+test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a dataset", {
+  functions <- open_plan("3b_fixed_r_squared")$functions
+  results <- expand.grid(r_squared = c(0.9, 0.99, 0.999), dataset = 1:3)
+  results$log_bf <- results$dataset + (5 + results$dataset) * -log(1 - results$r_squared)
+  results <- merge(results, data.frame(method = c("flat_r", "independent_partial_r")))
+  results <- cbind(results, criterion = "3b.2", k = 3, n = 20, divergent = 0)
+  results <- rbind(results, transform(results[1, ], criterion = "3b.1"))
+  table <- functions$summarise_study(results)$information_rate
+  expect_equal(table$datasets, c(3, 3))
+  expect_equal(table$estimate, c(7, 7))
+  expect_equal(table$lowest, c(6, 6))
+  expect_equal(table$highest, c(8, 8))
+  expect_equal(table$expected, c(7, NA)) # flat_r, independent_partial_r
 })
 
 ## One growing dataset of a row of the plan
@@ -125,11 +141,15 @@ grown_evidence <- function(criterion, slope, methods = "flat_r") {
 }
 
 test_that("a target is a tenth of the rate, or of the slope when only its sign matters", {
-  target <- function(...) study$mcse_of_slope(grown_evidence(...), 0.051)$target
-  expect_equal(target("3b.6", 2), 0.1 * 2)
-  expect_equal(target("3b.6", -2), 0.1 * 2)
-  expect_equal(target("3b.6", 0.1), 0.051)
-  expect_equal(target("3b.8", 2), 0.1 * 2)
+  target <- function(...) study$mcse_of_growth(grown_evidence(...), 0.051)$target
+  for (criterion in c("3b.9", "3b.10")) {
+    expect_equal(target(criterion, 2), 0.1 * 2)
+    expect_equal(target(criterion, -2), 0.1 * 2)
+    expect_equal(target(criterion, 0.1), 0.051)
+  }
+  expect_equal(target("3b.8", 2, "joint_partial_r"), 0.1 * 2)
+  expect_equal(target("3b.8", 2, c("flat_r", "flat_r_squared")), 0.051 * c(1 / 4, 1 / 2))
+  expect_equal(target("3b.6", 2), 0.051 * (log(1.0225) / 2 - log(10) / 9000)) # from 500 to 5000
   expect_equal(target("3b.3", 2), 0.051 / 2) # the rate is 1/2, whatever the slope
   # every method has its own rate
   expect_equal(target("3b.5", 2, c("flat_r", "flat_r_squared")), 0.051 * c(1 / 2, 1))
@@ -142,11 +162,18 @@ test_that("the MCSE is that of the mean of one slope per dataset", {
     function(one) coef(lm(log_bf_true ~ log(n), one))[[2]],
     numeric(1)
   )
-  expect_equal(study$slope_per_dataset(results)$slope, unname(slopes))
-  now <- study$mcse_of_slope(results, 0.051)
+  expect_equal(study$growth_per_dataset(results)$growth, unname(slopes))
+  now <- study$mcse_of_growth(results, 0.051)
   expect_equal(now$precision, sd(slopes) / sqrt(50))
   # what is needed is a number of datasets, not of steps
   expect_equal(now$needed, SimScheduler::datasets_needed(now$precision, now$target, 50))
+})
+
+test_that("3b.6: the evidence is measured per person, over the last step", {
+  results <- grown_evidence("3b.6", 0)
+  results$log_bf_true <- (results$n * 0.01)^2 # the first step does not count
+  growth <- study$growth_per_dataset(results[sample(nrow(results)), ])$growth
+  expect_equal(growth, rep((50^2 - 5^2) / 4500, 50))
 })
 
 test_that("the results table has every slope, next to the rate that is expected", {
@@ -156,10 +183,12 @@ test_that("the results table has every slope, next to the rate that is expected"
   results$log_bf_true <- c(-1, 0.5, 1, 1.5)[results$dataset] * log(results$n)
   results$divergent <- 0
   tables <- study$summarise_study(results)
-  slopes <- tables$slopes
+  slopes <- tables$growth
   expect_equal(nrow(slopes), 14 * length(methods))
   expect_equal(slopes$datasets, rep(4, nrow(slopes)))
-  expect_equal(slopes$estimate, rep(0.5, nrow(slopes)))
+  per_person <- slopes$criterion == "3b.6"
+  expect_equal(slopes$per, ifelse(per_person, "person", "log n"))
+  expect_equal(slopes$estimate, ifelse(per_person, 0.5 * log(10) / 4500, 0.5))
   expect_equal(slopes$share_that_grew, rep(0.75, nrow(slopes)))
   expect_equal(nrow(tables$steps), 3 * nrow(slopes))
   expected <- function(criterion, tested, method) {
@@ -173,7 +202,17 @@ test_that("the results table has every slope, next to the rate that is expected"
   for (method in setdiff(methods, c("flat_r", "flat_r_squared"))) {
     expect_equal(expected("3b.5", 3, method), 1.5)
   }
-  expect_true(all(is.na(slopes$expected[slopes$criterion %in% c("3b.6", "3b.8", "3b.9", "3b.10")])))
+  expect_equal(unique(slopes$expected[per_person]), log(1.0225) / 2 - log(10) / 9000)
+  grows <- function(method) {
+    rows <- slopes[slopes$criterion == "3b.8" & slopes$method == method, ]
+    rows$expected[match(c("n/4", "sqrt(n)"), rows$k_grows)]
+  }
+  expect_equal(grows("flat_r"), c(1 / 4, 3 / 8))
+  expect_equal(grows("flat_r_squared"), c(1 / 2, 3 / 4))
+  for (method in setdiff(methods, c("flat_r", "flat_r_squared"))) {
+    expect_equal(grows(method), c(NA_real_, NA_real_))
+  }
+  expect_true(all(is.na(slopes$expected[slopes$criterion %in% c("3b.9", "3b.10")])))
 })
 
 test_that("3b.7: the prior settles down as n grows, for every prior", {
@@ -189,4 +228,8 @@ test_that("3b.7: the prior settles down as n grows, for every prior", {
     # at the last step; 1 in 100 is just above it
     expect_lt(tail(one$measured$gap, 1), 1.2 * one$other$chance_gap[1])
   }
+  results <- data.frame(prior = "flat_r", k = 3, n = c(30, 30, 100), gap = c(0.02, 0.01, 0.005))
+  table <- opened$functions$summarise_study(cbind(results, chance_gap = 0.014))[[1]]
+  expect_equal(table$mean_gap, c(0.015, 0.005))
+  expect_equal(table$share_below_chance, c(0.5, 1))
 })

@@ -5,7 +5,7 @@
 ##  The prior depends on the predictors' covariance in the sample. With more people that
 ##  gets closer to the covariance in the population, and so should the prior. No fits.
 ##  A row of the plan (plan/3b_prior_as_n_grows.csv) is one prior.
-##    1. one sample of predictors that grows, with correlation .5    growing_sample()
+##    1. a sample of predictors that grows, with correlation .5      growing_sample()
 ##    2. at every step, draws from the prior with the sample's covariance and with
 ##       the population's, and the largest gap between them          gap_to_limit()
 ##    3. that gap, next to the gap that chance explains              summarise_study()
@@ -50,7 +50,17 @@ gap_to_limit <- function(data, prior) {
 
 ## ---- The results tables ----------------------------------------------------------------
 
-## The gap should be below chance's for a large n
+## For a large n the gap should be below chance's. By chance alone, 1 in 100 is above it
 summarise_study <- function(results) {
-  list(intrinsic_consistency = select(results, prior, k, n, gap, chance_gap))
+  list(
+    intrinsic_consistency = results |>
+      group_by(prior, k, n) |>
+      summarise(
+        datasets = n(),
+        mean_gap = mean(gap),
+        chance_gap = first(chance_gap),
+        share_below_chance = mean(gap < chance_gap),
+        .groups = "drop"
+      )
+  )
 }
