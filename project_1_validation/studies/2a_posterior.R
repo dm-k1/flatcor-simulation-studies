@@ -29,8 +29,10 @@ truth_and_data <- function(prior, n, k) {
 
 ## ---- The analysis ---------------------------------------------------------------------
 
-## A row each for x1's slope, sigma and R-squared: the true value and its rank among
-## 99 draws, from 0 (below all of them) to 99 (above all)
+## A row each for x1's slope, sigma, R-squared and the log likelihood: the true value and its
+## rank among 99 draws, from 0 (below all of them) to 99 (above all). The first three would
+## have even ranks too if the posterior ignored the data and was just the prior: the log
+## likelihood shows that (Modrák et al., 2025)
 ranks_in_posterior <- function(data, prior) {
   formula <- reformulate(colnames(data$x), response = "y")
   fit <- fit_flatcor(
@@ -43,8 +45,19 @@ ranks_in_posterior <- function(data, prior) {
     adapt_delta = 0.8
   )
 
-  truth <- c(b_x1 = data$slopes[[1]], sigma = data$noise_sd, R_squared = data$r_squared)
-  posterior <- posterior::subset_draws(draws_with_r_squared(fit), variable = names(truth))
+  truth <- c(
+    b_x1 = data$slopes[[1]],
+    sigma = data$noise_sd,
+    R_squared = data$r_squared,
+    log_likelihood = log_likelihood(data, data$intercept, t(data$slopes), data$noise_sd)
+  )
+  all <- unclass(posterior::as_draws_matrix(draws_with_r_squared(fit)))
+  slopes <- all[, paste0("b_", colnames(data$x))]
+  all <- cbind(
+    all,
+    log_likelihood = log_likelihood(data, all[, "b_Intercept"], slopes, all[, "sigma"])
+  )
+  posterior <- posterior::as_draws_matrix(all[, names(truth)])
   ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
   ranked <- ranked[-nrow(ranked), ] # 99 draws: ranks 0 to 99, an even number of them
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
@@ -61,11 +74,18 @@ ranks_in_posterior <- function(data, prior) {
   )
 }
 
+## Of the whole dataset, for every draw. `slopes`: a row per draw
+log_likelihood <- function(data, intercept, slopes, noise_sd) {
+  errors <- outer(-intercept, data$y, "+") - slopes %*% t(data$x)
+  unname(rowSums(dnorm(errors, sd = noise_sd, log = TRUE)))
+}
+
 
 ## ---- The results tables ----------------------------------------------------------------
 
 ## The ranks of a variable against evenly spread ones. A mean away from 0.5: the estimates
 ## are too high or too low. An SD too large: the posterior is too narrow; too small: too wide.
+## For the log likelihood any difference means that the posterior is wrong.
 summarise_study <- function(results) {
   even <- (0:99) / 99
   even_sd <- sqrt(mean((even - 0.5)^2))
