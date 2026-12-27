@@ -58,7 +58,7 @@ private repository.
 ## Checks
 
 ```bash
-Rscript ci/static_check.R                        # seconds: does every function that is called exist?
+Rscript ci/static_check.R                        # seconds: missing functions, wrong order, wrong arguments
 Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without fits
 Rscript ci/smoke_test.R                          # an hour or more: everything together, with real fits
 ```
