@@ -45,10 +45,11 @@ models of a Bayes factor. `run_one()` gives the data and the results of a datase
 the fitted model, on the same computer and with the same versions:
 
 ```r
-task  <- "nested_models_n50_x10.5_tested1_tested_slope0"
+task  <- "growing_data_from_n50_to_n5000_steps4_x10.5_tested1_tested_slope0"
 one   <- SimScheduler::run_one("3b_nested_models", task, dataset = 1, method = "flat_r")
 study <- SimScheduler::read_study("3b_nested_models")$functions
-fit   <- study$all_models$flat_r(one$data$with_tested, one$data$observed, seed = one$results$seed_b)
+# the larger model at the first step, with 50 people
+fit   <- study$all_models$flat_r(y ~ x1 + x2, one$data$observed[[1]], seed = one$results$seed_b[1])
 ```
 
 Give it the same settings as the study does, such as `iter` in 2b.
@@ -91,7 +92,8 @@ Whether height is measured in metres or in centimetres should not change the evi
 
 **It is fine when** the mean change is 0, given its MCSE, and the changes are small: .095 would be a
 Bayes factor that is 10% off. They are never exactly 0, because every Bayes factor is an estimate
-with some noise.
+with some noise. Independent flat partial r can change a little more after recoding, because it is about each
+predictor on its own, and those are others then.
 
 ## 2a. Is the posterior computed correctly?
 
@@ -102,7 +104,8 @@ a given dataset, so we make the truth ourselves (simulation-based calibration).
 2. **Let flatcor analyse that dataset.** Of its 1,000 posterior draws we keep 99, spaced out so
    that they are nearly independent.
 3. **Find the rank of the truth:** how many of the 99 draws are below it? That is done for *R*²,
-   the slope of *x*₁ and the noise SD.
+   the slope of *x*₁, the noise SD, and the log likelihood: how well the values fit the data. Without that
+   last one, a posterior that ignored the data would go unnoticed.
 4. **Repeat until the mean rank is known well enough,** which takes about 523 datasets for each
    prior and size.
 5. **Look at all ranks together.** If the posterior is right, every rank from 0 to 99 is equally
@@ -166,28 +169,36 @@ A default prior should behave sensibly without anybody tuning it. Bayarri and co
 list criteria for that. 1b covers one of them, the units; this study covers the others.
 
 It has three files, one per kind of data: `3b_fixed_r_squared.R` (3b.1, 3b.2),
-`3b_nested_models.R` (3b.3 to 3b.6, 3b.8, 3b.9) and `3b_prior_as_n_grows.R` (3b.7).
+`3b_nested_models.R` (3b.3 to 3b.6, 3b.8 to 3b.10) and `3b_prior_as_n_grows.R` (3b.7).
 
 Every criterion is checked in the same way:
 
 1. **Make data for which we know what should happen.**
 2. **Calculate the Bayes factor,** with each of the four priors on the same data.
 3. **Look whether it happens.** Mostly that is about growth: with more people, the evidence for the
-   true model should grow. So we take the median log Bayes factor for several numbers of people, and
-   the slope of the line through them, against the log of that number.
+   true model should grow. So we let one dataset grow, from 50 people to 5,000 for example, and take the
+   log Bayes factor at every step. The line through these, against the log of the number of people, has
+   a slope. We do that for many datasets. The result is the mean slope, and in how many
+   datasets the evidence grew.
 
 | | What should happen | How we see it |
 |---|---|---|
 | 3b.1 | With only just enough people to fit the model, the data say nothing | the log Bayes factor is 0 |
-| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | it increases |
-| 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the slope is half the number of effects that are tested |
-| 3b.5 | The same against the model without any predictors | the slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
-| 3b.6 | If an effect is there, the evidence for it grows | the slope is positive |
-| 3b.7 | With more people the prior settles down to one fixed shape | with 100,000 people, the gap to that shape is no larger than chance explains |
-| 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the slope is positive |
+| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | *R*² rises within a dataset, and the log Bayes factor rises at every step; for joint, flat R and flat R² by 7 per unit of −log(1 − *R*²) |
+| 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the mean slope is half the number of effects that are tested |
+| 3b.5 | The same against the model without any predictors | the mean slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
+| 3b.6 | If an effect is there, the evidence for it grows with every person | the mean growth is .0109 per person, for every method |
+| 3b.7 | With more people the prior settles down to one fixed shape | 20 samples grow to 100,000 people; at the end, the gap to that shape is no larger than chance explains (by chance alone 1 in 100 is) |
+| 3b.8 | The evidence still points to the true model when the number of predictors grows too, and none of them is real | the mean slope is ¼ for flat R and ½ for flat R² when *k* = *n*/4, ⅜ and ¾ when *k* = √*n*, and positive for the others |
+| 3b.9 | The same next to three real predictors | the mean slope is positive |
+| 3b.10 | The same when all those predictors are real, but small: together they always explain 20% | the mean slope is positive |
+
+3b.8 to 3b.10 are not in that list as such. They stretch one of its criteria, that the evidence should end up at
+the true model, to a harder case: a prior that does this for a fixed number of predictors need not do so when that
+number grows too. In 3b.8 and 3b.9 the smaller model is true, in 3b.10 the larger one.
 
 3b.7 is about the prior alone, so it needs no Bayes factors. The nested models also show JZS and
 Zellner–Siow, to compare with.
 
 **It is fine when** the slopes with a known rate are at that rate, given their MCSEs, and the others are
-positive. The rates hold for many people; with few they can be a little off.
+positive; of those the size is not checked. The rates hold for many people; with few they can be a little off.

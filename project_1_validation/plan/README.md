@@ -27,7 +27,6 @@ The beginning of a column's name says who uses it. More about them: `?plans` in 
 | `methods` | the methods to compare on the same datasets: the name of a list with a function for each |
 | `target_type`, `target` | when it is enough |
 | `first`, `batch` | datasets before the first measurement, and per batch |
-| `measured_together` | rows that are measured as one group: only in 3b, for a slope over several *n* |
 | `label_...` | only for the results tables |
 
 True slopes have a column each: `arg_x1`, `arg_x2`, `arg_x3`. A blank one means that the predictor is not there.
@@ -36,7 +35,10 @@ Two plans have too many predictors for that:
 - **2b:** `arg_others` is the slope of every predictor after *x*₂. `label_slopes` is "sparse" (one real slope next to
   *x*₁) or "dense" (all are real, and small).
 - **3b, nested models:** `arg_x1` to `arg_x3` are in both models. Only the larger model has the `arg_tested` other
-  predictors, each with the true slope `arg_tested_slope`.
+  predictors, each with the true slope `arg_tested_slope`. Every dataset grows (also in 3b.7) from `arg_from_n` to `arg_to_n` people
+  in `arg_steps` steps, evenly spread over log *n*. With `arg_k_grows` ("n/4" or "sqrt(n)") the larger model gets more
+  predictors at every step too. With `arg_total_r_squared` the tested predictors
+  are all real and together explain that share, however many there are.
 
 There are two ways to have enough:
 
@@ -57,11 +59,11 @@ There are two ways to have enough:
 | 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
 | 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
 | 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
-| 3b.1 | a Bayes factor that is 10% off would show | estimated | MCSE ≤ 0.0486, from 20 datasets |
-| 3b.2 | the one dataset with that R² is done | derived | 1 dataset |
-| 3b.3 to 3b.5 | a rate that is 10% off would show | estimated | MCSE ≤ 0.0255 to 0.153, from 50 datasets per *n* |
-| 3b.6, 3b.8, 3b.9 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 datasets per *n* |
-| 3b.7 | as 1a, for two sets of draws | derived | 1 sample of predictors, 26,569 independent draws each |
+| 3b.1 | the log Bayes factor of 20 datasets, and their spread | our choice | 20 datasets |
+| 3b.2 | in all 20 datasets the evidence is followed as R² rises | our choice | 20 datasets |
+| 3b.3 to 3b.6, and 3b.8 for flat R and flat R² | a rate that is 10% off would show | estimated | MCSE ≤ 0.051 times the rate, from 50 growing datasets |
+| 3b.8 for the other methods, 3b.9, 3b.10 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 growing datasets |
+| 3b.7 | as 1a, for two sets of draws | derived; 20 is our choice | 20 growing samples of predictors, 26,569 independent draws each |
 
 ## Where a target comes from
 
@@ -85,14 +87,14 @@ always the same thing: how much the result would vary with other datasets. How t
 
 | The result is | Used by | MCSE | `target_type` |
 |---|---|---|---|
-| a mean | 2a, 3a part A, 3b.1 | SD / √*n* | `mcse` |
+| a mean | 2a, 3a part A | SD / √*n* | `mcse` |
+| a mean growth: one number per growing dataset | 3b.3 to 3b.6, 3b.8 to 3b.10 | SD / √*n* of those numbers. A function of its own, only because the target differs between methods | `mcse_of_growth` |
 | an SD: how large the changes are | 1b | from the kurtosis, because a few large changes make an SD less certain; as a share of the SD | `mcse_of_sd` |
 | an SD within datasets: how large the noise is | 3a part B | SD / √*n* of the datasets' variances, turned into that of an SD; as a share of the SD | `mcse_of_spread` |
 | a ratio of two means: a method against OLS | 2b | SD / √*n* of what the ratio leaves unexplained in each dataset, so noise that both share drops out | `mcse_of_score` |
-| a slope through medians | 3b.3 to 3b.6, 3b.8, 3b.9 | no simple formula, so a bootstrap: draw the datasets again 1,000 times, and take the SD of the slopes | `mcse_of_slope` |
 
-Not an MCSE: 1a compares a whole curve, so it uses the gap that chance explains (`chance_gap`). 3b.2 and 3b.7 have a
-fixed number (`count`).
+Not an MCSE: 1a compares a whole curve, so it uses the gap that chance explains (`chance_gap`). 3b.1, 3b.2 and 3b.7
+have a fixed number (`count`).
 
 The code of each is in its study, under "How precise"; `mcse` is in SimScheduler.
 
@@ -200,47 +202,46 @@ MCSE is measured, and the method that is furthest from the target decides.
 </details>
 
 <details>
-<summary><b>3b.1: a Bayes factor off by 10%</b> (estimated)</summary>
+<summary><b>3b.1: 20 datasets</b> (our choice)</summary>
 
-With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0 for every dataset.
-A Bayes factor that is 10% off has a log of 0.095, so the target is 0.095 / 1.96 = 0.0486. These are
-the hardest fits for Stan, because R² is exactly 1, so a row starts with 20 datasets.
+With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0. For joint flat partial r, flat R
+and flat R² every dataset says the same. For independent flat partial r it also depends on the predictors, so the
+table shows the lowest and highest value next to the mean. The expectation is 0 for every prior.
 </details>
 
 <details>
-<summary><b>3b.2: one dataset</b> (derived)</summary>
+<summary><b>3b.2: 20 datasets</b> (our choice)</summary>
 
-The dataset is made with exactly the R² of its row. For joint flat partial r, flat R and flat R²
-the Bayes factor against the intercept depends on the data only through *n*, *k* and R², so
-another dataset would say the same. For independent flat partial r it also depends on the
-predictors, so there the dataset is one example.
+Every dataset is made with exactly the R² of the plan, which rises from .9 to .9999 while the people and
+predictors stay the same. The evidence should rise in each dataset, so there is no mean to be precise about.
+For joint flat partial r, flat R and flat R² the Bayes factor against the intercept depends on the data only
+through *n*, *k* and R², so every dataset says the same. For independent flat partial r it also depends on the
+predictors: 20 datasets, our choice, show whether it rises with other predictors too.
 </details>
 
 <details>
-<summary><b>3b.3 to 3b.5: a tenth of the expected rate</b> (estimated)</summary>
+<summary><b>3b.3 to 3b.6 and 3b.8: a tenth of the expected rate</b> (estimated)</summary>
 
-The log Bayes factor for the true, smaller model should grow with log *n* at a known rate.
-Delta is 10% of that rate:
+The evidence for the true model should grow at a known rate. Delta is 10% of that rate, so the target is
+0.1 / 1.96 = 0.051 times the rate. `mcse_of_growth()` multiplies them, because the rate differs between the priors:
 
-| Expected rate | Delta | Target |
-|---|---|---|
-| 1/2 | 0.05 | 0.0255 |
-| 1 | 0.1 | 0.051 |
-| 3/2 | 0.15 | 0.0765 |
-| 3 | 0.3 | 0.153 |
+| | Expected rate |
+|---|---|
+| 3b.3, 3b.4 | half the number of tested predictors, per log *n* |
+| 3b.5 | 1/2 for flat R, 1 for flat R², half the number of predictors for the others, per log *n* |
+| 3b.6 | 0.0109 per person, over the last step |
+| 3b.8, *k* = *n*/4 | 1/4 for flat R and 1/2 for flat R², per log *n* |
+| 3b.8, *k* = √*n* | 3/8 for flat R and 3/4 for flat R², per log *n* |
 
-The rate is a slope over several *n*, so those rows are measured together. The plan has one
-`target`, 0.1 / 1.96 = 0.051, and `mcse_of_slope()` multiplies it by the rate, because in 3b.5
-the rate differs between the priors.
+Every dataset grows, so each gives one number, and the result is their mean. 3b.8 with *k* = *n*/4 is the most
+expensive row: a simulation without Stan says about 1,400 growing datasets, because of flat R.
 </details>
 
 <details>
-<summary><b>3b.6, 3b.8 and 3b.9: is the slope positive?</b> (estimated)</summary>
+<summary><b>3b.8 to 3b.10: is the slope positive?</b> (estimated)</summary>
 
-Here only the direction is expected, not a size. So the MCSE itself may be 10% of the slope,
-which puts the slope ten MCSEs from 0. For a slope near 0 that would
-take endless datasets, so the target is never smaller than 0.051 (`target` in the plan).
-
-An earlier run asked for half of that. Then flat R² with *k* = *n* / 4 took 4,680 datasets, for a slope of
-0.49 whose sign was clear long before. That one question took more than half of all the time.
+Where no rate is known only the direction is checked, not the size: in 3b.9, 3b.10, and in 3b.8 for the methods other
+than flat R and flat R². So the MCSE itself may be 10% of the slope, which puts the slope ten MCSEs from 0. For a slope
+near 0 that would take endless datasets, so the target is never smaller than 0.051 (`target` in the plan).
+In 3b.10 with *k* = *n*/4, JZS needs about 300 growing datasets.
 </details>

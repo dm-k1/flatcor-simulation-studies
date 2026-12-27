@@ -170,6 +170,25 @@ test_that("2a: evenly spread ranks are as expected, and stop at about 523 datase
   expect_equal(ceiling(500 * (now / 0.01275)^2), 523, tolerance = 0.005)
 })
 
+test_that("2a: the log likelihood is that of the data, and notices a posterior that is the prior", {
+  study <- open_plan("2a_posterior")$functions
+  withr::local_seed(1)
+  # how many of 99 draws from the prior, instead of the posterior, are below the truth
+  share_below <- replicate(50, {
+    data <- study$truth_and_data("flat_r", 50, 3)
+    truth <- study$log_likelihood(data, data$intercept, t(data$slopes), data$noise_sd)
+    fitted <- data$intercept + drop(data$x %*% data$slopes)
+    expect_equal(truth, sum(dnorm(data$y, fitted, data$noise_sd, log = TRUE)))
+    noise_sd <- rlnorm(99, 0, 1)
+    slopes <- noise_sd *
+      matrix(draw_coefficients_from_prior(99, study$covariance_of(data$x), prior = "flat_r"), 99)
+    draws <- study$log_likelihood(data, rnorm(99, 0, 10), slopes, noise_sd)
+    expect_length(draws, 99)
+    mean(draws < truth)
+  })
+  expect_gt(mean(share_below), 0.9) # 0.5 if they came from the posterior
+})
+
 test_that("2b: every method is compared with OLS on the same datasets", {
   study <- open_plan("2b_estimation")$functions
   results <- expand.grid(
