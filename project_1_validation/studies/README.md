@@ -92,7 +92,8 @@ Whether height is measured in metres or in centimetres should not change the evi
 
 **It is fine when** the mean change is 0, given its MCSE, and the changes are small: .095 would be a
 Bayes factor that is 10% off. They are never exactly 0, because every Bayes factor is an estimate
-with some noise.
+with some noise. Independent flat partial r can change a little more after recoding, because it is about each
+predictor on its own, and those are others then.
 
 ## 2a. Is the posterior computed correctly?
 
@@ -103,7 +104,8 @@ a given dataset, so we make the truth ourselves (simulation-based calibration).
 2. **Let flatcor analyse that dataset.** Of its 1,000 posterior draws we keep 99, spaced out so
    that they are nearly independent.
 3. **Find the rank of the truth:** how many of the 99 draws are below it? That is done for *R*²,
-   the slope of *x*₁ and the noise SD.
+   the slope of *x*₁, the noise SD, and the log likelihood: how well the values fit the data. Without that
+   last one, a posterior that ignored the data would go unnoticed.
 4. **Repeat until the mean rank is known well enough,** which takes about 523 datasets for each
    prior and size.
 5. **Look at all ranks together.** If the posterior is right, every rank from 0 to 99 is equally

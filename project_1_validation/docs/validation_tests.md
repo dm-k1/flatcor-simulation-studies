@@ -77,7 +77,7 @@ flatcor's brms model without data (`sample_prior = "only"`) can only draw from t
 
 Only that one *R*² needs the **recipe**, the same prior drawn in R, without Stan: `draw_coefficients_from_prior()`, 200,000 draws.
 
-**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws). A row starts with one run of four chains per prior (10,000 draws) and gets more until, for every prior and quantity, chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 108 here ([`plan/README.md`](../plan/README.md)).
+**Compared:** the KS distance, which is the largest gap between the cumulative distribution of the draws and the expected one, next to the gap that chance alone explains (the KS test's .01 critical value for the number of effective draws, which is that of the quartiles; Vehtari et al., 2021). A row starts with one run of four chains per prior (10,000 draws) and gets more until, for every prior and quantity, chance explains at most 1 percentage point (.01). A right prior still goes above that in 1 of 100 quantities, so about 1 of the 108 here ([`plan/README.md`](../plan/README.md)).
 
 Also shown: the number of runs and Stan's divergent transitions. All draws are kept in the batches, for a figure of both cumulative curves: where a prior is off (in the middle, in the tails) shows there, not in the gap.
 
@@ -91,7 +91,9 @@ Bayarri et al. (2012): rescaling, shifting or recoding the predictors and the ou
 
 *x*₁'s own Bayes factor is not compared after recoding, because *x*₁ is something else there.
 
-**Compared:** per dataset, the log Bayes factor of the changed version minus that of the original. It should be 0 for every dataset: the prior is built in units of explained variance, so only the noise of the draws and of bridge sampling is left. Shown per prior, change and Bayes factor:
+**Compared:** per dataset, the log Bayes factor of the changed version minus that of the original. The expectation is 0 for every prior and dataset, up to the noise of the draws and of bridge sampling. Shown per prior, change and Bayes factor:
+
+**What to know beforehand.** Joint flat partial r, flat R and flat R² depend on the slopes only through *R*², which is the same in every unit and coding. Independent flat partial r does not: it is flat on each predictor's own partial correlation. Other units leave those as they are, but after recoding the predictors are others, and so is the prior. A calculation without Stan gave changes of up to about .13 in its log Bayes factor for data like these. So independent can miss the expectation for the recoded data by more than noise; that would be a property of the prior, not an error in the software.
 
 | Quantity | Expected | Why |
 |------------|------------|------------|
@@ -108,10 +110,12 @@ Simulation-based calibration (Talts et al., 2018): draw the parameters from the 
 
 **Design:** prior (4) × setting (*k* = 8, *n* = 60; *k* = 3, *n* = 50) = 8 cells. Data: data from the prior, intercept and noise SD drawn.
 
-| Quantity, for *R*², *b*₁ and σ | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
+| Quantity, for *R*², *b*₁, σ and the log likelihood | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
 |------------|------------|------------|------------|------------|------------|
 | mean rank, scaled to 0–1 | ½ | evenly spread ranks; estimates that are too high or too low shift them | SD of the ranks / √*n*<sub>sim</sub> | .025: 5% of ½, a shift of about .09 posterior SD | measured, from 500; about 523 if the posterior is right: (.2915 × 1.96 / .025)² |
 | SD of the ranks | .2915, that of evenly spread ranks from 0 to 99 | a posterior that is too narrow makes it larger, one that is too wide smaller | the SD of a sample SD of evenly spread ranks | — | the same; its MCSE is then .0056 |
+
+**Why the log likelihood too.** A posterior that ignored the data, and was just the prior, would give *R*², *b*₁ and σ evenly spread ranks. The log likelihood depends on the data as well, so its ranks would be far off (Modrák et al., 2025).
 
 Shown with them: Stan's divergent transitions and the lowest number of effective draws. 99 of the 1,000 draws are ranked, every tenth, so that they are nearly independent.
 
@@ -150,7 +154,7 @@ Only the score decides when there is enough. The others explain it. The final ta
 | Quantity | Expected | Why | MCSE | Δ | *n*<sub>sim</sub> |
 |------------|------------|------------|------------|------------|------------|
 | **mean probability without *x*₁** (the data-averaged posterior): the mean over the datasets of 1 / (1 + BF₁₀) | ½ | **calibration** (Schad et al., 2023): averaged over data drawn from the prior, the posterior model probabilities return the prior ones | SD over the datasets / √*n*<sub>sim</sub> | .05: 10% of ½ | measured |
-| slope of a logistic line of "without *x*₁" on log BF₀₁ | 1 | P(without *x*₁ \| BF₁₀) = 1 / (1 + BF₁₀) for every Bayes factor: below 1 the evidence is too strong, above 1 too weak | SE of the coefficient | — | the same |
+| slope of a logistic line of "without *x*₁" on log BF₀₁ | 1 | P(without *x*₁ \| BF₁₀) = 1 / (1 + BF₁₀) for every Bayes factor: below 1 the evidence is too strong, above 1 too weak (the calibration slope of Cox, 1958) | SE of the coefficient | — | the same |
 
 **Both are needed.** Simulated with the Bayes factors of an earlier run, 300 datasets and 1% false alarms: Bayes factors that are all 1.5 times too high were noticed by the mean 99% of the time and never by the slope. Log Bayes factors 1.5 times too large, so evidence that is too strong in both directions, were noticed by the mean 7% of the time and by the slope 66%. Evidence that is too weak (divided by 1.5) is often missed: 10% and 29%.
 
@@ -199,7 +203,7 @@ Also shown: Stan's divergent transitions.
 
 **One dataset that grows.** With other datasets at every *n*, only the averages can be compared. Here every dataset gives a slope of its own, so the results also show in how many datasets the evidence for the truth grew.
 
-**The expected rates.** They are for large *n*, and are checked within 10%. Where no rate is known, only the direction is checked and the size is not.
+**The expected rates.** They are for large *n*, and are checked within 10%. That the evidence for a true null grows with log *n*, and the evidence for a real effect with *n* itself, holds for priors that are not 0 at the null in general (Johnson & Rossell, 2010). Where no rate is known, only the direction is checked and the size is not.
 
 - 3b.2: as *R*² goes to 1, the Bayes factor against the intercept-only model grows like (1 − *R*²)^−(*n* − *k* − 3)/2 for every prior with *R*² ~ Beta(*a*, 1). Independent flat partial r has no such prior, so it should only rise. No distance in MCSE is shown: for the other three every dataset says the same.
 - 3b.6: a predictor with slope *b* adds log(1 + *b*²)/2 per person, and its extra parameter costs log(*n*)/2 in all. From *n*₁ to *n*₂ people that is log(1 + *b*²)/2 − log(*n*₂/*n*₁)/(2(*n*₂ − *n*₁)) per person. The prior hardly matters.
@@ -221,13 +225,16 @@ That failure is known for *k* in proportion to *n*, when the larger model is tru
 - Berger, J. O., Ghosh, J. K., & Mukhopadhyay, N. (2003). Approximations and consistency of Bayes factors as model dimension grows. *Journal of Statistical Planning and Inference*, *112*, 241–258.
 - Burton, A., Altman, D. G., Royston, P., & Holder, R. L. (2006). The design of simulation studies in medical statistics. *Statistics in Medicine*, *25*(24), 4279–4292.
 - Chow, Y. S., & Robbins, H. (1965). On the asymptotic theory of fixed-width sequential confidence intervals for the mean. *Annals of Mathematical Statistics*, *36*(2), 457–462.
+- Cox, D. R. (1958). Two further applications of a model for binary regression. *Biometrika*, *45*(3/4), 562–565.
 - Flegal, J. M., & Gong, L. (2015). Relative fixed-width stopping rules for Markov chain Monte Carlo simulations. *Statistica Sinica*, *25*(2), 655–675.
 - Glynn, P. W., & Whitt, W. (1992). The asymptotic validity of sequential stopping rules for stochastic simulations. *Annals of Applied Probability*, *2*(1), 180–198.
 - Gneiting, T., & Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. *Journal of the American Statistical Association*, *102*(477), 359–378.
 - Gronau, Q. F., et al. (2017). A tutorial on bridge sampling. *Journal of Mathematical Psychology*, *81*, 80–97.
 - Gronau, Q. F., Singmann, H., & Wagenmakers, E.-J. (2020). bridgesampling: An R package for estimating normalizing constants. *Journal of Statistical Software*, *92*(10), 1–29.
+- Johnson, V. E., & Rossell, D. (2010). On the use of non-local prior densities in Bayesian hypothesis tests. *Journal of the Royal Statistical Society: Series B*, *72*(2), 143–170.
 - Jones, G. L., Haran, M., Caffo, B. S., & Neath, R. (2006). Fixed-width output analysis for Markov chain Monte Carlo. *Journal of the American Statistical Association*, *101*(476), 1537–1547.
 - Koehler, E., Brown, E., & Haneuse, S. J.-P. A. (2009). On the assessment of Monte Carlo error in simulation-based statistical analyses. *The American Statistician*, *63*(2), 155–162.
+- Modrák, M., Moon, A. H., Kim, S., Bürkner, P.-C., Huurre, N., Faltejsková, K., Gelman, A., & Vehtari, A. (2025). Simulation-based calibration checking for Bayesian computation: The choice of test quantities shapes sensitivity. *Bayesian Analysis*, *20*(2), 461–488.
 - Moreno, E., Girón, F. J., & Casella, G. (2010). Consistency of objective Bayes factors as the model dimension grows. *Annals of Statistics*, *38*(4), 1937–1952.
 - Moreno, E., Girón, J., & Casella, G. (2015). Posterior model consistency in variable selection as the model dimension grows. *Statistical Science*, *30*(2), 228–241.
 - Morris, T. P., White, I. R., & Crowther, M. J. (2019). Using simulation studies to evaluate statistical methods. *Statistics in Medicine*, *38*(11), 2074–2102.
@@ -235,5 +242,6 @@ That failure is known for *k* in proportion to *n*, when the larger model is tru
 - Schad, D. J., Nicenboim, B., Bürkner, P.-C., Betancourt, M., & Vasishth, S. (2023). Workflow techniques for the robust use of Bayes factors. *Psychological Methods*, *28*(6), 1404–1426.
 - Siepe, B. S., Bartoš, F., Morris, T. P., Boulesteix, A.-L., Heck, D. W., & Pawel, S. (2024). Simulation studies for methodological research in psychology: A standardized template for planning, preregistration, and reporting. *Psychological Methods*. Advance online publication.
 - Talts, S., Betancourt, M., Simpson, D., Vehtari, A., & Gelman, A. (2018). Validating Bayesian inference algorithms with simulation-based calibration. arXiv:1804.06788.
+- Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., & Bürkner, P.-C. (2021). Rank-normalization, folding, and localization: An improved R̂ for assessing convergence of MCMC. *Bayesian Analysis*, *16*(2), 667–718.
 - Wang, M. (2017). Mixtures of g-priors for analysis of variance models with a diverging number of parameters. *Bayesian Analysis*, *12*(2), 511–532.
 - Zellner, A., & Siow, A. (1980). Posterior odds ratios for selected regression hypotheses. In J. M. Bernardo, M. H. DeGroot, D. V. Lindley, & A. F. M. Smith (Eds.), *Bayesian Statistics* (pp. 585–603). University Press, Valencia.
