@@ -1,52 +1,15 @@
-generate,analyse,arg_n,arg_x1,arg_x2,arg_x3,arg_tested,arg_tested_slope,methods,target_type,target,first,batch,measured_together,label_criterion
-nested_models,evidence_for_true_model,50,0.3,0.2,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.3 tests 1,3b.3
-nested_models,evidence_for_true_model,200,0.3,0.2,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.3 tests 1,3b.3
-nested_models,evidence_for_true_model,1000,0.3,0.2,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.3 tests 1,3b.3
-nested_models,evidence_for_true_model,5000,0.3,0.2,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.3 tests 1,3b.3
-nested_models,evidence_for_true_model,50,0.5,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 1,3b.4
-nested_models,evidence_for_true_model,200,0.5,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 1,3b.4
-nested_models,evidence_for_true_model,1000,0.5,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 1,3b.4
-nested_models,evidence_for_true_model,5000,0.5,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 1,3b.4
-nested_models,evidence_for_true_model,50,0.5,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 3,3b.4
-nested_models,evidence_for_true_model,200,0.5,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 3,3b.4
-nested_models,evidence_for_true_model,1000,0.5,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 3,3b.4
-nested_models,evidence_for_true_model,5000,0.5,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 3,3b.4
-nested_models,evidence_for_true_model,50,0.5,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 6,3b.4
-nested_models,evidence_for_true_model,200,0.5,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 6,3b.4
-nested_models,evidence_for_true_model,1000,0.5,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 6,3b.4
-nested_models,evidence_for_true_model,5000,0.5,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.4 tests 6,3b.4
-nested_models,evidence_for_true_model,50,,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 1,3b.5
-nested_models,evidence_for_true_model,200,,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 1,3b.5
-nested_models,evidence_for_true_model,1000,,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 1,3b.5
-nested_models,evidence_for_true_model,5000,,,,1,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 1,3b.5
-nested_models,evidence_for_true_model,50,,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 3,3b.5
-nested_models,evidence_for_true_model,200,,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 3,3b.5
-nested_models,evidence_for_true_model,1000,,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 3,3b.5
-nested_models,evidence_for_true_model,5000,,,,3,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 3,3b.5
-nested_models,evidence_for_true_model,50,,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 6,3b.5
-nested_models,evidence_for_true_model,200,,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 6,3b.5
-nested_models,evidence_for_true_model,1000,,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 6,3b.5
-nested_models,evidence_for_true_model,5000,,,,6,0,all_models,mcse_of_slope,0.051,50,5,3b.5 tests 6,3b.5
-nested_models,evidence_for_true_model,200,0.2,0,,1,0.15,all_models,mcse_of_slope,0.051,50,5,3b.6 tests 1,3b.6
-nested_models,evidence_for_true_model,1000,0.2,0,,1,0.15,all_models,mcse_of_slope,0.051,50,5,3b.6 tests 1,3b.6
-nested_models,evidence_for_true_model,5000,0.2,0,,1,0.15,all_models,mcse_of_slope,0.051,50,5,3b.6 tests 1,3b.6
-nested_models,evidence_for_true_model,50,,,,12,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = n / 4,3b.8
-nested_models,evidence_for_true_model,100,,,,25,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = n / 4,3b.8
-nested_models,evidence_for_true_model,200,,,,50,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = n / 4,3b.8
-nested_models,evidence_for_true_model,360,,,,90,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = n / 4,3b.8
-nested_models,evidence_for_true_model,50,,,,7,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,100,,,,10,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,200,,,,14,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,500,,,,22,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,1000,,,,31,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,2000,,,,44,0,all_models,mcse_of_slope,0.051,50,5,3b.8 k = sqrt(n),3b.8
-nested_models,evidence_for_true_model,50,0.3,0.3,0.3,9,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = n / 4,3b.9
-nested_models,evidence_for_true_model,100,0.3,0.3,0.3,22,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = n / 4,3b.9
-nested_models,evidence_for_true_model,200,0.3,0.3,0.3,47,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = n / 4,3b.9
-nested_models,evidence_for_true_model,360,0.3,0.3,0.3,87,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = n / 4,3b.9
-nested_models,evidence_for_true_model,50,0.3,0.3,0.3,4,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
-nested_models,evidence_for_true_model,100,0.3,0.3,0.3,7,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
-nested_models,evidence_for_true_model,200,0.3,0.3,0.3,11,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
-nested_models,evidence_for_true_model,500,0.3,0.3,0.3,19,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
-nested_models,evidence_for_true_model,1000,0.3,0.3,0.3,28,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
-nested_models,evidence_for_true_model,2000,0.3,0.3,0.3,41,0,all_models,mcse_of_slope,0.051,50,5,3b.9 k = sqrt(n),3b.9
+generate,analyse,arg_from_n,arg_to_n,arg_steps,arg_x1,arg_x2,arg_x3,arg_tested,arg_k_grows,arg_tested_slope,arg_total_r_squared,methods,target_type,target,first,batch,label_criterion
+growing_data,evidence_as_data_grow,50,5000,4,0.3,0.2,,1,,0,,all_models,mcse_of_slope,0.051,50,1,3b.3
+growing_data,evidence_as_data_grow,50,5000,4,0.5,,,1,,0,,all_models,mcse_of_slope,0.051,50,1,3b.4
+growing_data,evidence_as_data_grow,50,5000,4,0.5,,,3,,0,,all_models,mcse_of_slope,0.051,50,1,3b.4
+growing_data,evidence_as_data_grow,50,5000,4,0.5,,,6,,0,,all_models,mcse_of_slope,0.051,50,1,3b.4
+growing_data,evidence_as_data_grow,50,5000,4,,,,1,,0,,all_models,mcse_of_slope,0.051,50,1,3b.5
+growing_data,evidence_as_data_grow,50,5000,4,,,,3,,0,,all_models,mcse_of_slope,0.051,50,1,3b.5
+growing_data,evidence_as_data_grow,50,5000,4,,,,6,,0,,all_models,mcse_of_slope,0.051,50,1,3b.5
+growing_data,evidence_as_data_grow,200,5000,3,0.2,0,,1,,0.15,,all_models,mcse_of_slope,0.051,50,1,3b.6
+growing_data,evidence_as_data_grow,50,360,4,,,,,n/4,0,,all_models,mcse_of_slope,0.051,50,1,3b.8
+growing_data,evidence_as_data_grow,50,2000,6,,,,,sqrt(n),0,,all_models,mcse_of_slope,0.051,50,1,3b.8
+growing_data,evidence_as_data_grow,50,360,4,0.3,0.3,0.3,,n/4,0,,all_models,mcse_of_slope,0.051,50,1,3b.9
+growing_data,evidence_as_data_grow,50,2000,6,0.3,0.3,0.3,,sqrt(n),0,,all_models,mcse_of_slope,0.051,50,1,3b.9
+growing_data,evidence_as_data_grow,50,360,4,,,,,n/4,,0.2,all_models,mcse_of_slope,0.51,50,1,3b.10
+growing_data,evidence_as_data_grow,50,2000,6,,,,,sqrt(n),,0.2,all_models,mcse_of_slope,0.51,50,1,3b.10

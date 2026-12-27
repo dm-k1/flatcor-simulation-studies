@@ -8,11 +8,13 @@ library(SimScheduler)
 ## 3b.1: one person more than there are predictors
 perfect_fit <- function(k) {
   create_plan(
-    generate = "exact_r_squared",
+    generate = "set_r_squared",
     analyse = "evidence_for_predictors",
     arg_n = k + 1,
     arg_k = k,
-    arg_r_squared = 1,
+    arg_from_r_squared = 1,
+    arg_to_r_squared = 1,
+    arg_steps = 1,
     methods = "flatcor_models",
     target_type = "mcse",
     target = 0.0486,
@@ -28,18 +30,21 @@ plan <- rbind(
   perfect_fit(k = 3)
 )
 
-## 3b.2: R-squared closer and closer to 1
+## 3b.2: in every dataset R-squared gets closer and closer to 1
 plan <- dplyr::bind_rows(
   plan,
   create_plan(
-    generate = "exact_r_squared",
+    generate = "set_r_squared",
     analyse = "evidence_for_predictors",
     arg_n = 20,
     arg_k = 3,
-    arg_r_squared = c(0.9, 0.99, 0.999, 0.9999),
+    arg_from_r_squared = 0.9,
+    arg_to_r_squared = 0.9999,
+    arg_steps = 4, # .9, .99, .999 and .9999
     methods = "flatcor_models",
     target_type = "count",
-    target = 1,
+    target = 20,
+    batch = 5,
     label_criterion = "3b.2"
   )
 )

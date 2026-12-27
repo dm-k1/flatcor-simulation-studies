@@ -17,14 +17,12 @@ library(SimScheduler)
 ## ---- Small plans ------------------------------------------------------------------------
 
 ## The smallest tasks that together have every function, every text (a prior, a criterion),
-## and one predictor, two and more. Of tasks that are measured together: those with the
-## three smallest n
+## and one predictor, two and more. A dataset that grows, does so in three steps up to 300
 small_plan <- function(plan) {
-  unit <- ifelse(
-    is.na(plan$measured_together),
-    paste("row", seq_len(nrow(plan))),
-    plan$measured_together
-  )
+  if ("arg_to_n" %in% names(plan)) {
+    plan$arg_to_n <- pmin(plan$arg_to_n, 300)
+    plan$arg_steps <- 3
+  }
   texts <- plan[grepl("^(arg|label)_", names(plan)) & vapply(plan, is.character, NA)]
   k <- predictors(plan)
   texts$predictors <- c("one", "two", "more")[pmin(k, 3)]
@@ -34,17 +32,14 @@ small_plan <- function(plan) {
     plan$generate
   )
   covers <- matrix(covers, nrow(plan)) # also when the plan has one row
-  size <- tapply(plan$arg_n * k, unit, max)
+  n <- if ("arg_to_n" %in% names(plan)) plan$arg_to_n else plan$arg_n
   seen <- character()
   keep <- integer()
-  for (one in names(sort(size))) {
-    rows <- which(unit == one)
-    if (all(covers[rows, ] %in% seen)) {
-      next
+  for (row in order(n * k)) {
+    if (!all(covers[row, ] %in% seen)) {
+      seen <- union(seen, covers[row, ])
+      keep <- c(keep, row)
     }
-    seen <- union(seen, covers[rows, ])
-    n <- plan$arg_n[rows]
-    keep <- c(keep, rows[n %in% utils::head(sort(unique(n)), 3)])
   }
   plan <- plan[sort(keep), ]
   plan$first <- pmin(plan$first, 4)
@@ -60,7 +55,12 @@ predictors <- function(plan) {
     return(plan$arg_k)
   }
   slopes <- rowSums(!is.na(plan[grepl("^arg_x", names(plan))]))
-  if ("arg_tested" %in% names(plan)) slopes + plan$arg_tested else slopes
+  if ("arg_tested" %in% names(plan)) {
+    # when the predictors grow with n: at most n / 4
+    slopes + ifelse(is.na(plan$arg_tested), plan$arg_to_n / 4, plan$arg_tested)
+  } else {
+    slopes
+  }
 }
 
 copy_with_small_plans <- function(folder) {

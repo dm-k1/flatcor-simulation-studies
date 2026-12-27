@@ -45,10 +45,11 @@ models of a Bayes factor. `run_one()` gives the data and the results of a datase
 the fitted model, on the same computer and with the same versions:
 
 ```r
-task  <- "nested_models_n50_x10.5_tested1_tested_slope0"
+task  <- "growing_data_from_n50_to_n5000_steps4_x10.5_tested1_tested_slope0"
 one   <- SimScheduler::run_one("3b_nested_models", task, dataset = 1, method = "flat_r")
 study <- SimScheduler::read_study("3b_nested_models")$functions
-fit   <- study$all_models$flat_r(one$data$with_tested, one$data$observed, seed = one$results$seed_b)
+# the larger model at the first step, with 50 people
+fit   <- study$all_models$flat_r(y ~ x1 + x2, one$data$observed[[1]], seed = one$results$seed_b[1])
 ```
 
 Give it the same settings as the study does, such as `iter` in 2b.
@@ -166,25 +167,32 @@ A default prior should behave sensibly without anybody tuning it. Bayarri and co
 list criteria for that. 1b covers one of them, the units; this study covers the others.
 
 It has three files, one per kind of data: `3b_fixed_r_squared.R` (3b.1, 3b.2),
-`3b_nested_models.R` (3b.3 to 3b.6, 3b.8, 3b.9) and `3b_prior_as_n_grows.R` (3b.7).
+`3b_nested_models.R` (3b.3 to 3b.6, 3b.8 to 3b.10) and `3b_prior_as_n_grows.R` (3b.7).
 
 Every criterion is checked in the same way:
 
 1. **Make data for which we know what should happen.**
 2. **Calculate the Bayes factor,** with each of the four priors on the same data.
 3. **Look whether it happens.** Mostly that is about growth: with more people, the evidence for the
-   true model should grow. So we take the median log Bayes factor for several numbers of people, and
-   the slope of the line through them, against the log of that number.
+   true model should grow. So we let one dataset grow, from 50 people to 5,000 for example, and take the
+   log Bayes factor at every step. The line through these, against the log of the number of people, has
+   a slope. We do that for many datasets. The result is the mean slope, and in how many
+   datasets the evidence grew.
 
 | | What should happen | How we see it |
 |---|---|---|
 | 3b.1 | With only just enough people to fit the model, the data say nothing | the log Bayes factor is 0 |
-| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | it increases |
-| 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the slope is half the number of effects that are tested |
-| 3b.5 | The same against the model without any predictors | the slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
-| 3b.6 | If an effect is there, the evidence for it grows | the slope is positive |
-| 3b.7 | With more people the prior settles down to one fixed shape | with 100,000 people, the gap to that shape is no larger than chance explains |
-| 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the slope is positive |
+| 3b.2 | The closer *R*² gets to 1, the stronger the evidence for the predictors | *R*² rises within a dataset, and the log Bayes factor rises at every step |
+| 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the mean slope is half the number of effects that are tested |
+| 3b.5 | The same against the model without any predictors | the mean slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
+| 3b.6 | If an effect is there, the evidence for it grows | the mean slope is positive |
+| 3b.7 | With more people the prior settles down to one fixed shape | one sample grows to 100,000 people; at the end, the gap to that shape is no larger than chance explains |
+| 3b.8, 3b.9 | The evidence still points to the true model when the number of predictors grows too; without real effects (3b.8) and with three (3b.9) | the mean slope is positive |
+| 3b.10 | The same when all those predictors are real, but small: together they always explain 20% | the mean slope is positive |
+
+3b.8 to 3b.10 are not in that list as such. They stretch one of its criteria, that the evidence should end up at
+the true model, to a harder case: a prior that does this for a fixed number of predictors need not do so when that
+number grows too. In 3b.8 and 3b.9 the smaller model is true, in 3b.10 the larger one.
 
 3b.7 is about the prior alone, so it needs no Bayes factors. The nested models also show JZS and
 Zellner–Siow, to compare with.

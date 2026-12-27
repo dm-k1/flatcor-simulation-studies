@@ -54,6 +54,12 @@ data_from_prior <- function(prior, n, k, without_x1 = FALSE, draw_intercept_and_
 }
 
 
+## The number of people at every step of a dataset that grows (3b), evenly spread over log n
+growing_n <- function(from_n, to_n, steps) {
+  round(exp(seq(log(from_n), log(to_n), length.out = steps)))
+}
+
+
 ## ---- Comparing distributions -----------------------------------------------------------
 
 ## The largest gap that chance explains between the cumulative distribution of `draws`
