@@ -3,7 +3,9 @@
 #   format      the code is formatted with Air (seconds)
 #   lint        lintr, for likely mistakes (seconds)
 #   links       every link in the README and the docs (seconds)
-#   workflows   actionlint on these workflow files, and the scripts (seconds)
+#   workflows   actionlint on these workflow files, and the scripts in them
+#               (seconds)
+#   scripts     ShellCheck on the shell scripts, also those for AWS (seconds)
 #   test        inside the published image, so with exactly the packages and
 #               CmdStan of a real run:
 #               1. missing functions, wrong order and wrong arguments
@@ -11,8 +13,8 @@
 #               2. each project's tests, without fits
 #               3. the smoke test (ci/smoke_test.R): a small run of every study
 #                  with real fits. Not when only text (.md), comments
-#                  (ci/changed_code.R), the tests of 2 or editor settings
-#                  differ from main
+#                  (ci/changed_code.R), the tests of 2, the AWS scripts (it
+#                  does not use them) or editor settings differ from main
 #   ci-ok       passes only when all of them passed. It is the one check the
 #               "Protect main" ruleset requires before a pull request can merge.
 #
@@ -83,6 +85,13 @@ jobs:
         with:
           args: -color
 
+  scripts:
+    runs-on: ubuntu-latest   # it has ShellCheck
+    steps:
+      - uses: actions/checkout@v6
+      # -x: also read the settings file that the AWS scripts load
+      - run: git ls-files -z '*.sh' cluster/aws/settings.example | xargs -0 shellcheck -x
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 330   # it can wait for an image build, up to 300 minutes
@@ -111,7 +120,8 @@ jobs:
         run: |
           base=$(git merge-base origin/main HEAD)
           files=$(git diff --name-only "$base" HEAD -- . \
-            ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore')
+            ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore' \
+            ':!cluster/aws')
           # of the R files, only those with changed code, and not the tests:
           # they have just run, and the smoke test does not use them
           code=$(docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
@@ -142,7 +152,7 @@ jobs:
           retention-days: 14
 
   ci-ok:
-    needs: [format, lint, links, workflows, test]
+    needs: [format, lint, links, workflows, scripts, test]
     if: always()
     runs-on: ubuntu-latest
     steps:
