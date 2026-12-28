@@ -10,7 +10,9 @@ library(SimScheduler) # run_plans(): what a plan and a study are is in ?plans
 ## ---- What you can change --------------------------------------------------------------
 
 mode <- "full" # or "estimate": how long will it take? "smoke": does everything work?
-cores_per_worker <- 4 # Stan runs its four chains at the same time
+# one: a fit runs its four chains after each other. That takes longer per fit, but only the
+# sampling can use more cores, so with many fits waiting one core each gets the most done
+cores_per_worker <- 1
 budget <- 2500 # core hours
 seed <- 0 # the master seed: every other seed is made from it
 

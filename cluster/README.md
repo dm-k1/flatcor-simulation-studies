@@ -44,8 +44,8 @@ real run.
 
 ## On a cluster
 
-The run uses one machine with many cores: a worker for every 4 cores (each fit runs Stan's 4 chains at
-the same time). On a cluster that is one job on one node, submitted again until everything is done.
+The run uses one machine with many cores: a worker per core, and one core for the scheduler (a fit
+runs Stan's 4 chains one after another; why: `run.R`). On a cluster that is one job on one node, submitted again until everything is done.
 Several nodes would need crew's cluster controllers instead; not set up.
 
 **1. The project, at the commit to run.** Clone it onto storage that survives
@@ -88,9 +88,10 @@ sbatch run_validation.sbatch
 ```
 
 - **Cores.** `run.R` uses the job's allocation (`--cpus-per-task`), not all cores of the node
-  (`parallelly::availableCores()`), and starts (cores - 1) / 4 workers, rounded down: one core is for
-  the scheduler. So ask for 4 × workers + 1: 33 cores give 8 workers, 32 would give 7.
-- **Memory.** Not measured for a full run; 2 GB per core is a safe start. After the first job,
+  (`parallelly::availableCores()`), and starts a worker for each core but one: that one is for the
+  scheduler. So 33 cores give 32 workers.
+- **Memory and disk.** The largest fit takes 1.4 GB of memory, and up to 0.4 GB in the temporary folder
+  until it is done. So 2 GB of memory per core is enough, and 0.5 GB of disk. After the first job,
   `sacct -j <job id> --format=MaxRSS,Elapsed` shows what it used.
 - **Time.** The core hours divided by the cores, which is longer than most clusters allow for one job.
   When a job reaches its limit, submit the same script again. Use the same `.sif`, because other
@@ -115,7 +116,7 @@ cluster/aws/launch.sh my-run.settings check    # is it allowed? starts nothing
 cluster/aws/launch.sh my-run.settings
 ```
 
-The machine needs a role that may read and write the bucket. With 32 cores there are 7 workers.
+The machine needs a role that may read and write the bucket. With 32 cores there are 31 workers.
 `MAX_HOURS` is the safety cutoff: the run then stops, saves what there is, and the machine is gone.
 
 **When AWS takes the machine back.** It can do that at any moment, the disk included. So a real run

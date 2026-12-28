@@ -14,6 +14,6 @@ CHECKOUT=                        # the commit, in full, so every machine runs th
 SMOKE=1                          # 1: the smoke test. 0: run.R
 STUDIES=""                       # what to give run.R: "" for all, "1a 2a", or "estimate"
 
-MACHINES="m7a.4xlarge c7a.4xlarge"   # tried in this order; a worker per 4 cores
-DISK_GB=40
+MACHINES="m7a.4xlarge c7a.4xlarge"   # tried in this order; a worker per core, and one core spare
+DISK_GB=40                       # half a GB per core, and 20 for the rest: 120 with 192 cores
 MAX_HOURS=2                      # then it saves what there is and stops, finished or not

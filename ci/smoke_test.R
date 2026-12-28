@@ -8,7 +8,8 @@
 ##  are. Then it checks that
 ##    - every study is done and makes its results tables
 ##    - a second run finds nothing to do
-##    - one dataset per study gives the same numbers when it is run again
+##    - one dataset per study gives the same numbers when it is run again: the last of the
+##      first batch, so the datasets before it changed nothing
 ## =====================================================================
 
 library(SimScheduler)
@@ -42,9 +43,10 @@ small_plan <- function(plan) {
     }
   }
   plan <- plan[sort(keep), ]
-  # the fewest that have a spread; 1b also needs the kurtosis, which says nothing with two
-  plan$first <- pmin(plan$first, ifelse(plan$target_type == "mcse_of_sd", 3, 2))
-  plan$batch <- 1 # so a task still has more than one batch
+  # a batch of two datasets and one of one; 3b's nested models, the slowest, run in batches of
+  # one in a real run too, so there two datasets show as much
+  plan$batch <- pmin(plan$batch, 2)
+  plan$first <- pmin(plan$first, ifelse(plan$batch == 1, 2, 3))
   # so wide that the first datasets are nearly always enough
   plan$target <- ifelse(plan$target_type == "count", 1, 10)
   plan
@@ -112,15 +114,24 @@ check_study <- function(plan_file) {
   methods <- read_study(study)$plan$methods
   method <- if (!is.na(methods[1])) read_results(study)$method[1]
   saved <- read_batch(study, first, 1, method)$results
-  saved <- as.data.frame(saved[saved$dataset == 1, ])
-  again <- as.data.frame(run_one(study, first, 1, method)$results)
+  dataset <- max(saved$dataset)
+  saved <- as.data.frame(saved[saved$dataset == dataset, ])
+  again <- as.data.frame(run_one(study, first, dataset, method)$results)
   same <- intersect(names(saved), names(again))
   same <- same[vapply(saved[same], is.numeric, NA)]
   different <- all.equal(saved[same], again[same], check.attributes = FALSE)
   if (length(same) == 0 || !isTRUE(different)) {
-    stop(study, ": dataset 1 of ", first, " is not the same again: ", toString(different))
+    stop(
+      study,
+      ": dataset ",
+      dataset,
+      " of ",
+      first,
+      " is not the same again: ",
+      toString(different)
+    )
   }
-  message(study, ": ", length(tables), " results tables; dataset 1 the same again")
+  message(study, ": ", length(tables), " results tables; dataset ", dataset, " the same again")
 }
 
 copy_with_small_plans("cache/smoke")
