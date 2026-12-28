@@ -53,7 +53,7 @@ fit_flatcor <- function(
     other_priors = other_priors,
     backend = "cmdstanr",
     chains = chains,
-    cores = chains,
+    cores = min(chains, getOption("mc.cores", 1)), # in a run: `cores_per_worker` in run.R
     warmup = 1000,
     iter = iter,
     control = list(adapt_delta = adapt_delta),

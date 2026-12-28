@@ -96,7 +96,7 @@ run <- function() {
 }
 
 saved_batches <- function() {
-  files <- Sys.glob(c("project_*/batches/*/*/batch_*.rds", "project_*/batches/*/*/*/batch_*.rds"))
+  files <- Sys.glob(c("project_*/batches/*/*/batches.rds", "project_*/batches/*/*/*/batches.rds"))
   stats::setNames(file.mtime(files), files)
 }
 

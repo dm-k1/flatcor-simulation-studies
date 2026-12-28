@@ -122,4 +122,4 @@ Rscript run.R 3a   # one study
 | `models/` | The Stan models that brms writes for flatcor's priors, and `compile.R`, which compiles them before a run |
 | `tests/` | The studies' tests, without fits |
 | `docs/` | The exact definitions |
-| `results/` | The v2 run's results, and its record (`RUNS.md`); a new run adds a final table per study in `per_dataset/` |
+| `results/` | The v2 run's results, and its record (`RUNS.md`); a new run adds a final table per study in `per_dataset/`, and its results tables in `tables/` |

@@ -38,9 +38,9 @@ about 20 to 25 and 2b's Stan fits about 40. `run.R` stops at 2,500 core hours.
 
 A run reports every ten minutes what it has spent and still expects. Until a task has been measured
 for the first time, that covers only its first datasets, so read it as the least it will take. For an
-estimate in advance, add `first_round_only = TRUE` to `run_plans()` in `run.R`: every task runs its
-first datasets and is measured once, and the run then stops with what is still needed. Those datasets
-are kept for the real run.
+estimate in advance, set `mode <- "estimate"` at the top of `run.R`: every task runs its first datasets
+and is measured once, and the run then stops with what is still needed. Those datasets are kept for the
+real run.
 
 ## On a cluster
 

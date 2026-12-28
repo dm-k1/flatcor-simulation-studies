@@ -51,8 +51,8 @@ Rscript run.R 1b 3b       # only these
   dataset can be made and fitted again with `run_one()`.
 
 A finished study gets its final table, `project_*/results/per_dataset/<study>.csv`, with a row per
-result. `summarise_plan()` makes the results tables from it. How to use both:
-`?run_one` and `?read_results` in SimScheduler. The figures are in a separate
+result. The results tables made from it are saved in `project_*/results/tables/<study>/`, and
+`summarise_plan()` makes them again. How to use both: `?run_one` and `?read_results` in SimScheduler. The figures are in a separate
 private repository.
 
 ## Checks

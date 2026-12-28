@@ -110,7 +110,7 @@ with_least_squares <- function(formula, data) {
 
 ## Of every method's interval score as a share of OLS's (`target_type` in the plan)
 mcse_of_score <- function(results, target) {
-  score <- against_ols(per_fit(results), "interval_score")
+  score <- against_ols(scores_per_fit(results), "interval_score")
   tibble(
     method = score$method,
     precision = score$mcse,
@@ -127,20 +127,30 @@ interval_score <- function(lower, upper, truth) {
   (upper - lower) + 2 / 0.05 * missed_by
 }
 
-## A row per fit: the means over all its slopes, and those of OLS on the same data
-per_fit <- function(results) {
+## A row per fit: the mean score over all its slopes, and that of OLS on the same data
+scores_per_fit <- function(results) {
   results |>
     group_by(method, dataset) |>
     summarise(
       interval_score = mean(interval_score(lower, upper, truth)),
+      ols_interval_score = mean(interval_score(ols_lower, ols_upper, truth)),
+      .groups = "drop"
+    )
+}
+
+## The same with what explains the score
+per_fit <- function(results) {
+  results |>
+    group_by(method, dataset) |>
+    summarise(
       width = mean(upper - lower),
       prediction_error = first(prediction_error),
-      ols_interval_score = mean(interval_score(ols_lower, ols_upper, truth)),
       ols_width = mean(ols_upper - ols_lower),
       ols_prediction_error = first(ols_prediction_error),
       divergent = first(divergent),
       .groups = "drop"
-    )
+    ) |>
+    left_join(scores_per_fit(results), by = c("method", "dataset"))
 }
 
 ## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means
