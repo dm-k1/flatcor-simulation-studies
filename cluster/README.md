@@ -38,7 +38,7 @@ about 20 to 25 and 2b's Stan fits about 40. `run.R` stops at 2,500 core hours.
 
 A run reports every ten minutes what it has spent and still expects. Until a task has been measured
 for the first time, that covers only its first datasets, so read it as the least it will take. For an
-estimate in advance, set `mode <- "estimate"` at the top of `run.R`: every task runs its first datasets
+estimate in advance, run `Rscript run.R estimate`: every task runs its first datasets
 and is measured once, and the run then stops with what is still needed. Those datasets are kept for the
 real run.
 
@@ -100,22 +100,33 @@ sbatch run_validation.sbatch
 
 ## On AWS
 
-[`aws/user-data.sh`](aws/user-data.sh) runs the studies on one EC2 spot instance (Amazon Linux 2023),
-given to it as user data with seven values filled in: the S3 bucket, a name for the run, smoke test or
-not, where to download the code from, which commit of it, the studies, and a safety cutoff in hours. A
-value left unfilled stops it at once, saying which. It installs Docker, downloads the code at that
-commit, runs `run.R` in the published image, copies the results, the progress and the logs to
-`s3://<bucket>/<run name>/`, and shuts down. Launched with shutdown behaviour "terminate", the
-instance then deletes itself.
+One run is one EC2 spot machine, which deletes itself when it is done. Three files in
+[`aws/`](aws/) do this:
 
-AWS can take a spot instance back at any moment, its disk included. So a real run copies the finished
-batches to S3 every 15 minutes, and a new instance with the same run name first copies them back and
-goes on from there. An interruption costs at most 15 minutes of work.
+| File | What it does |
+|---|---|
+| [`settings.example`](aws/settings.example) | The settings of one run. Copy it to somewhere outside the repository and fill it in |
+| [`launch.sh`](aws/launch.sh) | Starts the machine, and prints its id. **From then on it costs money** |
+| [`user-data.sh`](aws/user-data.sh) | What the machine does: it installs Docker, downloads the code at the commit you gave, runs it in the published image, copies the results, the progress and the logs to `s3://<bucket>/<run name>/`, and shuts down |
 
-[`aws/keep_running.sh`](aws/keep_running.sh), run in the background on your own computer, launches
-that new instance. Every 2 minutes it checks the run's instance. When that is gone and the run's log in
-S3 does not say that the run finished, it launches the fleet again (at most 12 times). When the log
-says that `run.R` stopped on an error, it stops too and shows the end of the log, since a new instance
-would stop on the same error.
+```bash
+aws login
+cluster/aws/launch.sh my-run.settings check    # is it allowed? starts nothing
+cluster/aws/launch.sh my-run.settings
+```
 
-The instance needs a role that may read and write the bucket. With 32 cores there are 7 workers.
+The machine needs a role that may read and write the bucket. With 32 cores there are 7 workers.
+`MAX_HOURS` is the safety cutoff: the run then stops, saves what there is, and the machine is gone.
+
+**When AWS takes the machine back.** It can do that at any moment, the disk included. So a real run
+copies the finished batches to S3 every 5 minutes, and a new machine with the same run name first
+copies them back and goes on from there. Never have two machines with the same run name.
+
+[`aws/keep_running.sh`](aws/keep_running.sh), run in the background on your own computer, starts that
+new machine for you, at most 12 times. Every 2 minutes it looks if the machine is still there. When it
+is gone, the end of the run's log in S3 says why. If the run finished, stopped on an error or reached
+`MAX_HOURS`, no new machine is started, and you see the end of the log.
+
+```bash
+caffeinate -i cluster/aws/keep_running.sh my-run.settings i-0123456789abcdef0
+```

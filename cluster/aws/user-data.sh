@@ -4,16 +4,18 @@
 ##
 ##  Runs the studies in the published image, copies the log and the
 ##  results to S3, and shuts the instance down; launched with shutdown
-##  behaviour "terminate", it then deletes itself. A safety cutoff shuts
-##  it down after MAX_HOURS whatever happens. cluster/README.md, "On AWS".
+##  behaviour "terminate", it then deletes itself. After MAX_HOURS it stops
+##  the run, finished or not, and does the same. launch.sh starts it;
+##  cluster/README.md, "On AWS".
 ##
 ##  A spot instance can be taken back by AWS at any moment, and its disk
-##  with it. So a real run copies the finished batches to S3 every 15 minutes, and starts by copying back what an
-##  earlier instance with the same RUN_NAME left there: launched again
-##  after an interruption, it continues where that one was, losing at most
-##  15 minutes of work. (The smoke test always starts from scratch.)
+##  with it. So a real run copies the finished batches to S3 every 5 minutes,
+##  and starts by copying back what an earlier instance with the same
+##  RUN_NAME left there: launched again after an interruption, it continues
+##  where that one was, losing at most 5 minutes of work. (The smoke test
+##  always starts from scratch.)
 ##
-##  Set per run (the launch command fills them in; a value left as
+##  Set per run (launch.sh fills them in; a value left as
 ##  __NAME__ stops the run before anything else, saying which):
 ##    BUCKET      the S3 bucket for the log and the results
 ##    RUN_NAME    a folder in the bucket for this run
@@ -22,8 +24,8 @@
 ##                https://github.com/dm-k1/flatcor-simulation-studies.git)
 ##    CHECKOUT    which version of it to run: a commit (or a branch); every
 ##                machine of a run should run the same commit, so pin one
-##    STUDIES     the studies to run, as "1b 3b" ("" for all), as for run.R; the
-##                smoke test always runs all
+##    STUDIES     what to give run.R: "" for all studies, some of them as
+##                "1b 3b", or "estimate"; the smoke test always runs all
 ##    MAX_HOURS   the safety cutoff
 ## =====================================================================
 BUCKET="__BUCKET__"
@@ -51,8 +53,9 @@ if [ -n "$unfilled" ]; then
   exit 1
 fi
 
-## the safety cutoff, first of all
-shutdown -h "+$((MAX_HOURS * 60))"
+## the run itself stops after MAX_HOURS (below). If that fails too, the
+## machine shuts down 20 minutes later, whatever happens
+shutdown -h "+$((MAX_HOURS * 60 + 20))"
 
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
@@ -72,11 +75,13 @@ finish() {
 trap finish EXIT
 
 ## the batches to S3 (the scheduler writes each file under a temporary name first
-## and then renames it, so a copy never holds half a batch)
+## and then renames it, so a copy never holds half a batch). Not the lock of a
+## running study (.running): a next instance would wait for this one to give a
+## sign of life
 backup_batches() {
   for project in project_*; do
     aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \
-      --exclude "*.partial" --only-show-errors || true
+      --exclude "*.partial" --exclude "*.running" --only-show-errors || true
   done
 }
 
@@ -94,21 +99,24 @@ IMAGE="ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
 docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; }
 
 ## a real run: first what an earlier instance of this run left, then a copy
-## every 15 minutes while it runs
+## every 5 minutes while it runs
 if [ "$SMOKE" != "1" ]; then
   for project in project_*; do
     aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
     [ -d "$project/batches" ] && echo "continuing from the batches of $project in S3"
   done
-  while true; do sleep 900; backup_batches; done &
+  while true; do sleep 300; backup_batches; done &
 fi
 
-## the run
+## the run. After MAX_HOURS it is told to stop, and its status is 124
+## (--init: without it R would not hear that)
 echo "cores: $(nproc)"
 if [ "$SMOKE" = "1" ]; then
-  docker run --rm -v "$PWD":/project "$IMAGE" Rscript ci/smoke_test.R
+  timeout --kill-after=60 "${MAX_HOURS}h" \
+    docker run --rm --init -v "$PWD":/project "$IMAGE" Rscript ci/smoke_test.R
 else
   # shellcheck disable=SC2086  # STUDIES is a list of words on purpose
-  docker run --rm -v "$PWD":/project "$IMAGE" Rscript run.R $STUDIES
+  timeout --kill-after=60 "${MAX_HOURS}h" \
+    docker run --rm --init -v "$PWD":/project "$IMAGE" Rscript run.R $STUDIES
 fi
 echo "run.R exited with status $?"

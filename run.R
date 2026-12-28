@@ -2,6 +2,7 @@
 ##  What runs now
 ##    Rscript run.R          every study
 ##    Rscript run.R 1b 3b    only these
+##    Rscript run.R estimate how long will it take? Studies can follow: estimate 1b 3b
 ## =====================================================================
 library(SimScheduler) # run_plans(): what a plan and a study are is in ?plans
 
@@ -21,6 +22,10 @@ compile_models()
 
 plans <- Sys.glob("project_1_validation/plan/*.csv")
 only <- commandArgs(TRUE)
+if (isTRUE(only[1] %in% c("full", "estimate", "smoke"))) {
+  mode <- only[1] # instead of the one above
+  only <- only[-1]
+}
 if (length(only) > 0) {
   unknown <- only[!only %in% sub("_.*", "", basename(plans))]
   if (length(unknown) > 0) {
