@@ -1,0 +1,19 @@
+# The settings of one run on AWS, for launch.sh and keep_running.sh. Copy this file to
+# somewhere outside the repository, one per run, and fill it in.
+
+# shellcheck shell=bash disable=SC2034  # they are used by the scripts that read this file
+export AWS_PROFILE=default       # the AWS login on your computer
+REGION=eu-north-1                # where the machine runs; the bucket must be there too
+ROLE=my-instance-role            # an instance profile that may read and write the bucket
+
+BUCKET=my-bucket
+RUN_NAME=smoke-1                 # a folder in the bucket. The same name goes on with that run
+REPOSITORY=https://github.com/dm-k1/flatcor-simulation-studies.git
+CHECKOUT=                        # the commit, in full, so every machine runs the same
+
+SMOKE=1                          # 1: the smoke test. 0: run.R
+STUDIES=""                       # what to give run.R: "" for all, "1a 2a", or "estimate"
+
+MACHINES="m7a.4xlarge c7a.4xlarge"   # tried in this order; a worker per 4 cores
+DISK_GB=40
+MAX_HOURS=2                      # then it saves what there is and stops, finished or not
