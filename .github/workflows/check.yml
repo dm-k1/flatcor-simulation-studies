@@ -11,7 +11,8 @@
 #               2. each project's tests, without fits
 #               3. the smoke test (ci/smoke_test.R): a small run of every study
 #                  with real fits. Not when only text (.md), comments
-#                  (ci/changed_code.R) or editor settings differ from main
+#                  (ci/changed_code.R), the tests of 2 or editor settings
+#                  differ from main
 #   ci-ok       passes only when all of them passed. It is the one check the
 #               "Protect main" ruleset requires before a pull request can merge.
 #
@@ -111,10 +112,11 @@ jobs:
           base=$(git merge-base origin/main HEAD)
           files=$(git diff --name-only "$base" HEAD -- . \
             ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore')
-          # of the R files, only those with changed code
+          # of the R files, only those with changed code, and not the tests:
+          # they have just run, and the smoke test does not use them
           code=$(docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
             Rscript ci/changed_code.R "$base")
-          code=$(printf '%s\n' "$code" | sed -n '/^code/p')
+          code=$(printf '%s\n' "$code" | sed -n '/\/tests\//d; /^code/p')
           printf '%s\n' "$files" "$code"
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -n "$files$code" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"

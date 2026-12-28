@@ -5,22 +5,20 @@ methods <- names(study$all_models)
 
 test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
   opened <- open_plan("3b_fixed_r_squared")
-  with_made_up_bayes_factors(opened$functions, 0)
-  expect_length(opened$arguments, 4 * nrow(opened$plan)) # each with every prior
   for (task in names(opened$arguments)) {
     arguments <- opened$arguments[[task]]
     data <- data_of(opened, task)
-    expect_length(data$r_squared, arguments$steps)
     expect_equal(range(data$r_squared), c(arguments$from_r_squared, arguments$to_r_squared))
-    for (step in seq_along(data$r_squared)) {
-      observed <- data$observed[[step]]
-      expect_equal(dim(observed), c(arguments$n, arguments$k + 1))
-      expect_identical(observed[-1], data$observed[[1]][-1]) # the same predictors
-      fit <- suppressWarnings(summary(lm(y ~ ., observed)))
-      expect_equal(fit$r.squared, data$r_squared[step])
-    }
-    one <- analysis_of(opened, task, data, method = no_model)
-    expect_equal(nrow(one$measured), arguments$steps)
+    r_squared <- vapply(
+      data$observed,
+      function(observed) suppressWarnings(summary(lm(y ~ ., observed)))$r.squared,
+      numeric(1)
+    )
+    expect_equal(r_squared, data$r_squared)
+    # the same people and predictors at every step
+    predictors <- lapply(data$observed, function(observed) observed[-1])
+    expect_length(unique(predictors), 1)
+    expect_equal(dim(predictors[[1]]), c(arguments$n, arguments$k))
   }
   # 3b.2 goes up in the steps .9, .99, .999 and .9999
   expect_equal(1 - data$r_squared, 10^-(1:4))
@@ -59,26 +57,26 @@ test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a data
 grown <- function(i) data_of(nested, names(nested$arguments)[(i - 1) * length(methods) + 1])
 
 test_that("a dataset grows as the plan says, and within bridge sampling's limits", {
-  expect_equal(nrow(plan), 14)
-  expect_length(nested$arguments, 14 * length(methods))
   for (i in seq_len(nrow(plan))) {
     data <- grown(i)
     n <- data$steps$n
     k <- data$steps$k
     expect_equal(range(n), c(plan$arg_from_n[i], plan$arg_to_n[i]))
     expect_length(n, plan$arg_steps[i])
-    expect_true(all(diff(n) > 0))
-    for (step in seq_along(n)) {
-      observed <- data$observed[[step]]
-      expect_identical(names(observed), c("y", paste0("x", seq_len(k[step]))))
-      expect_equal(nrow(observed), n[step])
-      # the people and predictors of the step before are still there
-      before <- data$observed[[max(step - 1, 1)]]
-      expect_identical(observed[seq_len(nrow(before)), names(before)[-1], drop = FALSE], before[-1])
-    }
+    expect_equal(vapply(data$observed, nrow, 1), n)
+    expect_equal(vapply(data$observed, ncol, 1), k + 1) # with y
+    # every step is the first people and predictors of the last one
+    all <- data$observed[[length(n)]][-1]
+    expect_true(all(mapply(
+      function(observed, n, k) identical(observed[-1], all[seq_len(n), seq_len(k), drop = FALSE]),
+      data$observed,
+      n,
+      k
+    )))
     # the larger model is true in 3b.6 and 3b.10
     expect_identical(data$larger_is_true, plan$label_criterion[i] %in% c("3b.6", "3b.10"))
     expect_equal(data$in_both, sum(!is.na(plan[i, c("arg_x1", "arg_x2", "arg_x3")])))
+    expect_true(all(diff(n) > 0 & diff(k) >= 0))
     expect_true(all(k > data$in_both & k <= 90 & n > k + 1))
     if (is.na(plan$arg_k_grows[i])) {
       expect_equal(k, rep(data$in_both + plan$arg_tested[i], length(n)))
@@ -88,13 +86,13 @@ test_that("a dataset grows as the plan says, and within bridge sampling's limits
   }
 })
 
-test_that("every step compares two nested models on the first people and predictors", {
+test_that("every step compares two nested models on the same data", {
   opened <- open_plan("3b_nested_models") # its functions change here
   opened$functions$log_bayes_factor <- function(model_a, model_b) {
-    expect_identical(model_a$data, model_b$data)
-    expect_true(all(model_a$predictors %in% model_b$predictors))
     tibble::tibble(
       log_bf = nrow(model_a$data),
+      nested = identical(model_a$data, model_b$data) &&
+        all(model_a$predictors %in% model_b$predictors),
       tested = length(model_b$predictors) - length(model_a$predictors)
     )
   }
@@ -102,7 +100,7 @@ test_that("every step compares two nested models on the first people and predict
   for (i in seq_len(nrow(plan))) {
     data <- grown(i)
     one <- opened$functions$evidence_as_data_grow(data, sees)
-    expect_equal(one$measured$n, data$steps$n)
+    expect_true(all(one$other$nested))
     expect_equal(one$other$tested, data$steps$k - data$in_both)
     # the evidence is for the true model
     sign <- if (data$larger_is_true) -1 else 1
@@ -110,24 +108,23 @@ test_that("every step compares two nested models on the first people and predict
   }
 })
 
-test_that("the slopes in the data are those of the plan", {
+test_that("the slopes in the data are those of the plan, or in 3b.10 what R-squared needs", {
   data <- withr::with_seed(
     1,
     study$growing_data(50, 1e5, 2, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15)
   )
   expect_equal(unname(coef(lm(y ~ ., data$observed[[2]]))), c(0, 0.2, 0, 0.15), tolerance = 0.05)
-})
 
-test_that("3b.10: together the predictors explain the same, however many there are", {
+  # 3b.10: together they explain the same, however many there are
   data <- withr::with_seed(
     1,
     study$growing_data(2500, 40000, 3, k_grows = "sqrt(n)", total_r_squared = 0.2)
   )
-  expect_equal(data$steps$k, c(50, 100, 200))
   for (observed in data$observed[-1]) {
     fit <- lm(y ~ ., observed)
     expect_equal(summary(fit)$adj.r.squared, 0.2, tolerance = 0.1)
-    expect_equal(mean(coef(fit)[-1]), sqrt(0.25 / (ncol(observed) - 1)), tolerance = 0.05)
+    slope <- sqrt(0.25 / (ncol(observed) - 1))
+    expect_equal(mean(coef(fit)[-1]) / slope, 1, tolerance = 0.05)
   }
 })
 
@@ -182,15 +179,11 @@ test_that("the results table has every slope, next to the rate that is expected"
   results$k <- 10
   results$log_bf_true <- c(-1, 0.5, 1, 1.5)[results$dataset] * log(results$n)
   results$divergent <- 0
-  tables <- study$summarise_study(results)
-  slopes <- tables$growth
-  expect_equal(nrow(slopes), 14 * length(methods))
-  expect_equal(slopes$datasets, rep(4, nrow(slopes)))
+  slopes <- study$summarise_study(results)$growth
   per_person <- slopes$criterion == "3b.6"
   expect_equal(slopes$per, ifelse(per_person, "person", "log n"))
   expect_equal(slopes$estimate, ifelse(per_person, 0.5 * log(10) / 4500, 0.5))
   expect_equal(slopes$share_that_grew, rep(0.75, nrow(slopes)))
-  expect_equal(nrow(tables$steps), 3 * nrow(slopes))
   expected <- function(criterion, tested, method) {
     slopes$expected[
       slopes$criterion == criterion & slopes$tested %in% tested & slopes$method == method

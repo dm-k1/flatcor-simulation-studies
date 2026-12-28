@@ -42,8 +42,9 @@ small_plan <- function(plan) {
     }
   }
   plan <- plan[sort(keep), ]
-  plan$first <- pmin(plan$first, 4)
-  plan$batch <- pmin(plan$batch, 2)
+  # the fewest that have a spread; 1b also needs the kurtosis, which says nothing with two
+  plan$first <- pmin(plan$first, ifelse(plan$target_type == "mcse_of_sd", 3, 2))
+  plan$batch <- 1 # so a task still has more than one batch
   # so wide that the first datasets are nearly always enough
   plan$target <- ifelse(plan$target_type == "count", 1, 10)
   plan
