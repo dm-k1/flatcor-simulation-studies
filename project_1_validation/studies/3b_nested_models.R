@@ -106,7 +106,11 @@ mcse_of_growth <- function(results, target) {
     rate <- expected_rate(results)
     tibble(
       precision = sd(growth) / sqrt(length(growth)),
-      target = if (is.na(rate)) max(target, 0.1 * abs(mean(growth))) else target * rate,
+      target = if (is.na(rate)) {
+        max(target, 0.1 * abs(mean(growth)))
+      } else {
+        target * rate
+      },
       needed = SimScheduler::datasets_needed(precision, target, length(growth))
     )
   }))
@@ -139,13 +143,20 @@ expected_rate <- function(results) {
   row <- results[1, ]
   if (grows_per_person(results)) {
     n <- tail(sort(unique(results$n)), 2)
-    return(log(1 + row$tested * row$tested_slope^2) / 2 - row$tested / 2 * diff(log(n)) / diff(n))
+    better_fit <- log(1 + row$tested * row$tested_slope^2) / 2
+    penalty <- row$tested / 2 * diff(log(n)) / diff(n)
+    return(better_fit - penalty)
   }
   if (is.na(row$tested_slope)) {
     return(NA_real_)
   }
   # the a of R-squared ~ Beta(a, 1), which counts against the model without any predictor
-  shape <- switch(as.character(row$method), flat_r = 1 / 2, flat_r_squared = 1, NA)
+  shape <- switch(
+    as.character(row$method),
+    flat_r = 1 / 2,
+    flat_r_squared = 1,
+    NA
+  )
   if (!is.na(row$x1) || is.na(shape)) {
     row$tested / 2 # NA when their number grows
   } else if (is.na(row$k_grows)) {

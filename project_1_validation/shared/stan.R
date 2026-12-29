@@ -38,7 +38,9 @@ fit_flatcor <- function(
   dir.create(models_folder(), recursive = TRUE, showWarnings = FALSE)
   output <- tempfile("fit-")
   dir.create(output)
-  data_files <- function() list.files(tempdir(), "^standata-.*[.]json$", full.names = TRUE)
+  data_files <- function() {
+    list.files(tempdir(), "^standata-.*[.]json$", full.names = TRUE)
+  }
   earlier <- data_files()
   on.exit(unlink(c(output, setdiff(data_files(), earlier)), recursive = TRUE))
   withr::local_options(
@@ -75,11 +77,24 @@ use_own_tbb <- function() {
   }
   copy <- file.path(getwd(), "cache", "tbb")
   dir.create(copy, recursive = TRUE, showWarnings = FALSE)
-  tbb <- file.path(cmdstanr::cmdstan_path(), "stan", "lib", "stan_math", "lib", "tbb")
-  file.copy(list.files(tbb, "^libtbb.*[.]so[.]2$", full.names = TRUE), copy, overwrite = TRUE)
+  tbb <- file.path(
+    cmdstanr::cmdstan_path(),
+    "stan",
+    "lib",
+    "stan_math",
+    "lib",
+    "tbb"
+  )
+  file.copy(
+    list.files(tbb, "^libtbb.*[.]so[.]2$", full.names = TRUE),
+    copy,
+    overwrite = TRUE
+  )
   before <- Sys.getenv("LD_LIBRARY_PATH")
   if (!startsWith(before, copy)) {
-    Sys.setenv(LD_LIBRARY_PATH = paste(c(copy, before[nzchar(before)]), collapse = ":"))
+    Sys.setenv(
+      LD_LIBRARY_PATH = paste(c(copy, before[nzchar(before)]), collapse = ":")
+    )
   }
 }
 
@@ -98,7 +113,8 @@ draws_with_r_squared <- function(fit) {
   values <- unclass(posterior::as_draws_matrix(draws))
   x <- brms::standata(fit)$X[, -1, drop = FALSE] # without the intercept
   slopes <- values[, paste0("b_", colnames(x)), drop = FALSE]
-  f_squared <- rowSums((slopes %*% covariance_of(x)) * slopes) / values[, "sigma"]^2
+  f_squared <- rowSums((slopes %*% covariance_of(x)) * slopes) /
+    values[, "sigma"]^2
   posterior::bind_draws(
     draws,
     posterior::as_draws_array(array(

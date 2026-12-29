@@ -57,13 +57,29 @@ plan <- rbind(
   grows("3b.4", x1 = 0.5, tested = c(1, 3, 6)),
   grows("3b.5", tested = c(1, 3, 6)),
   # the tested predictor is real
-  grows("3b.6", from_n = 200, steps = 3, x1 = 0.2, x2 = 0, tested = 1, tested_slope = 0.15),
+  grows(
+    "3b.6",
+    from_n = 200,
+    steps = 3,
+    x1 = 0.2,
+    x2 = 0,
+    tested = 1,
+    tested_slope = 0.15
+  ),
   # more predictors as n grows, that do nothing
   grows("3b.8", to_n = 360, k_grows = "n/4"),
   grows("3b.8", to_n = 2000, steps = 6, k_grows = "sqrt(n)"),
   # the same next to three real ones
   grows("3b.9", to_n = 360, x1 = 0.3, x2 = 0.3, x3 = 0.3, k_grows = "n/4"),
-  grows("3b.9", to_n = 2000, steps = 6, x1 = 0.3, x2 = 0.3, x3 = 0.3, k_grows = "sqrt(n)"),
+  grows(
+    "3b.9",
+    to_n = 2000,
+    steps = 6,
+    x1 = 0.3,
+    x2 = 0.3,
+    x3 = 0.3,
+    k_grows = "sqrt(n)"
+  ),
   # more predictors as n grows, that are all real
   all_real(to_n = 360, k_grows = "n/4"),
   all_real(to_n = 2000, steps = 6, k_grows = "sqrt(n)")

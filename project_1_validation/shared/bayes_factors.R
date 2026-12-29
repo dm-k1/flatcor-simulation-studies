@@ -8,7 +8,11 @@ source("project_1_validation/shared/standalone-bayes-factor.R", local = TRUE) # 
 ## The log Bayes factor of model a against model b, with its approximate Monte Carlo SE
 ## (`error`) and the seeds of both fits: one row
 log_bayes_factor <- function(model_a, model_b) {
-  evidence <- if (inherits(model_a, "brmsfit")) marginal_likelihood else against_intercept
+  evidence <- if (inherits(model_a, "brmsfit")) {
+    marginal_likelihood
+  } else {
+    against_intercept
+  }
   a <- evidence(model_a)
   b <- evidence(model_b)
   tibble::tibble(

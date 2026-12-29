@@ -7,7 +7,8 @@
 ## n x k standard normal predictors with the same correlation between every
 ## pair, named x1 ... xk; centred if asked (the model conditions on them)
 correlated_predictors <- function(n, k, correlation, centred = FALSE) {
-  predictors <- matrix(rnorm(n * k), n) %*% chol(correlation_matrix(k, correlation))
+  predictors <- matrix(rnorm(n * k), n) %*%
+    chol(correlation_matrix(k, correlation))
   if (centred) {
     predictors <- sweep(predictors, 2, colMeans(predictors))
   }
@@ -30,14 +31,23 @@ covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 ## (centred), and coefficients from the prior. The intercept and noise SD are 0 and 1, or
 ## drawn from proper_priors(). Without x1 its coefficient is 0, and the others come from
 ## the prior of the model without it.
-data_from_prior <- function(prior, n, k, without_x1 = FALSE, draw_intercept_and_sd = FALSE) {
+data_from_prior <- function(
+  prior,
+  n,
+  k,
+  without_x1 = FALSE,
+  draw_intercept_and_sd = FALSE
+) {
   x <- correlated_predictors(n, k, 0.3, centred = TRUE)
   intercept <- if (draw_intercept_and_sd) rnorm(1, 0, 10) else 0
   noise_sd <- if (draw_intercept_and_sd) rlnorm(1, 0, 1) else 1
 
   covariance <- covariance_of(x)
   in_noise_units <- if (without_x1) {
-    c(0, drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = prior)))
+    c(
+      0,
+      drop(draw_coefficients_from_prior(1, covariance[-1, -1], prior = prior))
+    )
   } else {
     drop(draw_coefficients_from_prior(1, covariance, prior = prior))
   }
@@ -65,4 +75,6 @@ growing_n <- function(from_n, to_n, steps) {
 ## The largest gap that chance explains between the cumulative distribution of `draws`
 ## independent draws and the one they come from, or that of `other_draws` more from it. The KS
 ## test's critical value: the gap stays below it in 99% of cases.
-gap_by_chance <- function(draws, other_draws = Inf) 1.63 * sqrt(1 / draws + 1 / other_draws)
+gap_by_chance <- function(draws, other_draws = Inf) {
+  1.63 * sqrt(1 / draws + 1 / other_draws)
+}

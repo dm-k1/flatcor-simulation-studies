@@ -29,7 +29,11 @@ repeated_bayes_factor <- function(data, prior, runs) {
   # every fit has a seed of its own
   results <- bind_rows(lapply(seq_len(runs), function(run) {
     with <- fit_flatcor(reformulate(colnames(data$x), "y"), observed, prior)
-    without <- fit_flatcor(reformulate(colnames(data$x)[-1], "y"), observed, prior)
+    without <- fit_flatcor(
+      reformulate(colnames(data$x)[-1], "y"),
+      observed,
+      prior
+    )
     tibble(run, log_bayes_factor(with, without))
   }))
   list(
@@ -50,7 +54,11 @@ mcse_of_spread <- function(results, target) {
   tibble(
     precision = mcse_of_pooled_sd(results),
     target,
-    needed = SimScheduler::datasets_needed(precision, target, n_distinct(results$dataset))
+    needed = SimScheduler::datasets_needed(
+      precision,
+      target,
+      n_distinct(results$dataset)
+    )
   )
 }
 
@@ -77,7 +85,8 @@ summarise_study <- function(results) {
 ## The SD of repeated log Bayes factors (pooled over the datasets), and how many
 ## times larger it is than the error bridge sampling reports (root mean square)
 noise <- function(results) {
-  sd_of_log_bf <- sqrt(mean(vapply(split(results$log_bf, results$dataset), var, 1)))
+  per_dataset <- split(results$log_bf, results$dataset)
+  sd_of_log_bf <- sqrt(mean(vapply(per_dataset, var, 1)))
   reported_error <- sqrt(mean(results$error^2))
   tibble(
     datasets = n_distinct(results$dataset),

@@ -5,7 +5,12 @@
 ## =====================================================================
 library(SimScheduler)
 
-priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared")
+priors <- c(
+  "independent_partial_r",
+  "joint_partial_r",
+  "flat_r",
+  "flat_r_squared"
+)
 
 size <- function(n, k) {
   create_plan(

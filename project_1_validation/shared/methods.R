@@ -23,8 +23,12 @@ flatcor_models <- list(
 )
 
 default_models <- list(
-  `JZS default` = function(formula, data, ...) default_model(formula, data, scale = sqrt(2) / 4),
-  `Zellner-Siow` = function(formula, data, ...) default_model(formula, data, scale = 1)
+  `JZS default` = function(formula, data, ...) {
+    default_model(formula, data, scale = sqrt(2) / 4)
+  },
+  `Zellner-Siow` = function(formula, data, ...) {
+    default_model(formula, data, scale = 1)
+  }
 )
 
 all_models <- c(flatcor_models, default_models)

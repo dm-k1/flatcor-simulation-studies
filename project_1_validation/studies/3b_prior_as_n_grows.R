@@ -24,14 +24,19 @@ correlation <- 0.5
 
 ## Every step keeps the people it had
 growing_sample <- function(from_n, to_n, steps, k) {
-  list(x = correlated_predictors(to_n, k, correlation), n = growing_n(from_n, to_n, steps))
+  list(
+    x = correlated_predictors(to_n, k, correlation),
+    n = growing_n(from_n, to_n, steps)
+  )
 }
 
 
 ## ---- The analysis ---------------------------------------------------------------------
 
 gap_to_limit <- function(data, prior) {
-  x1 <- function(covariance) draw_coefficients_from_prior(draws, covariance, prior = prior)[, 1]
+  x1 <- function(covariance) {
+    draw_coefficients_from_prior(draws, covariance, prior = prior)[, 1]
+  }
   population <- correlation_matrix(ncol(data$x), correlation)
   gap <- vapply(
     data$n,

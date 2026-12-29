@@ -29,18 +29,27 @@ set_r_squared <- function(n, k, from_r_squared, to_r_squared, steps) {
   r_squared <- if (steps == 1) {
     from_r_squared
   } else {
-    1 - exp(seq(log(1 - from_r_squared), log(1 - to_r_squared), length.out = steps))
+    from <- log(1 - from_r_squared)
+    to <- log(1 - to_r_squared)
+    1 - exp(seq(from, to, length.out = steps))
   }
   # a fitted part, plus a residual orthogonal to it (at n = k + 1 there is none)
   to_length_1 <- function(v) v / sqrt(sum(v^2))
   x <- correlated_predictors(n, k, 0)
   centred <- sweep(x, 2, colMeans(x))
   fitted <- to_length_1(drop(centred %*% rnorm(k)))
-  residual <- if (n > k + 1) to_length_1(qr.resid(qr(cbind(1, centred)), rnorm(n))) else 0
+  residual <- if (n > k + 1) {
+    to_length_1(qr.resid(qr(cbind(1, centred)), rnorm(n)))
+  } else {
+    0
+  }
   list(
     r_squared = r_squared,
     observed = lapply(r_squared, function(r_squared) {
-      data.frame(y = sqrt(r_squared) * fitted + sqrt(1 - r_squared) * residual, x)
+      data.frame(
+        y = sqrt(r_squared) * fitted + sqrt(1 - r_squared) * residual,
+        x
+      )
     })
   )
 }
@@ -115,6 +124,12 @@ summarise_study <- function(results) {
         .groups = "drop"
       ) |> # no rate is known for independent_partial_r. No distance in MCSE: for the other
       # three every dataset says the same, so the MCSE is only bridge sampling's error
-      mutate(expected = if_else(method == "independent_partial_r", NA, (n - k - 3) / 2))
+      mutate(
+        expected = if_else(
+          method == "independent_partial_r",
+          NA,
+          (n - k - 3) / 2
+        )
+      )
   )
 }

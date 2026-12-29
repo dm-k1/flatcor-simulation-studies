@@ -49,13 +49,23 @@ ranks_in_posterior <- function(data, prior) {
     b_x1 = data$slopes[[1]],
     sigma = data$noise_sd,
     R_squared = data$r_squared,
-    log_likelihood = log_likelihood(data, data$intercept, t(data$slopes), data$noise_sd)
+    log_likelihood = log_likelihood(
+      data,
+      data$intercept,
+      t(data$slopes),
+      data$noise_sd
+    )
   )
   all <- unclass(posterior::as_draws_matrix(draws_with_r_squared(fit)))
   slopes <- all[, paste0("b_", colnames(data$x))]
   all <- cbind(
     all,
-    log_likelihood = log_likelihood(data, all[, "b_Intercept"], slopes, all[, "sigma"])
+    log_likelihood = log_likelihood(
+      data,
+      all[, "b_Intercept"],
+      slopes,
+      all[, "sigma"]
+    )
   )
   posterior <- posterior::as_draws_matrix(all[, names(truth)])
   ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
@@ -63,7 +73,10 @@ ranks_in_posterior <- function(data, prior) {
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
 
   list(
-    measured = tibble(variable = names(truth), scaled_rank = as.vector(ranks) / 99),
+    measured = tibble(
+      variable = names(truth),
+      scaled_rank = as.vector(ranks) / 99
+    ),
     other = tibble(
       seed = attr(fit, "seed"),
       true_value = unname(truth),
@@ -99,7 +112,8 @@ summarise_study <- function(results) {
       quantity = c("mean rank", "SD of the ranks"),
       expected = c(0.5, even_sd),
       estimate = c(mean(scaled_rank), sd(scaled_rank)),
-      mcse = c(sd(scaled_rank), even_sd * sqrt((even_kurtosis - 1) / 4)) / sqrt(datasets)
+      mcse = c(sd(scaled_rank), even_sd * sqrt((even_kurtosis - 1) / 4)) /
+        sqrt(datasets)
     ) |>
     mutate(distance_in_mcse = (estimate - expected) / mcse)
   list(ranks = ranks)
