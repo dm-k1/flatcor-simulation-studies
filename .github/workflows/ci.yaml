@@ -1,4 +1,5 @@
-# The checks, on every pull request and every push to main:
+# The checks, on every pull request, and every push to main or to a branch
+# try/<name>:
 #
 #   code        layout (Air), likely mistakes (lintr), these workflow files
 #               (actionlint), the shell scripts, also those for AWS
@@ -14,9 +15,9 @@
 #                  (ci/changed_code.R), the tests of 2, the AWS scripts (it
 #                  does not use them) or editor settings changed
 #   ci-ok       always reports: the one check that the "Protect main" ruleset
-#               requires before a pull request can merge
+#               requires
 #
-# After a merge nothing runs again when main has exactly the files that passed.
+# On main nothing runs again when it has exactly the files that passed.
 # On the first of the month everything runs, and image.yml tries whether the
 # environment can still be built.
 #
@@ -28,7 +29,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -37,10 +38,10 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request stops the run of the previous one. Other runs, such as those on
-# main, each have a group of their own, so they never stop each other
+# A new push to a pull request or a branch try/... stops the run of the previous one. Other
+# runs, such as those on main, each have a group of their own, so they never stop each other
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/try/') && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -48,16 +49,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read  # did this commit pass on a branch try/...?
       checks: read   # did ci-ok pass on the merged branch?
     outputs:
       passed: ${{ steps.merged.outputs.passed }}
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2   # a merge and its two parents
+          fetch-depth: 0   # to find where a branch left main
       - id: merged
         name: Did these files already pass on the branch?
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -136,8 +138,7 @@ jobs:
           BEFORE: ${{ github.event.before }}   # main before the push
         run: |
           case "$GITHUB_EVENT_NAME" in
-            push) base=$BEFORE ;;
-            pull_request) base=$(git merge-base origin/main HEAD) ;;
+            push | pull_request) base=$(.github/scripts/compare_with.sh) ;;
             *) echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
           files=$(git diff --name-only "$base" HEAD -- . \

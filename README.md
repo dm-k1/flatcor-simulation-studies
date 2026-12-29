@@ -64,7 +64,7 @@ Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without
 Rscript ci/smoke_test.R                          # 40 minutes or more: everything together, with real fits
 ```
 
-GitHub runs these on every pull request, inside the container image, and checks the format, lintr, the
+GitHub runs these on every pull request and `try/` branch, inside the container image, and checks the format, lintr, the
 links between these files, the workflow files and the shell scripts ([`ci.yaml`](.github/workflows/ci.yaml)). The smoke
 test is skipped when only text, comments, tests or the AWS scripts changed, and nothing runs again after
 a merge when `main` has exactly the files that passed. Once a month everything runs, also the links
