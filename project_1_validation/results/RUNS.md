@@ -38,7 +38,8 @@ v2.
 ## Software
 
 The machine ran the container image
-`ghcr.io/dm-k1/flatcor-validation:env-c4893495cf21`, the image of this
+`ghcr.io/dm-k1/flatcor-simulation-studies:env-c4893495cf21` (digest
+`sha256:8ba2984a057c4fcbbd0f233d550b014f7485edfa3b67daff71ab957fadbc4fdd`), the image of this
 commit's environment (`cluster/image_tag.sh`: a fingerprint of
 `cluster/Dockerfile`, `cluster/Dockerfile.dockerignore` and `renv.lock`),
 built by `.github/workflows/image.yml`.

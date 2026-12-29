@@ -19,8 +19,13 @@ running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)) and then test in the
 new image, so use an image only when the check of its commit
 is green.
 
-Older images, among them the one of the v2 run, are under this repository's
-old name: `ghcr.io/dm-k1/flatcor-validation`.
+The images that made the results are there too. Their texts at those tags still name
+them by the package's old name, `flatcor-validation`:
+
+| Results | Image | Digest |
+|---|---|---|
+| tag `v1-results` | `v1-results` | `sha256:d11b706faf85cd57e958c43268cc962ce79b018e7639ef40af25c2091df8363d` |
+| tag `v2-results` | `env-c4893495cf21` | `sha256:8ba2984a057c4fcbbd0f233d550b014f7485edfa3b67daff71ab957fadbc4fdd` |
 
 To run every study in it, from the project folder:
 
