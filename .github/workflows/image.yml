@@ -9,7 +9,8 @@
 # once when that environment's image is there already, as after a merge. The
 # CI workflow waits for it and tests in it (ci.yaml): an image is
 # published before its tests, so a red CI means its image is not to be used.
-# Actions > "Validation image" > Run workflow builds it again in any case.
+# It never builds over an image that is there, also not when started by hand: results
+# name their image, and that name would then belong to another one.
 #
 # On the first of the month it builds everything anew, without publishing: can
 # these versions still be installed?
@@ -49,7 +50,7 @@ jobs:
 
       - name: Is it published already?
         id: published
-        if: github.event_name == 'push'
+        if: github.event_name != 'schedule'
         run: |
           if docker manifest inspect "$IMAGE:${{ steps.env.outputs.tag }}" > /dev/null 2>&1; then
             echo "$IMAGE:${{ steps.env.outputs.tag }} is there already"
