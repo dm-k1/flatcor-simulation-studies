@@ -15,8 +15,11 @@
 #   docker run --rm -v "$PWD":/project flatcor-simulation-studies
 #   docker run --rm -v "$PWD":/project flatcor-simulation-studies Rscript run.R 1a
 
-# R version as recorded in renv.lock
-FROM rocker/r-ver:4.6.2
+# R version as recorded in renv.lock. The tag alone is not enough: Rocker rebuilds its
+# images now and then, with other system libraries. The digest is always the same
+# image. For another R version, change both; the digest is on the tag's page at
+# https://hub.docker.com/r/rocker/r-ver/tags
+FROM rocker/r-ver:4.6.2@sha256:110cf95959f349835d9885b80772332a2bae4512c19afce99828d4a194ebe84c
 
 # System libraries that the R packages compile against or load (networking; ICU
 # for stringi; libuv for fs; libxml2; zlib and pkg-config for data.table), and git
