@@ -1,3 +1,2 @@
 [format]
-line-width = 100
 exclude = ["standalone-*.R"] # a copy from dmk

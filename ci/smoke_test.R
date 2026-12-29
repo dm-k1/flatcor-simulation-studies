@@ -26,7 +26,9 @@ small_plan <- function(plan) {
     plan$arg_to_n <- pmin(plan$arg_to_n, 300)
     plan$arg_steps <- 3
   }
-  texts <- plan[grepl("^(arg|label)_", names(plan)) & vapply(plan, is.character, NA)]
+  texts <- plan[
+    grepl("^(arg|label)_", names(plan)) & vapply(plan, is.character, NA)
+  ]
   k <- predictors(plan)
   texts$predictors <- c("one", "two", "more")[pmin(k, 3)]
   covers <- vapply(
@@ -84,7 +86,11 @@ copy_with_small_plans <- function(folder) {
   code <- system2("git", c("ls-files", "run.R", "project_*"), stdout = TRUE)
   code <- code[!grepl("/results/", code)]
   for (file in code) {
-    dir.create(dirname(file.path(folder, file)), recursive = TRUE, showWarnings = FALSE)
+    dir.create(
+      dirname(file.path(folder, file)),
+      recursive = TRUE,
+      showWarnings = FALSE
+    )
     file.copy(file, file.path(folder, file))
   }
   # models that are compiled already; their dates say that they are up to date
@@ -116,13 +122,21 @@ run <- function() {
 }
 
 saved_batches <- function() {
-  files <- Sys.glob(c("project_*/batches/*/*/batches.rds", "project_*/batches/*/*/*/batches.rds"))
+  files <- Sys.glob(c(
+    "project_*/batches/*/*/batches.rds",
+    "project_*/batches/*/*/*/batches.rds"
+  ))
   stats::setNames(file.mtime(files), files)
 }
 
 check_study <- function(plan_file) {
   study <- tools::file_path_sans_ext(basename(plan_file))
-  results <- file.path(dirname(dirname(plan_file)), "results", "per_dataset", paste0(study, ".csv"))
+  results <- file.path(
+    dirname(dirname(plan_file)),
+    "results",
+    "per_dataset",
+    paste0(study, ".csv")
+  )
   if (!file.exists(results)) {
     stop(study, " is not finished")
   }
@@ -148,7 +162,14 @@ check_study <- function(plan_file) {
       toString(different)
     )
   }
-  message(study, ": ", length(tables), " results tables; dataset ", dataset, " the same again")
+  message(
+    study,
+    ": ",
+    length(tables),
+    " results tables; dataset ",
+    dataset,
+    " the same again"
+  )
 }
 
 ## In a real run another dataset takes the place of a failed one. Here none may fail
@@ -170,7 +191,9 @@ check_failed <- function() {
 ## independent partial correlations: its answer differs per dataset
 check_known_bayes_factors <- function() {
   results <- read_results("3b_fixed_r_squared")
-  known <- results[results$criterion == "3b.1" & results$method != "independent_partial_r", ]
+  known <- results[
+    results$criterion == "3b.1" & results$method != "independent_partial_r",
+  ]
   largest <- max(abs(known$log_bf))
   if (nrow(known) == 0 || !isTRUE(largest < 0.1)) {
     stop(
@@ -179,7 +202,13 @@ check_known_bayes_factors <- function() {
       " away from it"
     )
   }
-  message("3b.1: ", nrow(known), " log Bayes factors, at most ", signif(largest, 2), " from 0")
+  message(
+    "3b.1: ",
+    nrow(known),
+    " log Bayes factors, at most ",
+    signif(largest, 2),
+    " from 0"
+  )
 }
 
 ## 2b: with 10,000 people the standard error is 0.01, so 0.05 is far too much for chance
@@ -194,7 +223,13 @@ check_known_slopes <- function() {
       " away from the truth"
     )
   }
-  message("2b: ", nrow(known), " known slopes, at most ", signif(largest, 2), " away")
+  message(
+    "2b: ",
+    nrow(known),
+    " known slopes, at most ",
+    signif(largest, 2),
+    " away"
+  )
 }
 
 copy_with_small_plans("cache/smoke")

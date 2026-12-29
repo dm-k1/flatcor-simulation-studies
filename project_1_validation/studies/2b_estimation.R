@@ -71,7 +71,8 @@ estimated_slopes <- function(data, method) {
 ## The posterior of every slope. A model of BayesFactor has no draws yet
 slopes_of <- function(model, slopes) {
   if (inherits(model, "brmsfit")) {
-    posterior <- unclass(posterior::as_draws_matrix(model))[, paste0("b_", slopes)]
+    all_draws <- unclass(posterior::as_draws_matrix(model))
+    posterior <- all_draws[, paste0("b_", slopes)]
     seed <- attr(model, "seed")
     divergent <- divergent_transitions(model)
   } else {
@@ -115,7 +116,11 @@ mcse_of_score <- function(results, target) {
     method = score$method,
     precision = score$mcse,
     target,
-    needed = SimScheduler::datasets_needed(precision, target, n_distinct(results$dataset))
+    needed = SimScheduler::datasets_needed(
+      precision,
+      target,
+      n_distinct(results$dataset)
+    )
   )
 }
 
@@ -185,7 +190,12 @@ summarise_study <- function(results) {
         .id = "quantity"
       ) |>
         left_join(
-          summarise(x1, datasets = n(), divergent = sum(divergent), .by = method),
+          summarise(
+            x1,
+            datasets = n(),
+            divergent = sum(divergent),
+            .by = method
+          ),
           by = "method"
         )
     }) |>

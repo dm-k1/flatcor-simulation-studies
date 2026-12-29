@@ -27,17 +27,32 @@ source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 data_in_three_versions <- function(n, x1, x2, x3, correlation) {
   x <- correlated_predictors(n, 3, correlation)
   original <- data.frame(y = drop(x %*% c(x1, x2, x3)) + rnorm(n), x)
-  list(original = original, rescaled = rescaled(original), recoded = recoded(original))
+  list(
+    original = original,
+    rescaled = rescaled(original),
+    recoded = recoded(original)
+  )
 }
 
 ## Other units: x1 -> 100 x1 + 7, x2 -> -0.01 x2, x3 -> x3 - 50, y -> 1000 y - 3
 rescaled <- function(data) {
-  mutate(data, x1 = 100 * x1 + 7, x2 = -0.01 * x2, x3 = x3 - 50, y = 1000 * y - 3)
+  mutate(
+    data,
+    x1 = 100 * x1 + 7,
+    x2 = -0.01 * x2,
+    x3 = x3 - 50,
+    y = 1000 * y - 3
+  )
 }
 
 ## Other coding of the same model space: x1, x2 -> x1 + x2, x1 - x2
 recoded <- function(data) {
-  data.frame(y = data$y, x1 = data$x1 + data$x2, x2 = data$x1 - data$x2, x3 = data$x3)
+  data.frame(
+    y = data$y,
+    x1 = data$x1 + data$x2,
+    x2 = data$x1 - data$x2,
+    x3 = data$x3
+  )
 }
 
 
@@ -49,7 +64,9 @@ bayes_factors_of_versions <- function(data, method) {
   results <- bind_rows(lapply(names(data), function(version) {
     model <- function(formula) method(formula, data[[version]])
     full <- model(y ~ x1 + x2 + x3)
-    bayes_factors <- list(`all predictors` = log_bayes_factor(full, model(y ~ 1)))
+    bayes_factors <- list(
+      `all predictors` = log_bayes_factor(full, model(y ~ 1))
+    )
     if (version != "recoded") {
       bayes_factors$x1 <- log_bayes_factor(full, model(y ~ x2 + x3))
     }
@@ -70,7 +87,11 @@ mcse_of_sd <- function(results, target) {
     summarise(
       precision = relative_mcse(change),
       target = !!target,
-      needed = SimScheduler::datasets_needed(precision, target, datasets_now = n()),
+      needed = SimScheduler::datasets_needed(
+        precision,
+        target,
+        datasets_now = n()
+      ),
       .groups = "drop"
     )
 }

@@ -5,7 +5,9 @@
 testthat::local_edition(3, .env = testthat::teardown_env())
 
 root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
-open_plan <- function(name) withr::with_dir(root, SimScheduler::read_study(name))
+open_plan <- function(name) {
+  withr::with_dir(root, SimScheduler::read_study(name))
+}
 
 ## One dataset of a task: the data, and what the analysis returns
 data_of <- function(opened, task) {
@@ -17,7 +19,10 @@ analysis_of <- function(opened, task, data, method = NULL) {
   arguments <- opened$arguments[[task]]
   arguments$method <- method
   analyse <- opened$functions[[opened$plan$analyse[1]]]
-  do.call(analyse, c(list(data), arguments[names(arguments) %in% names(formals(analyse))]))
+  do.call(
+    analyse,
+    c(list(data), arguments[names(arguments) %in% names(formals(analyse))])
+  )
 }
 
 ## No fits: no model, and a Bayes factor that is always the same

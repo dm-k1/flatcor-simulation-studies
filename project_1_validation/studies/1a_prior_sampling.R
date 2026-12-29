@@ -29,7 +29,8 @@ recipe_size <- 200000 # draws
 ## Only the predictors' covariance matters, because the prior depends on it: it is exactly
 ## the same in every run. The model ignores the outcome.
 exact_predictors <- function(n, k, correlation) {
-  uncorrelated <- qr.Q(qr(correlated_predictors(n, k, 0, centred = TRUE))) * sqrt(n)
+  uncorrelated <- qr.Q(qr(correlated_predictors(n, k, 0, centred = TRUE))) *
+    sqrt(n)
   x <- uncorrelated %*% chol(correlation_matrix(k, correlation))
   colnames(x) <- paste0("x", seq_len(k))
   data.frame(y = rnorm(n), x)
@@ -56,10 +57,16 @@ prior_draws <- function(data, method) {
     slopes <- all[, paste0("b_", colnames(x))] / all[, "sigma"]
     values <- cbind(values, partial_correlations(slopes, covariance_of(x)))
   }
-  draws <- lapply(colnames(values), function(variable) matrix(values[, variable], ncol = 4))
+  draws <- lapply(colnames(values), function(variable) {
+    matrix(values[, variable], ncol = 4)
+  })
   list(
     measured = tibble(
-      quantity = if_else(colnames(values) == "R_squared", "R_squared", "partial_correlations"),
+      quantity = if_else(
+        colnames(values) == "R_squared",
+        "R_squared",
+        "partial_correlations"
+      ),
       variable = colnames(values),
       draws
     ),
@@ -94,17 +101,25 @@ chance_gap <- function(results, target) {
         draws_expected(expected_distribution(method[1], quantity[1], k[1]))
       ),
       target = !!target,
-      needed = SimScheduler::datasets_needed(precision, target, datasets_now = n()),
+      needed = SimScheduler::datasets_needed(
+        precision,
+        target,
+        datasets_now = n()
+      ),
       .groups = "drop"
     )
 }
 
 ## Stan's draws are related to each other, and how much that matters differs along the
 ## curve. This is the smallest number of effective draws at its three quartiles.
-effective_draws <- function(x) min(posterior::ess_quantile(x, probs = c(0.25, 0.5, 0.75)))
+effective_draws <- function(x) {
+  min(posterior::ess_quantile(x, probs = c(0.25, 0.5, 0.75)))
+}
 
 ## An exact distribution has no chance of its own; the recipe has a limited number of draws
-draws_expected <- function(check) if (check$distribution == "recipe") recipe_size else Inf
+draws_expected <- function(check) {
+  if (check$distribution == "recipe") recipe_size else Inf
+}
 
 
 ## ---- The results tables ----------------------------------------------------------------
@@ -115,7 +130,10 @@ summarise_study <- function(results) {
     group_by(k, n, correlation, method, quantity, variable) |>
     group_modify(function(results, group) {
       x <- do.call(cbind, results$draws)
-      check <- bind_cols(group, expected_distribution(group$method, group$quantity, group$k))
+      check <- bind_cols(
+        group,
+        expected_distribution(group$method, group$quantity, group$k)
+      )
       tibble(
         distribution = check$distribution,
         beta_a = check$beta_a,
@@ -150,7 +168,10 @@ expected_distribution <- function(method, quantity, k) {
   } else {
     "share_of_beta"
   }
-  tibble(distribution, beta_a = if (distribution %in% c("beta", "share_of_beta")) a else NA)
+  tibble(
+    distribution,
+    beta_a = if (distribution %in% c("beta", "share_of_beta")) a else NA
+  )
 }
 
 ## The largest gap between the cumulative distribution of the draws and the one they
@@ -189,6 +210,10 @@ share_of_beta <- function(a, k) {
 ## its prior is drawn in another way, in R without Stan
 recipe_of <- function(check) {
   covariance <- correlation_matrix(check$k, check$correlation)
-  slopes <- draw_coefficients_from_prior(recipe_size, covariance, prior = check$method)
+  slopes <- draw_coefficients_from_prior(
+    recipe_size,
+    covariance,
+    prior = check$method
+  )
   as.vector(attr(slopes, "R_squared"))
 }

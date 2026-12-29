@@ -33,7 +33,11 @@ half_without_x1 <- function(prior, n, k, dataset) {
 probability_without_x1 <- function(data, prior) {
   observed <- data.frame(y = data$y, data$x)
   with <- fit_flatcor(reformulate(colnames(data$x), "y"), observed, prior)
-  without <- fit_flatcor(reformulate(colnames(data$x)[-1], "y"), observed, prior)
+  without <- fit_flatcor(
+    reformulate(colnames(data$x)[-1], "y"),
+    observed,
+    prior
+  )
   result <- log_bayes_factor(with, without)
   list(
     measured = tibble(probability_without_x1 = plogis(-result$log_bf)),
@@ -65,7 +69,11 @@ summarise_study <- function(results) {
 calibration <- function(results) {
   probability <- results$probability_without_x1
   # extreme Bayes factors give fitted probabilities of 0 or 1: harmless
-  line <- suppressWarnings(glm(without_x1 ~ I(-log_bf), family = binomial, data = results))
+  line <- suppressWarnings(glm(
+    without_x1 ~ I(-log_bf),
+    family = binomial,
+    data = results
+  ))
   slope <- summary(line)$coefficients[2, ]
   tibble(
     datasets = nrow(results),

@@ -9,7 +9,12 @@ source("ci/standalone-dmk-script-problems.R")
 
 files <- c(
   "run.R",
-  list.files(c("project_1_validation", "ci"), "[.]R$", recursive = TRUE, full.names = TRUE)
+  list.files(
+    c("project_1_validation", "ci"),
+    "[.]R$",
+    recursive = TRUE,
+    full.names = TRUE
+  )
 )
 # testthat attaches itself, so no file says library(testthat)
 missing <- missing_functions(files, packages = "testthat")
@@ -25,4 +30,8 @@ if (nrow(problems) > 0) {
 if (nrow(missing) + nrow(problems) > 0) {
   quit(status = 1)
 }
-cat("No missing functions, wrong order or wrong arguments in", length(files), "files.\n")
+cat(
+  "No missing functions, wrong order or wrong arguments in",
+  length(files),
+  "files.\n"
+)

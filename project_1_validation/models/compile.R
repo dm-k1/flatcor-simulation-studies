@@ -44,18 +44,34 @@ stan_code_now <- function() {
       empty = TRUE
     )))
   }
-  priors <- c("independent_partial_r", "joint_partial_r", "flat_r", "flat_r_squared")
+  priors <- c(
+    "independent_partial_r",
+    "joint_partial_r",
+    "flat_r",
+    "flat_r_squared"
+  )
   names(priors) <- priors
-  flat <- lapply(priors, function(prior) code(y ~ x1, prior, flatcor::reference_priors()))
-  proper <- lapply(priors, function(prior) code(y ~ x1, prior, model_tools()$proper_priors()))
+  flat <- lapply(priors, function(prior) {
+    code(y ~ x1, prior, flatcor::reference_priors())
+  })
+  proper <- lapply(priors, function(prior) {
+    code(y ~ x1, prior, model_tools()$proper_priors())
+  })
   names(proper) <- paste0(priors, "-proper")
-  c(list(intercept_only = code(y ~ 1, "flat_r", flatcor::reference_priors())), flat, proper)
+  c(
+    list(intercept_only = code(y ~ 1, "flat_r", flatcor::reference_priors())),
+    flat,
+    proper
+  )
 }
 
 write_stan_files <- function() {
   code <- stan_code_now()
   for (name in names(code)) {
-    cat(code[[name]], file = file.path("project_1_validation", "models", paste0(name, ".stan")))
+    cat(
+      code[[name]],
+      file = file.path("project_1_validation", "models", paste0(name, ".stan"))
+    )
   }
 }
 
