@@ -133,11 +133,11 @@ jobs:
           fi
       - name: Smoke test
         if: steps.smoke.outputs.run == 'true'
-        # 5 cores pretended, so 4 workers, one for each core of the machine.
-        # Clashes between workers only show when there are several
+        # the machine has 4 cores, so 3 workers: clashes between workers only
+        # show when there are several
         run: |
-          docker run --rm -v "$PWD":/project -e R_PARALLELLY_AVAILABLECORES_SYSTEM=5 \
-            "$IMAGE:$(cluster/image_tag.sh)" Rscript ci/smoke_test.R
+          docker run --rm -v "$PWD":/project "$IMAGE:$(cluster/image_tag.sh)" \
+            Rscript ci/smoke_test.R
       - name: Keep the smoke test's results
         # to look at, also when it failed
         if: always()

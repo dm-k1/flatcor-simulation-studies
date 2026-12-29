@@ -60,7 +60,7 @@ private repository.
 ```bash
 Rscript ci/static_check.R                        # seconds: missing functions, wrong order, wrong arguments
 Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without fits
-Rscript ci/smoke_test.R                          # about an hour: everything together, with real fits
+Rscript ci/smoke_test.R                          # 40 minutes or more: everything together, with real fits
 ```
 
 GitHub runs these on every push, inside the container image, and checks the format, lintr, the links,
