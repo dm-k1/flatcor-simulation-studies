@@ -1,0 +1,28 @@
+# Every link in the README and the docs, also to other websites, every month. Not one of
+# the checks before a merge: another website that is down says nothing about this code.
+name: Links
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # 403: publishers (such as Wiley) refuse automated requests to links
+      # that work in a browser; temporary errors are retried. A file on
+      # GitHub is checked as its raw file: GitHub's rendered page of a long
+      # document (appendix A) can answer 503 to automated requests.
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress --accept '200..=299,403' --max-retries 3
+            --remap 'https://github.com/([^/]+)/([^/]+)/blob/(.*) https://raw.githubusercontent.com/$1/$2/$3'
+            README.md 'project_*/**/*.md' cluster/README.md
+          fail: true

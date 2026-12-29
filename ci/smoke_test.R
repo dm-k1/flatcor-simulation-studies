@@ -6,7 +6,9 @@
 ##  run.R as a real run does. Every kind of data and every method is in it, with a
 ##  few datasets each, so it shows that everything works, not what the results
 ##  are. Then it checks that
-##    - every study is done and makes its results tables
+##    - every study is done and makes its results tables, and no fit failed
+##    - the numbers are right where the answer is known: a Bayes factor of 1 in 3b.1, and the
+##      slopes of one large dataset in 2b
 ##    - a second run finds nothing to do
 ##    - one dataset per study gives the same numbers when it is run again: the last of the
 ##      first batch, so the datasets before it changed nothing
@@ -52,6 +54,17 @@ small_plan <- function(plan) {
   plan
 }
 
+## One more task for 2b: a dataset so large that every method must find its slopes
+with_large_dataset <- function(plan) {
+  large <- plan[1, ]
+  large$arg_n <- 10000
+  large$target_type <- "count"
+  large$target <- 1
+  large$first <- NA
+  large$batch <- 1
+  rbind(plan, large)
+}
+
 ## `arg_k`, or in 3b's nested models the slopes that are there and the tested ones
 predictors <- function(plan) {
   if ("arg_k" %in% names(plan)) {
@@ -87,7 +100,11 @@ copy_with_small_plans <- function(folder) {
   for (file in Sys.glob(file.path(folder, "project_*", "plan", "*.csv"))) {
     plan <- utils::read.csv(file, na.strings = "", check.names = FALSE)
     plan[setdiff(c("first", "measured_together"), names(plan))] <- NA
-    write_plan(small_plan(plan), file)
+    plan <- small_plan(plan)
+    if (basename(file) == "2b_estimation.csv") {
+      plan <- with_large_dataset(plan)
+    }
+    write_plan(plan, file)
   }
 }
 
@@ -134,9 +151,56 @@ check_study <- function(plan_file) {
   message(study, ": ", length(tables), " results tables; dataset ", dataset, " the same again")
 }
 
+## In a real run another dataset takes the place of a failed one. Here none may fail
+check_failed <- function() {
+  files <- Sys.glob("project_*/progress/*.csv")
+  if (length(files) != length(Sys.glob("project_*/plan/*.csv"))) {
+    stop("Not every study has its progress in project_*/progress/")
+  }
+  for (file in files) {
+    progress <- utils::read.csv(file)
+    failed <- progress$task[progress$failed > 0]
+    if (length(failed) > 0) {
+      stop("Datasets failed in ", file, ": ", toString(unique(failed)))
+    }
+  }
+}
+
+## 3b.1: with n = k + 1 the data say nothing, so the log Bayes factor is exactly 0. Not with
+## independent partial correlations: its answer differs per dataset
+check_known_bayes_factors <- function() {
+  results <- read_results("3b_fixed_r_squared")
+  known <- results[results$criterion == "3b.1" & results$method != "independent_partial_r", ]
+  largest <- max(abs(known$log_bf))
+  if (nrow(known) == 0 || !isTRUE(largest < 0.1)) {
+    stop(
+      "3b.1: no results, or a log Bayes factor that must be 0 is ",
+      signif(largest, 3),
+      " away from it"
+    )
+  }
+  message("3b.1: ", nrow(known), " log Bayes factors, at most ", signif(largest, 2), " from 0")
+}
+
+## 2b: with 10,000 people the standard error is 0.01, so 0.05 is far too much for chance
+check_known_slopes <- function() {
+  results <- read_results("2b_estimation")
+  known <- results[results$n == 10000, ]
+  largest <- max(abs(known$estimate - known$truth))
+  if (nrow(known) == 0 || !isTRUE(largest < 0.05)) {
+    stop(
+      "2b: no results, or with 10,000 people a slope is ",
+      signif(largest, 3),
+      " away from the truth"
+    )
+  }
+  message("2b: ", nrow(known), " known slopes, at most ", signif(largest, 2), " away")
+}
+
 copy_with_small_plans("cache/smoke")
 setwd("cache/smoke")
 run()
+check_failed()
 before <- saved_batches()
 run()
 if (!identical(before, saved_batches())) {
@@ -145,4 +209,6 @@ if (!identical(before, saved_batches())) {
 for (plan_file in Sys.glob("project_*/plan/*.csv")) {
   check_study(plan_file)
 }
+check_known_bayes_factors()
+check_known_slopes()
 message("Smoke test passed")

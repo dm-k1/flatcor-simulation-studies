@@ -52,7 +52,8 @@ Rscript run.R 1b 3b       # only these
 
 A finished study gets its final table, `project_*/results/per_dataset/<study>.csv`, with a row per
 result. The results tables made from it are saved in `project_*/results/tables/<study>/`, and
-`summarise_plan()` makes them again. How to use both: `?run_one` and `?read_results` in SimScheduler. The figures are in a separate
+`summarise_plan()` makes them again. `project_*/results/versions/<study>.txt` says which versions of R and the packages
+it was made with. How to use both: `?run_one` and `?read_results` in SimScheduler. The figures are in a separate
 private repository.
 
 ## Checks
@@ -60,14 +61,16 @@ private repository.
 ```bash
 Rscript ci/static_check.R                        # seconds: missing functions, wrong order, wrong arguments
 Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without fits
-Rscript ci/smoke_test.R                          # about an hour: everything together, with real fits
+Rscript ci/smoke_test.R                          # 40 minutes or more: everything together, with real fits
 ```
 
-GitHub runs these on every push, inside the container image, and checks the format, lintr, the links,
-the workflow files and the shell scripts ([`check.yml`](.github/workflows/check.yml)). The smoke test is skipped when
-only text, comments, tests or the AWS scripts differ from `main`. The code is formatted with
-[Air](https://posit-dev.github.io/air/): `air format .`, or on saving in VS Code. A push that changes the Dockerfile or `renv.lock` builds a new
-image first ([`image.yml`](.github/workflows/image.yml)).
+GitHub runs these on every pull request, inside the container image, and checks the format, lintr, the
+links between these files, the workflow files and the shell scripts ([`ci.yaml`](.github/workflows/ci.yaml)). The smoke
+test is skipped when only text, comments, tests or the AWS scripts changed, and nothing runs again after
+a merge when `main` has exactly the files that passed. Once a month everything runs, also the links
+to other websites, and the image is built anew to see that these versions still install. The code is formatted with
+[Air](https://posit-dev.github.io/air/): `air format .`, or on saving in VS Code. A push that changes the
+Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workflows/image.yml)).
 
 ## What's where
 
