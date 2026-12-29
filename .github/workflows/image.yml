@@ -7,9 +7,12 @@
 #
 # It runs when the environment changes (the Dockerfile, renv.lock), and stops at
 # once when that environment's image is there already, as after a merge. The
-# Check workflow waits for it and tests in it (check.yml): an image is
-# published before its tests, so a red Check means its image is not to be used.
+# CI workflow waits for it and tests in it (ci.yaml): an image is
+# published before its tests, so a red CI means its image is not to be used.
 # Actions > "Validation image" > Run workflow builds it again in any case.
+#
+# On the first of the month it builds everything anew, without publishing: can
+# these versions still be installed?
 name: Validation image
 
 on:
@@ -22,6 +25,8 @@ on:
       - cluster/image_tag.sh
       - .github/workflows/image.yml
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"
 
 permissions:
   contents: read
@@ -62,7 +67,7 @@ jobs:
             type=raw,value=${{ steps.env.outputs.tag }}
 
       - uses: docker/login-action@v3
-        if: steps.published.outputs.there != 'true'
+        if: steps.published.outputs.there != 'true' && github.event_name != 'schedule'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -74,8 +79,9 @@ jobs:
         with:
           context: .
           file: cluster/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'schedule' }}
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name != 'schedule' && 'type=gha,mode=max' || '' }}

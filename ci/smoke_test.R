@@ -153,7 +153,11 @@ check_study <- function(plan_file) {
 
 ## In a real run another dataset takes the place of a failed one. Here none may fail
 check_failed <- function() {
-  for (file in Sys.glob("project_*/progress/*.csv")) {
+  files <- Sys.glob("project_*/progress/*.csv")
+  if (length(files) != length(Sys.glob("project_*/plan/*.csv"))) {
+    stop("Not every study has its progress in project_*/progress/")
+  }
+  for (file in files) {
     progress <- utils::read.csv(file)
     failed <- progress$task[progress$failed > 0]
     if (length(failed) > 0) {

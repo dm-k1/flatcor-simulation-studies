@@ -14,7 +14,7 @@ builds it whenever the environment changes and publishes it as
 hash of the three files the image is built from (the Dockerfile, its ignore
 file and `renv.lock`); [`image_tag.sh`](image_tag.sh) prints it for the
 checkout you are in, so every commit finds the image of its own environment,
-whatever the branch. The checks (`check.yml`) wait for an image build still
+whatever the branch. The checks (`ci.yaml`) wait for an image build still
 running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)) and then test in the
 new image, so use an image only when the check of its commit
 is green.

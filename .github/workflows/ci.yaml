@@ -1,0 +1,185 @@
+# The checks, on every pull request and every push to main:
+#
+#   code        layout (Air), likely mistakes (lintr), these workflow files
+#               (actionlint), the shell scripts, also those for AWS
+#               (ShellCheck), and the links between our own files (lychee).
+#               Links to other websites: links.yaml, every month
+#   test        inside the published image, so with exactly the packages and
+#               CmdStan of a real run:
+#               1. missing functions, wrong order and wrong arguments
+#                  (ci/static_check.R)
+#               2. each project's tests, without fits
+#               3. the smoke test (ci/smoke_test.R): a small run of every study
+#                  with real fits. Not when only text (.md), comments
+#                  (ci/changed_code.R), the tests of 2, the AWS scripts (it
+#                  does not use them) or editor settings changed
+#   ci-ok       always reports: the one check that the "Protect main" ruleset
+#               requires before a pull request can merge
+#
+# After a merge nothing runs again when main has exactly the files that passed.
+# On the first of the month everything runs, and image.yml tries whether the
+# environment can still be built.
+#
+# To run everything in any case, as before a real run: Actions > CI > Run
+# workflow, on the branch.
+#
+# On a public repository the runners are free.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the previous one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read   # did ci-ok pass on the merged branch?
+    outputs:
+      passed: ${{ steps.merged.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2   # a merge and its two parents
+      - id: merged
+        name: Did these files already pass on the branch?
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: echo "passed=$(.github/scripts/passed_before_merge.sh "$BEFORE")" >> "$GITHUB_OUTPUT"
+
+  code:
+    needs: changes
+    if: needs.changes.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: posit-dev/setup-air@v1
+      - name: Layout
+        run: air format . --check
+      - name: Workflow files
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+      - name: Shell scripts
+        # -x: also read the settings file that the AWS scripts load
+        run: git ls-files -z '*.sh' cluster/aws/settings.example | xargs -0 shellcheck -x
+      - name: Links between our own files
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --no-progress README.md 'project_*/**/*.md' cluster/README.md
+          fail: true
+      - uses: r-lib/actions/setup-r@v2
+        timeout-minutes: 10   # a stalled download, normally 1 minute
+        with:
+          use-public-rspm: true
+      - name: Install lintr
+        timeout-minutes: 10
+        run: Rscript -e 'install.packages("lintr")'
+      - name: Lint
+        run: |
+          lints <- lintr::lint_dir(".")
+          print(lints)
+          if (length(lints) > 0) quit(status = 1)
+        shell: Rscript {0}
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330   # it can wait for an image build, up to 300 minutes
+    permissions:
+      contents: read
+      actions: read   # is the image being built?
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # to compare with main
+      - name: The image of this checkout
+        run: |
+          echo "IMAGE=ghcr.io/$GITHUB_REPOSITORY_OWNER/flatcor-simulation-studies:$(cluster/image_tag.sh)" >> "$GITHUB_ENV"
+      # when this branch changed the environment, test in the new image
+      - name: Wait for the image, if it is still being built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ci/wait_for_image.sh "$IMAGE" "$BRANCH" "$COMMIT"
+      - name: Download the image
+        timeout-minutes: 15   # a stalled download, normally 1 minute
+        run: docker pull --quiet "$IMAGE"
+      - name: Missing functions, wrong order and wrong arguments
+        run: docker run --rm -v "$PWD":/project "$IMAGE" Rscript ci/static_check.R
+      - name: Tests of each project
+        run: |
+          for tests in project_*/tests/run_tests.R; do
+            docker run --rm -v "$PWD":/project "$IMAGE" Rscript "$tests"
+          done
+      - name: Does the smoke test need to run?
+        id: smoke
+        env:
+          BEFORE: ${{ github.event.before }}   # main before the push
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push) base=$BEFORE ;;
+            pull_request) base=$(git merge-base origin/main HEAD) ;;
+            *) echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          files=$(git diff --name-only "$base" HEAD -- . \
+            ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore' \
+            ':!cluster/aws')
+          # of the R files, only those with changed code, and not the tests:
+          # they have just run, and the smoke test does not use them
+          code=$(docker run --rm -v "$PWD":/project "$IMAGE" \
+            Rscript ci/changed_code.R "$base")
+          code=$(printf '%s\n' "$code" | sed -n '/\/tests\//d; /^code/p')
+          printf '%s\n' "$files" "$code"
+          if [ -n "$files$code" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Smoke test
+        if: steps.smoke.outputs.run == 'true'
+        timeout-minutes: 120   # normally 40
+        # the machine has 4 cores, so 3 workers: clashes between workers only
+        # show when there are several
+        run: |
+          docker run --rm -v "$PWD":/project "$IMAGE" \
+            Rscript ci/smoke_test.R
+      - name: Keep the smoke test's results
+        # to look at, also when it failed
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-results
+          path: |
+            cache/smoke/project_*/results/
+            cache/smoke/project_*/progress/
+            cache/smoke/cache/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ci-ok:
+    needs: [changes, code, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every needed check passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A check failed or was cancelled: see the jobs above"
+          exit 1
+      - run: echo "All needed checks passed (skipped ones were not needed)"

@@ -63,11 +63,13 @@ Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without
 Rscript ci/smoke_test.R                          # 40 minutes or more: everything together, with real fits
 ```
 
-GitHub runs these on every push, inside the container image, and checks the format, lintr, the links,
-the workflow files and the shell scripts ([`check.yml`](.github/workflows/check.yml)). The smoke test is skipped when
-only text, comments, tests or the AWS scripts differ from `main`. The code is formatted with
-[Air](https://posit-dev.github.io/air/): `air format .`, or on saving in VS Code. A push that changes the Dockerfile or `renv.lock` builds a new
-image first ([`image.yml`](.github/workflows/image.yml)).
+GitHub runs these on every pull request, inside the container image, and checks the format, lintr, the
+links, the workflow files and the shell scripts ([`check.yml`](.github/workflows/check.yml)). The smoke
+test is skipped when only text, comments, tests or the AWS scripts changed, and nothing runs again after
+a merge when `main` has exactly the files that passed. Once a month everything runs, and the image is
+built anew to see that these versions still install. The code is formatted with
+[Air](https://posit-dev.github.io/air/): `air format .`, or on saving in VS Code. A push that changes the
+Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workflows/image.yml)).
 
 ## What's where
 
