@@ -114,11 +114,12 @@ stop_with_status() {
 
 ## The first row is ours, and the dashboard gets the others: they are the
 ## scrolling region, and with origin mode (?6h) its "top of the screen" is the
-## top of that region. 7 and 8 keep where the dashboard was writing
+## top of that region. 7 and 8 keep where the dashboard was writing, but not
+## every terminal keeps the origin mode with it (that of VS Code does not)
 write_first_row() { # <text>
   local rows columns
   read -r rows columns < <(stty size < /dev/tty)
-  printf '\0337\033[?6l\033[2;%dr\033[1;1H\033[K%s\0338' \
+  printf '\0337\033[?6l\033[2;%dr\033[1;1H\033[K%s\033[?6h\0338' \
     "$rows" "${1:0:$((columns - 1))}"
 }
 
