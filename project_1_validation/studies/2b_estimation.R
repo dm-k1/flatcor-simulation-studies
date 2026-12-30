@@ -76,7 +76,7 @@ estimated_slopes <- function(data, method) {
 slopes_of <- function(model, slopes) {
   if (inherits(model, "brmsfit")) {
     all_draws <- unclass(posterior::as_draws_matrix(model))
-    posterior <- all_draws[, paste0("b_", slopes)]
+    posterior <- all_draws[, paste0("b_", slopes), drop = FALSE]
     seed <- attr(model, "seed")
     divergent <- divergent_transitions(model)
   } else {
@@ -85,7 +85,7 @@ slopes_of <- function(model, slopes) {
       seed,
       BayesFactor::posterior(model, iterations = 4 * draws, progress = FALSE)
     )
-    posterior <- as.matrix(posterior)[, slopes]
+    posterior <- as.matrix(posterior)[, slopes, drop = FALSE]
     divergent <- NA
   }
   posterior <- unname(posterior)
@@ -101,7 +101,7 @@ slopes_of <- function(model, slopes) {
 
 with_least_squares <- function(formula, data) {
   fit <- lm(formula, data)
-  interval <- unname(confint(fit)[-1, ])
+  interval <- unname(confint(fit)[-1, , drop = FALSE])
   tibble(
     estimate = unname(coef(fit)[-1]),
     sd = unname(sqrt(diag(vcov(fit)))[-1]),

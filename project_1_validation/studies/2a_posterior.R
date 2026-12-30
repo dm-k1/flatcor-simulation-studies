@@ -63,7 +63,7 @@ ranks_in_posterior <- function(data, prior) {
     )
   )
   all <- unclass(posterior::as_draws_matrix(draws_with_r_squared(fit)))
-  slopes <- all[, paste0("b_", colnames(data$x))]
+  slopes <- all[, paste0("b_", colnames(data$x)), drop = FALSE]
   all <- cbind(
     all,
     log_likelihood = log_likelihood(
