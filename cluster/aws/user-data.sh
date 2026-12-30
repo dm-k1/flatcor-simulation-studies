@@ -91,14 +91,20 @@ finish() {
 }
 trap finish EXIT
 
-## the batches to S3 (the scheduler writes each file under a temporary name
-## first and then renames it, so a copy never holds half a batch). Not the lock
-## of a running study (.running): a next instance would wait for this one to
-## give a sign of life
+## the batches to S3, from a snapshot. The scheduler replaces a whole file at
+## once, but the copy notes its size first and reads it later: of a file that
+## was replaced by a longer one in between, only the first part would arrive.
+## The snapshot is made of hard links, so it takes no space and keeps the old
+## file.
+## Not the lock of a running study (.running): a next instance would wait for
+## this one to give a sign of life
 backup_batches() {
-  local project
+  local project snapshot=../batches_snapshot
   for project in project_*; do
-    aws s3 sync "$project/batches" "$run_in_s3/$project/batches" \
+    rm -rf "$snapshot"
+    # a temporary file (.partial) can be gone before it is linked
+    cp -al "$project/batches" "$snapshot" 2> /dev/null
+    aws s3 sync "$snapshot" "$run_in_s3/$project/batches" \
       --exclude "*.partial" --exclude "*.running" --only-show-errors || true
   done
 }
