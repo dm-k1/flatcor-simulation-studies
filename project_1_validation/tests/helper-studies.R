@@ -45,3 +45,29 @@ with_made_up_bayes_factors <- function(functions, log_bf) {
     tibble::tibble(log_bf = log_bf, error = 0, divergent = 0)
   }
 }
+
+## No fits either, but the tests can see what was asked for. A model is a list
+## of its formula, data, prior and other settings. A Bayes factor says which two
+## models it got, and its value is the sum of their data, so it shows which data
+## they had
+asked_for <- function(formula, data, prior = NULL, ...) {
+  list(formula = formula, data = data, prior = prior, settings = list(...))
+}
+with_recorded_models <- function(functions) {
+  functions$fit_flatcor <- asked_for
+  functions$log_bayes_factor <- function(model_a, model_b) {
+    stopifnot(identical(model_a$data, model_b$data))
+    tibble::tibble(
+      log_bf = sum(model_a$data),
+      compared = paste(
+        deparse1(model_a$formula),
+        "against",
+        deparse1(model_b$formula)
+      ),
+      priors = toString(c(model_a$prior, model_b$prior)),
+      settings = list(list(model_a$settings, model_b$settings)),
+      error = 0,
+      divergent = 0
+    )
+  }
+}
