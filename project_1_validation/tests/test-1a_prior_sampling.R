@@ -24,6 +24,56 @@ test_that("1a: the model only draws from the prior, with proper priors", {
   expect_equal(asked$settings$other_priors, study$proper_priors())
 })
 
+test_that("1a: a row per quantity, with the slopes in noise units", {
+  study <- study_of("1a_prior_sampling")$functions
+  # uncorrelated with variance 1: a partial correlation is f / sqrt(1 + f^2),
+  # with f the slope divided by sigma
+  data <- withr::with_seed(1, study$exact_predictors(60, 2, 0))
+  f <- withr::with_seed(2, matrix(rnorm(80), 40))
+  sigma <- withr::with_seed(3, rlnorm(40))
+  r_squared <- (1:40) / 41
+  with_made_up_draws(
+    study,
+    cbind(
+      b_x1 = f[, 1] * sigma,
+      b_x2 = f[, 2] * sigma,
+      sigma,
+      R_squared = r_squared
+    )
+  )
+  one <- study$prior_draws(data, study$flatcor_models$flat_r)
+  expect_equal(
+    one$measured$quantity,
+    c("R_squared", "partial_correlations", "partial_correlations")
+  )
+  expected <- cbind(r_squared, f / sqrt(1 + f^2))
+  expect_equal(
+    one$measured$draws,
+    lapply(1:3, function(i) matrix(expected[, i], ncol = 4))
+  )
+  expect_equal(unique(one$other$seed), 7)
+  expect_equal(unique(one$other$divergent), 2)
+
+  # one predictor: only R-squared
+  data <- withr::with_seed(1, study$exact_predictors(60, 1, 0))
+  one <- study$prior_draws(data, study$flatcor_models$flat_r)
+  expect_equal(one$measured$variable, "R_squared")
+})
+
+test_that("1a: the effective draws are those of the least certain quartile", {
+  study <- study_of("1a_prior_sampling")$functions
+  # which quarter a draw is in changes slowly in the lower half only, so the
+  # first quartile is the least certain
+  draws <- withr::with_seed(1, {
+    quarter <- rep(sample(c(0, 1), 100, replace = TRUE), each = 10)
+    upper <- rbinom(1000, 1, 0.5)
+    matrix(ifelse(upper == 1, 2, quarter) + runif(1000), ncol = 4)
+  })
+  ess <- function(p) unname(posterior::ess_quantile(draws, p))
+  expect_lt(ess(0.25), 0.7 * ess(0.75))
+  expect_equal(study$effective_draws(draws), ess(0.25))
+})
+
 test_that("1a: the largest gap between the distributions, next to chance's", {
   study <- study_of("1a_prior_sampling")$functions
   x <- withr::with_seed(1, matrix(runif(40000), ncol = 40))
@@ -57,6 +107,10 @@ test_that("1a: chance explains 1 point at 26,569 draws, less with more runs", {
   # as many runs as give 26,569 draws of 4,000 each
   needed <- SimScheduler::needed_for_mcse(now$precision, 0.01, 4)
   expect_equal(needed, 7, tolerance = 0.2)
+  # the table counts over all runs
+  results <- cbind(results, n = 60, correlation = 0, divergent = 1:4)
+  gaps <- study$gap_tables(tibble::as_tibble(results))$gaps
+  expect_equal(c(gaps$runs, gaps$divergent), c(4, 10))
   # the rule does not look at whether the draws are right
   wrong <- results
   wrong$draws <- lapply(results$draws, function(x) x / 2)

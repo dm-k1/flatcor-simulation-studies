@@ -13,10 +13,11 @@ test_that("3a: every run has the model with x1 against the one without it", {
 
 test_that("3a: the noise is that of the runs on one dataset", {
   study <- study_of("3a_noise")$functions
-  # every dataset has the same noise, twice what is reported: known exactly
+  # every dataset has the same noise, twice what is reported (as a root mean
+  # square: 0.2^2 and 1.4^2 are 1 on average): known exactly
   results <- expand.grid(run = 1:5, dataset = 1:50)
   results$log_bf <- results$dataset + results$run
-  results$error <- sd(1:5) / 2
+  results$error <- sd(1:5) / 2 * rep(c(0.2, 1.4), 125)
   results$divergent <- 0
   noise <- study$noise(results)
   expect_equal(

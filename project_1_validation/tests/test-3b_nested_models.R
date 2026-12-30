@@ -180,6 +180,12 @@ test_that("the results table has every slope, next to its expected rate", {
   per_person <- slopes$criterion == "3b.6"
   expect_equal(slopes$per, ifelse(per_person, "person", "log n"))
   expect_equal(slopes$estimate, ifelse(per_person, 0.5 * log(10) / 4500, 0.5))
+  # four datasets
+  sd_of_slopes <- sd(c(-1, 0.5, 1, 1.5))
+  expect_equal(
+    slopes$mcse,
+    sd_of_slopes / 2 * ifelse(per_person, log(10) / 4500, 1)
+  )
   expect_equal(slopes$share_that_grew, rep(0.75, nrow(slopes)))
   expected <- function(criterion, tested, method) {
     slopes$expected[
@@ -210,4 +216,22 @@ test_that("the results table has every slope, next to its expected rate", {
   expect_true(all(is.na(slopes$expected[
     slopes$criterion %in% c("3b.9", "3b.10")
   ])))
+})
+
+test_that("the table of the steps has the middle 90% of the datasets", {
+  results <- merge(
+    design[1, ],
+    expand.grid(method = "flat_r", dataset = 1:101, n = c(50, 5000))
+  )
+  results$k <- 3
+  results$divergent <- ifelse(results$n == 50, 0, 1)
+  # 0 to 100, and ten times as much at the last step
+  results$log_bf_true <- (results$dataset - 1) * ifelse(results$n == 50, 1, 10)
+  steps <- study$growth_tables(results)$steps
+  expect_equal(steps$n, c(50, 5000))
+  expect_equal(steps$datasets, c(101, 101))
+  expect_equal(steps$divergent, c(0, 101))
+  expect_equal(steps$lower, c(5, 50))
+  expect_equal(steps$median_log_bf, c(50, 500))
+  expect_equal(steps$upper, c(95, 950))
 })

@@ -35,6 +35,25 @@ test_that("3b.1, 3b.2: all predictors against none, at every step", {
   expect_equal(unique(unlist(one$other$settings)), 0.99)
 })
 
+test_that("3b.1: the table has the mean over the datasets, with its MCSE", {
+  study <- study_of("3b_fixed_r_squared")$functions
+  results <- data.frame(
+    criterion = c("3b.1", "3b.1", "3b.1", "3b.1", "3b.2"),
+    method = "flat_r",
+    k = 2,
+    n = 3,
+    r_squared = 1,
+    dataset = 1:5,
+    log_bf = c(-1, 0, 2, 5, 100),
+    divergent = c(1, 0, 0, 2, 50)
+  )
+  table <- study$evidence_tables(results)$predictive_matching
+  expect_equal(c(table$datasets, table$divergent), c(4, 3))
+  expect_equal(c(table$lowest, table$estimate, table$highest), c(-1, 1.5, 5))
+  expect_equal(table$mcse, sqrt(7) / 2) # the variance is 7
+  expect_equal(table$distance_in_mcse, 1.5 / (sqrt(7) / 2))
+})
+
 test_that("3b.2: the table says in how many datasets the evidence rose", {
   functions <- study_of("3b_fixed_r_squared")$functions
   results <- expand.grid(r_squared = c(0.999, 0.9, 0.99), dataset = 1:4)

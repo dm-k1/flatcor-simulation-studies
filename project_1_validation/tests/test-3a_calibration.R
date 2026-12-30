@@ -31,10 +31,15 @@ test_that("3a: calibration sees right, too high and too strong Bayes factors", {
     data.frame(
       log_bf,
       without_x1 = runif(5000) < plogis(-log_bf),
-      error = 0.01,
+      error = rep(c(0.05, 0.01), 2500),
       divergent = 0
     )
   })
+  largest <- study$calibration(transform(
+    right,
+    probability_without_x1 = plogis(-log_bf)
+  ))$largest_error
+  expect_equal(largest, c(0.05, 0.05))
   off <- function(results) {
     results$probability_without_x1 <- plogis(-results$log_bf)
     table <- study$calibration(results)

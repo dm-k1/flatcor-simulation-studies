@@ -117,3 +117,33 @@ test_that("2b: the MCSE of a ratio is its spread over many simulations", {
     tolerance = 0.1
   )
 })
+
+test_that("2b: a fit with Stan is summarised with its own seed", {
+  study <- study_of("2b_estimation")$functions
+  study$divergent_transitions <- function(fit) 2
+  # even draws, so the quantiles are known
+  draws <- posterior::as_draws_matrix(cbind(
+    b_Intercept = 9,
+    b_x1 = 0:1000,
+    b_x2 = -(0:1000)
+  ))
+  model <- structure(draws, class = c(class(draws), "brmsfit"), seed = 7)
+  slopes <- study$slopes_of(model, c("x1", "x2"))
+  expect_equal(slopes$estimate, c(500, -500))
+  expect_equal(slopes$sd, rep(sd(0:1000), 2))
+  expect_equal(slopes$lower, c(25, -975))
+  expect_equal(slopes$upper, c(975, -25))
+  expect_equal(unique(slopes$seed), 7)
+  expect_equal(unique(slopes$divergent), 2)
+})
+
+test_that("2b: an interval on either side of the truth does not cover it", {
+  study <- study_of("2b_estimation")$functions
+  covered <- study$coverage(data.frame(
+    method = "flat_r",
+    truth = 0.2,
+    lower = c(0.1, 0.2, 0.3, -0.2, 0),
+    upper = c(0.4, 0.5, 0.6, 0.1, 0.3)
+  ))
+  expect_equal(covered$estimate, 3 / 5) # above and below: not
+})

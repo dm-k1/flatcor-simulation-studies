@@ -39,6 +39,20 @@ test_that("data from the prior: R-squared follows from the slopes and noise", {
   expect_equal(drawn$r_squared, explained / (explained + drawn$noise_sd^2))
 })
 
+test_that("data from the prior: correlation .3, and the noise SD drawn", {
+  data <- withr::with_seed(
+    1,
+    shared$data_from_prior("flat_r", 1e5, 3, draw_intercept_and_sd = TRUE)
+  )
+  expect_gt(abs(log(data$noise_sd)), 0.1) # not 1 by chance
+  noise <- data$y - data$intercept - drop(data$x %*% data$slopes)
+  # four times the MCSE
+  expect_lt(abs(mean(noise)) / data$noise_sd, 4 / sqrt(1e5))
+  expect_lt(abs(sd(noise) / data$noise_sd - 1), 4 / sqrt(2e5))
+  correlations <- cor(data$x)[lower.tri(diag(3))]
+  expect_lt(max(abs(correlations - 0.3)), 4 / sqrt(1e5))
+})
+
 test_that("a dataset grows from the first to the last number of people", {
   expect_equal(shared$growing_n(50, 5000, 3), c(50, 500, 5000))
 })
@@ -75,6 +89,23 @@ test_that("a fit gets the settings and a seed that is kept with it", {
     c(4, 2, 11000, 1000)
   )
   expect_equal(one$prior, "flat_r")
+  expect_equal(c(one$control$adapt_delta, one$sig_figs), c(0.95, 18))
+  # flatcor's own priors for the intercept and sigma, or those that are asked
+  expect_equal(one$other_priors, reference_priors())
+  proper <- shared$proper_priors()
+  one <- shared$fit_flatcor(y ~ x1, NULL, "flat_r", other_priors = proper)
+  expect_equal(one$other_priors, proper)
+})
+
+test_that("random numbers inside a fit do not change the next seed", {
+  shared <- shared_functions()
+  withr::local_dir(withr::local_tempdir())
+  seeds <- function(random_numbers) {
+    shared$flatcor_brm <- function(...) list(runif(random_numbers))
+    fit <- function() attr(shared$fit_flatcor(y ~ x1, NULL, "flat_r"), "seed")
+    withr::with_seed(1, c(fit(), fit()))
+  }
+  expect_equal(seeds(5), seeds(0))
 })
 
 test_that("R-squared of every draw is b' Sigma b / sigma^2, as a share", {
@@ -100,12 +131,13 @@ test_that("R-squared of every draw is b' Sigma b / sigma^2, as a share", {
   )
 })
 
-test_that("divergent transitions are counted over all chains", {
+test_that("divergent transitions: over all chains, after the warmup", {
   local_mocked_bindings(
-    get_sampler_params = function(...) {
+    get_sampler_params = function(object, inc_warmup = TRUE) {
+      warmup <- if (inc_warmup) c(1, 1)
       list(
-        cbind(divergent__ = c(0, 1, 1)),
-        cbind(divergent__ = c(0, 0, 1))
+        cbind(divergent__ = c(warmup, 0, 1, 1)),
+        cbind(divergent__ = c(warmup, 0, 0, 1))
       )
     },
     .package = "rstan"
@@ -151,4 +183,23 @@ test_that("without x1 the other slopes come from the prior without it", {
   with <- withr::with_seed(1, shared$data_from_prior("flat_r", 50, 3))
   expect_equal(covariance, shared$covariance_of(with$x))
   expect_equal(with$slopes, c(1, 1, 1))
+})
+
+test_that("bridge sampling starts from the seed of the fit", {
+  shared <- shared_functions()
+  shared$bridgestan_density <- function(fit, dir) "density"
+  shared$divergent_transitions <- function(fit) 2
+  local_mocked_bindings(
+    bridge_sampler = function(samples, seed = NULL, ...) {
+      list(logml = -10, samples = samples, seed = seed)
+    },
+    error_measures = function(bridge) {
+      list(cv = if (identical(bridge$seed, 7)) 0.1 else NA)
+    },
+    .package = "bridgesampling"
+  )
+  expect_equal(
+    shared$marginal_likelihood(structure(list(), seed = 7)),
+    list(log = -10, error = 0.1, seed = 7, divergent = 2)
+  )
 })
