@@ -4,7 +4,7 @@
 ##  without running anything. From the project folder:
 ##    Rscript ci/static_check.R
 ## =====================================================================
-source("ci/standalone-missing-functions.R")
+source("ci/standalone-dmk-missing-functions.R")
 source("ci/standalone-dmk-script-problems.R")
 
 files <- c(
@@ -18,8 +18,8 @@ files <- c(
 )
 # testthat attaches itself, so no file says library(testthat)
 missing <- missing_functions(files, packages = "testthat")
-# without the copied checkers: a name that is made twice is not checked, and theirs
-# would count too
+# without the copied checkers: a name that is made twice is not checked, and
+# theirs would count too
 problems <- script_problems(files[!startsWith(basename(files), "standalone-")])
 if (nrow(missing) > 0) {
   print(missing)

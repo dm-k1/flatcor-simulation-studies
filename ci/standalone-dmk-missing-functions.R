@@ -1,6 +1,7 @@
 # ---
 # repo: dm-k1/dmk
-# file: standalone-missing-functions.R
+# file: standalone-dmk-missing-functions.R
+# version: 0.8.0
 # last-updated: 2026-12-26
 # license: https://opensource.org/license/mit
 # imports: [cli, codetools]
@@ -9,7 +10,7 @@
 # Copyright (c) 2026 D.M. Kloppenburg. MIT licence: keep this notice in copies.
 #
 # Copy into a project with
-# usethis::use_standalone("dm-k1/dmk", "missing-functions"), or download the
+# usethis::use_standalone("dm-k1/dmk", "dmk-missing-functions"), or download the
 # file into a script folder and source() it.
 #
 # ## Changelog

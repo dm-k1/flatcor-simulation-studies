@@ -1,7 +1,8 @@
 # ---
 # repo: dm-k1/dmk
-# file: standalone-bayes-factor.R
-# last-updated: 2026-12-22
+# file: standalone-dmk-bayes-factor.R
+# version: 0.8.0
+# last-updated: 2026-12-29
 # license: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 # imports: [bridgesampling, bridgestan, brms, callr, cli, jsonlite, posterior, rlang, tools, utils]
 # ---
@@ -13,9 +14,10 @@
 # Changes and the rest of the file Copyright (c) 2026 D.M. Kloppenburg.
 # GPL-2, like brms: keep these notices in copies, and copies stay under GPL-2.
 #
-# Copy into a project with usethis::use_standalone("dm-k1/dmk", "bayes-factor"),
-# or download the file into a script folder and source() it. Only
-# bridgestan_density() needs bridgestan, which is not on CRAN:
+# Copy into a project with
+# usethis::use_standalone("dm-k1/dmk", "dmk-bayes-factor"), or download the file
+# into a script folder and source() it. Only bridgestan_density() needs
+# bridgestan, which is not on CRAN:
 # install.packages("bridgestan", repos = "https://r-multiverse.r-universe.dev")
 #
 # How to use it, with two models from brms::brm():
@@ -55,6 +57,11 @@
 #
 # ## Changelog
 #
+# 2026-12-29:
+# * bayes_factor() asks for brms and bridgesampling when they are not installed.
+# * Other names for the internal functions of part 2, and an error when the
+#   built file cannot be written.
+#
 # 2026-12-22:
 # * First release: bayes_factor() with a `density` argument, and
 #   bridgestan_density().
@@ -69,6 +76,11 @@
 # bayes_factor.brmsfit() of brms
 # new: the argument `density`, passed on to bridge_sampler_fit()
 bayes_factor <- function(x1, x2, log = FALSE, density = NULL, ...) {
+  # new: ask for the packages, instead of an error about a missing namespace
+  rlang::check_installed(
+    c("bridgesampling", "brms"),
+    "to calculate a Bayes factor."
+  )
   model_name_1 <- brms:::deparse0(substitute(x1))
   model_name_2 <- brms:::deparse0(substitute(x2))
   if (inherits(x1, "brmsfit")) {
@@ -162,13 +174,13 @@ bridgestan_density <- function(
   }
   structure(
     list(
-      library = density_library(stan_code, dir),
+      library = bridgestan_build_library(stan_code, dir),
       data = jsonlite::toJSON(
         unclass(stan_data),
         auto_unbox = TRUE,
         digits = NA
       ),
-      draws = draws_by_stan_name(fit)
+      draws = bridgestan_name_draws(fit)
     ),
     class = "dmk_bridgestan_density"
   )
@@ -187,7 +199,7 @@ bridge_sampler.dmk_bridgestan_density <- function(
   # in an R process of its own: BridgeStan can crash in one where brms has
   # loaded rstan
   result <- callr::r(
-    bridge_sample,
+    bridgestan_run_sampler,
     list(
       library = samples$library,
       data_file = data_file,
@@ -205,7 +217,7 @@ bridge_sampler.dmk_bridgestan_density <- function(
 # The draws, with the names BridgeStan uses: z.1 for z[1]. brms gives some
 # parameters other names (b[1] becomes b_wt), but the fit remembers Stan's,
 # in the same order.
-draws_by_stan_name <- function(fit) {
+bridgestan_name_draws <- function(fit) {
   draws <- unclass(posterior::as_draws_matrix(fit$fit))
   dims <- fit$fit@sim$dims_oi[fit$fit@sim$pars_oi]
   names <- lapply(names(dims), function(name) {
@@ -224,7 +236,7 @@ draws_by_stan_name <- function(fit) {
 
 # The result of bridgesampling, or a text that says why there is none. Runs
 # in its own R process, so it can only use what it is given and `::`.
-bridge_sample <- function(library, data_file, draws, seed, settings) {
+bridgestan_run_sampler <- function(library, data_file, draws, seed, settings) {
   set.seed(seed)
   model <- bridgestan::StanModel$new(
     library,
@@ -247,7 +259,7 @@ bridge_sample <- function(library, data_file, draws, seed, settings) {
     dimnames = list(NULL, model$param_unc_names())
   )
 
-  # cmdstan saves about 6 digits, so a draw next to a bound can be saved as
+  # CmdStan saves 8 digits by default, so a draw next to a bound can be saved as
   # the bound itself, which is infinite here. Leave those few draws out.
   usable <- rowSums(!is.finite(unconstrained)) == 0
   if (mean(usable) < 0.999) {
@@ -279,7 +291,7 @@ bridge_sample <- function(library, data_file, draws, seed, settings) {
 # The file name comes from the code, so other code gets another library. The
 # file gets its name only once it is complete, so a process that sees it can
 # use it, and only processes that still need to build wait for each other.
-density_library <- function(stan_code, dir) {
+bridgestan_build_library <- function(stan_code, dir) {
   version <- utils::packageVersion("bridgestan")
   folder <- file.path(dir, paste0("bridgestan-", version))
   library <- file.path(folder, paste0(rlang::hash(stan_code), "_model.so"))
@@ -292,7 +304,7 @@ density_library <- function(stan_code, dir) {
   on.exit(unlink(build_dir, recursive = TRUE))
   stan_file <- file.path(build_dir, "density.stan")
   writeLines(stan_code, stan_file)
-  with_build_lock(folder, {
+  bridgestan_with_lock(folder, {
     if (!file.exists(library)) {
       cli::cli_inform("Building the log density for this Stan code (once).")
       built <- callr::r(
@@ -300,13 +312,17 @@ density_library <- function(stan_code, dir) {
         list(stan_file),
         env = c(
           callr::rcmd_safe_env(),
-          BRIDGESTAN = bridgestan_source(),
+          BRIDGESTAN = bridgestan_find_source(),
           TMPDIR = tempdir()
         )
       )
       incomplete <- paste0(library, ".incomplete")
-      file.copy(built, incomplete, overwrite = TRUE)
-      file.rename(incomplete, library)
+      if (
+        !file.copy(built, incomplete, overwrite = TRUE) ||
+          !file.rename(incomplete, library)
+      ) {
+        cli::cli_abort("Could not write {.file {library}}.")
+      }
     }
   })
   library
@@ -316,7 +332,7 @@ density_library <- function(stan_code, dir) {
 # the same time build one after another. The lock is a folder, because
 # creating one either succeeds or fails. One older than 30 minutes is left
 # over from a process that stopped, and is removed.
-with_build_lock <- function(folder, code) {
+bridgestan_with_lock <- function(folder, code) {
   dir.create(folder, recursive = TRUE, showWarnings = FALSE)
   if (!dir.exists(folder)) {
     cli::cli_abort("Could not create the folder {.file {folder}}.")
@@ -336,7 +352,7 @@ with_build_lock <- function(folder, code) {
 # BridgeStan's source folder. The packaged bridgestan can look for it in the
 # home folder of the machine it was built on, so look in the user's own.
 # "" leaves it to bridgestan, which then downloads it.
-bridgestan_source <- function() {
+bridgestan_find_source <- function() {
   version <- as.character(utils::packageVersion("bridgestan"))
   own <- path.expand(
     file.path("~", ".bridgestan", paste0("bridgestan-", version))
