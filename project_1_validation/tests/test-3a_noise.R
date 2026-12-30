@@ -24,7 +24,7 @@ test_that("3a: the noise is that of the runs on one dataset", {
     c(noise$datasets, noise$sd_of_log_bf, noise$times_reported),
     c(50, sd(1:5), 2)
   )
-  expect_equal(study$mcse_of_spread(results), 0)
+  expect_equal(study$mcse_of_pooled_sd(results), 0)
   # noise that differs between datasets: the MCSE is the spread over many
   # simulations
   many <- withr::with_seed(
