@@ -32,15 +32,13 @@ test_that("1a: a row per quantity, with the slopes in noise units", {
   f <- withr::with_seed(2, matrix(rnorm(80), 40))
   sigma <- withr::with_seed(3, rlnorm(40))
   r_squared <- (1:40) / 41
-  with_made_up_draws(
-    study,
-    cbind(
-      b_x1 = f[, 1] * sigma,
-      b_x2 = f[, 2] * sigma,
-      sigma,
-      R_squared = r_squared
-    )
+  draws <- cbind(
+    b_x1 = f[, 1] * sigma,
+    b_x2 = f[, 2] * sigma,
+    sigma,
+    R_squared = r_squared
   )
+  with_made_up_draws(study, in_chains(draws, 4))
   one <- study$prior_draws(data, study$flatcor_models$flat_r)
   expect_equal(
     one$measured$quantity,
@@ -53,6 +51,11 @@ test_that("1a: a row per quantity, with the slopes in noise units", {
   )
   expect_equal(unique(one$other$seed), 7)
   expect_equal(unique(one$other$divergent), 2)
+
+  expect_equal(
+    one$measured$variable[1:2],
+    c("R_squared", "partial correlation of x1")
+  )
 
   # one predictor: only R-squared
   data <- withr::with_seed(1, study$exact_predictors(60, 1, 0))

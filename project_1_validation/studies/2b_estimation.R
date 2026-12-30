@@ -20,6 +20,7 @@ source("project_1_validation/shared/data.R", local = TRUE)
 source("project_1_validation/shared/stan.R", local = TRUE)
 source("project_1_validation/shared/methods.R", local = TRUE)
 
+chains <- 4
 draws <- 1000 # per chain
 
 
@@ -47,7 +48,12 @@ known_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
 ## those of least squares on the same data (`ols_sd`: the standard error).
 estimated_slopes <- function(data, method) {
   formula <- reformulate(names(data$true_slopes), response = "y")
-  model <- method(formula, data$observed, iter = 1000 + draws)
+  model <- method(
+    formula,
+    data$observed,
+    chains = chains,
+    iter = 1000 + draws
+  )
   slopes <- slopes_of(model, names(data$true_slopes))
   ols <- with_least_squares(formula, data$observed)
   prediction_error <- function(estimate) {
@@ -83,7 +89,11 @@ slopes_of <- function(model, slopes) {
     seed <- new_seed()
     posterior <- withr::with_seed(
       seed,
-      BayesFactor::posterior(model, iterations = 4 * draws, progress = FALSE)
+      BayesFactor::posterior(
+        model,
+        iterations = chains * draws,
+        progress = FALSE
+      )
     )
     posterior <- as.matrix(posterior)[, slopes, drop = FALSE]
     divergent <- NA

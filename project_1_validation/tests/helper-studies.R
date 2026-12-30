@@ -94,7 +94,17 @@ with_made_up_draws <- function(functions, draws) {
     structure(list(), seed = 7)
   }
   functions$draws_with_r_squared <- function(fit) {
-    posterior::as_draws_matrix(draws)
+    posterior::as_draws(draws)
   }
   functions$divergent_transitions <- function(fit) 2
+}
+
+## A matrix with a row per draw, as the draws of so many chains, one after the
+## other
+in_chains <- function(draws, chains) {
+  posterior::as_draws_array(array(
+    draws,
+    dim = c(nrow(draws) / chains, chains, ncol(draws)),
+    dimnames = list(NULL, NULL, colnames(draws))
+  ))
 }
