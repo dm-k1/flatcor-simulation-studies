@@ -280,14 +280,14 @@
     },
     "SimScheduler": {
       "Package": "SimScheduler",
-      "Version": "0.2.0",
+      "Version": "0.2.1",
       "Source": "GitHub",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "SimScheduler",
-      "RemoteRef": "v0.2.0",
-      "RemoteSha": "7d26b298cc4aa8a9033033975cbdde87451326ff",
+      "RemoteRef": "v0.2.1",
+      "RemoteSha": "1c471683e353c4db60820bf3613c974bcb796acc",
       "Requirements": [
         "R",
         "cached",
