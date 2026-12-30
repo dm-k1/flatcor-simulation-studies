@@ -68,3 +68,24 @@ test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {
   expect_equal(mixed[1] / mixed[2], 1, tolerance = 0.1)
   expect_gt(mixed[1], 1.2 * normal[1])
 })
+
+test_that("1b: all predictors against none, and x1 where a version has it", {
+  study <- study_of("1b_invariance")$functions
+  with_recorded_models(study)
+  data <- withr::with_seed(
+    1,
+    study$data_in_three_versions(60, 0.3, 0.2, 0, 0.4)
+  )
+  one <- study$bayes_factors_of_versions(data, asked_for)
+  all <- "y ~ x1 + x2 + x3 against y ~ 1"
+  x1 <- "y ~ x1 + x2 + x3 against y ~ x2 + x3"
+  versions <- c("original", "original", "rescaled", "rescaled", "recoded")
+  expect_equal(one$measured$version, versions)
+  expect_equal(
+    one$measured$bayes_factor,
+    c("all predictors", "x1", "all predictors", "x1", "all predictors")
+  )
+  expect_equal(one$other$compared, c(all, x1, all, x1, all))
+  # each with the data of its own version
+  expect_equal(one$measured$log_bf, unname(vapply(data[versions], sum, 1)))
+})

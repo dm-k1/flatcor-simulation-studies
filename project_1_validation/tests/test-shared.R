@@ -150,3 +150,21 @@ test_that("a Bayes factor is the difference of two log marginal likelihoods", {
     c(log_bf = 2, error = 0.5, seed_a = 1, seed_b = 2, divergent = 2)
   )
 })
+
+test_that("without x1 the other slopes come from the prior without it", {
+  study <- study_of("3a_calibration")$functions
+  covariance <- NULL
+  study$draw_coefficients_from_prior <- function(n, given, prior) {
+    covariance <<- given
+    matrix(1, n, ncol(given))
+  }
+  without <- withr::with_seed(
+    1,
+    study$data_from_prior("flat_r", 50, 3, without_x1 = TRUE)
+  )
+  expect_equal(covariance, study$covariance_of(without$x)[-1, -1])
+  expect_equal(without$slopes, c(0, 1, 1))
+  with <- withr::with_seed(1, study$data_from_prior("flat_r", 50, 3))
+  expect_equal(covariance, study$covariance_of(with$x))
+  expect_equal(with$slopes, c(1, 1, 1))
+})
