@@ -145,10 +145,10 @@ caffeinate -i cluster/aws/keep_running.sh my-run.settings i-0123456789abcdef0
 ```
 
 **To follow a run,** use [`aws/look_at_run.sh`](aws/look_at_run.sh). With
-`watch` it shows the log as it comes, how many datasets are done, the time
-passed and left, and how busy the machine is. Without `watch` it looks once. It
-looks inside the machine with AWS Systems Manager, so its role needs the policy
-`AmazonSSMManagedInstanceCore`.
+`watch` it shows SimScheduler's dashboard until the run is over, with a line
+above it about the machine: how busy it is, and if AWS took it back. Without
+`watch` it looks once. It needs R on your own computer, with SimScheduler 0.3.0
+or newer; the machine copies what it shows to S3 every few seconds.
 
 ```bash
 cluster/aws/look_at_run.sh my-run.settings watch
