@@ -1,5 +1,4 @@
 test_that("the Stan files in git are what flatcor and brms write now", {
-  root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
   withr::with_dir(root, {
     tools <- new.env()
     sys.source("project_1_validation/models/compile.R", tools)

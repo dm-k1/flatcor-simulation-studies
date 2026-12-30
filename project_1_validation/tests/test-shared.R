@@ -1,12 +1,5 @@
 ## The functions of shared/, that several studies use
-library(flatcor)
-
-shared <- new.env(parent = globalenv())
-withr::with_dir(root, {
-  for (file in c("data.R", "stan.R", "methods.R", "bayes_factors.R")) {
-    sys.source(file.path("project_1_validation", "shared", file), shared)
-  }
-})
+shared <- shared_functions()
 
 test_that("predictors have the correlation that was asked, centred or not", {
   x <- withr::with_seed(1, shared$correlated_predictors(1e5, 3, 0.4))
@@ -56,11 +49,8 @@ test_that("a dataset grows from the first to the last number of people", {
 })
 
 test_that("every method fits with its own prior or scale", {
+  shared <- shared_functions()
   shared$fit_flatcor <- function(formula, data, prior, ...) prior
-  withr::defer(sys.source(
-    file.path(root, "project_1_validation", "shared", "stan.R"),
-    shared
-  ))
   priors <- vapply(
     shared$flatcor_models,
     function(method) method(y ~ x1, NULL),
@@ -77,8 +67,8 @@ test_that("every method fits with its own prior or scale", {
 })
 
 test_that("a fit gets the settings and a seed that is kept with it", {
+  shared <- shared_functions()
   shared$flatcor_brm <- function(formula, data, ...) list(...)
-  withr::defer(rm("flatcor_brm", envir = shared))
   withr::local_dir(withr::local_tempdir())
   withr::local_options(mc.cores = 2)
   one <- withr::with_seed(1, shared$fit_flatcor(y ~ x1, NULL, "flat_r"))
@@ -133,9 +123,8 @@ test_that("a Bayes factor is the difference of two log marginal likelihoods", {
   none <- shared$log_bayes_factor(NULL, NULL)
   expect_equal(c(none$log_bf, none$error, none$divergent), c(0, 0, 0))
 
-  evidence <- shared$marginal_likelihood
+  shared <- shared_functions()
   shared$marginal_likelihood <- function(fit) fit$evidence
-  withr::defer(shared$marginal_likelihood <- evidence)
   model <- function(log, error, seed) {
     structure(
       list(
@@ -152,19 +141,19 @@ test_that("a Bayes factor is the difference of two log marginal likelihoods", {
 })
 
 test_that("without x1 the other slopes come from the prior without it", {
-  study <- study_of("3a_calibration")$functions
+  shared <- shared_functions()
   covariance <- NULL
-  study$draw_coefficients_from_prior <- function(n, given, prior) {
+  shared$draw_coefficients_from_prior <- function(n, given, prior) {
     covariance <<- given
     matrix(1, n, ncol(given))
   }
   without <- withr::with_seed(
     1,
-    study$data_from_prior("flat_r", 50, 3, without_x1 = TRUE)
+    shared$data_from_prior("flat_r", 50, 3, without_x1 = TRUE)
   )
-  expect_equal(covariance, study$covariance_of(without$x)[-1, -1])
+  expect_equal(covariance, shared$covariance_of(without$x)[-1, -1])
   expect_equal(without$slopes, c(0, 1, 1))
-  with <- withr::with_seed(1, study$data_from_prior("flat_r", 50, 3))
-  expect_equal(covariance, study$covariance_of(with$x))
+  with <- withr::with_seed(1, shared$data_from_prior("flat_r", 50, 3))
+  expect_equal(covariance, shared$covariance_of(with$x))
   expect_equal(with$slopes, c(1, 1, 1))
 })

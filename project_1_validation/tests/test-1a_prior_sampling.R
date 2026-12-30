@@ -12,12 +12,12 @@ test_that("1a: every run has the same covariance, exactly the design's", {
 test_that("1a: the model only draws from the prior, with proper priors", {
   study <- study_of("1a_prior_sampling")$functions
   data <- withr::with_seed(1, study$exact_predictors(60, 3, 0))
-  asked <- NULL
-  method <- function(...) {
-    asked <<- asked_for(...)
-    stop("no fit in a test")
-  }
-  expect_error(study$prior_draws(data, method), "no fit in a test")
+  with_made_up_draws(
+    study,
+    cbind(b_x1 = 1:8, b_x2 = 0, b_x3 = 0, sigma = 1, R_squared = 0.5)
+  )
+  study$prior_draws(data, study$flatcor_models$flat_r)
+  asked <- study$asked_model
   expect_equal(deparse1(asked$formula), "y ~ x1 + x2 + x3")
   expect_equal(asked$data, data)
   expect_equal(asked$settings$sample_prior, "only")

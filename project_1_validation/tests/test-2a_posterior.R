@@ -1,20 +1,3 @@
-test_that("2a: the model has the prior that the true values come from", {
-  study <- study_of("2a_posterior")$functions
-  data <- withr::with_seed(1, study$truth_and_data("flat_r", 50, 3))
-  asked <- NULL
-  study$fit_flatcor <- function(...) {
-    asked <<- asked_for(...)
-    stop("no fit in a test")
-  }
-  expect_error(study$ranks_in_posterior(data, "flat_r"), "no fit in a test")
-  expect_equal(deparse1(asked$formula), "y ~ x1 + x2 + x3")
-  expect_equal(asked$data, data.frame(y = data$y, data$x))
-  expect_equal(asked$prior, "flat_r")
-  expect_equal(asked$settings$other_priors, study$proper_priors())
-  # one chain, with 1,000 draws after the warmup
-  expect_equal(c(asked$settings$chains, asked$settings$iter), c(1, 2000))
-})
-
 test_that("2a: the rank is the number of the 99 draws below the true value", {
   study <- study_of("2a_posterior")$functions
   data <- withr::with_seed(1, study$truth_and_data("flat_r", 50, 3))
@@ -31,11 +14,18 @@ test_that("2a: the rank is the number of the 99 draws below the true value", {
     sigma = rising + 1,
     R_squared = rising
   )
-  study$fit_flatcor <- function(...) structure(list(), seed = 7)
-  study$draws_with_r_squared <- function(fit) posterior::as_draws_matrix(draws)
-  study$divergent_transitions <- function(fit) 2
-
+  with_made_up_draws(study, draws)
   one <- study$ranks_in_posterior(data, "flat_r")
+
+  # the model has the prior that the true values come from
+  asked <- study$asked_model
+  expect_equal(deparse1(asked$formula), "y ~ x1 + x2 + x3")
+  expect_equal(asked$data, data.frame(y = data$y, data$x))
+  expect_equal(asked$prior, "flat_r")
+  expect_equal(asked$settings$other_priors, study$proper_priors())
+  # one chain, with 1,000 draws after the warmup
+  expect_equal(c(asked$settings$chains, asked$settings$iter), c(1, 2000))
+
   expect_equal(
     one$measured$variable,
     c("b_x1", "sigma", "R_squared", "log_likelihood")

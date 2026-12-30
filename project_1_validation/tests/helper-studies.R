@@ -6,6 +6,8 @@
 ## as a ratio, with 1
 testthat::local_edition(3, .env = testthat::teardown_env())
 
+library(flatcor) # the functions of shared/ use it
+
 root <- normalizePath(file.path(testthat::test_path(), "..", ".."))
 ## A study, with the names of its functions for one dataset from the call to
 ## simulation() at the end of its file
@@ -20,6 +22,18 @@ study_of <- function(name) {
       analyse = as.character(call$analyse)
     )
   })
+}
+
+## The functions of shared/, that several studies use. New ones every time, so a
+## test can replace one
+shared_functions <- function() {
+  shared <- new.env(parent = globalenv())
+  withr::with_dir(root, {
+    for (file in c("data.R", "stan.R", "methods.R", "bayes_factors.R")) {
+      sys.source(file.path("project_1_validation", "shared", file), shared)
+    }
+  })
+  shared
 }
 
 ## One dataset of a task: the data, and what the analysis returns
@@ -70,4 +84,17 @@ with_recorded_models <- function(functions) {
       divergent = 0
     )
   }
+}
+
+## These draws instead of a fit, with 7 as its seed and 2 divergent transitions.
+## The model that was asked for is kept as `asked_model`
+with_made_up_draws <- function(functions, draws) {
+  functions$fit_flatcor <- function(...) {
+    functions$asked_model <- asked_for(...)
+    structure(list(), seed = 7)
+  }
+  functions$draws_with_r_squared <- function(fit) {
+    posterior::as_draws_matrix(draws)
+  }
+  functions$divergent_transitions <- function(fit) 2
 }
