@@ -90,7 +90,8 @@ saved_batches <- function() {
   stats::setNames(file.mtime(files), files)
 }
 
-check_study <- function(study_file) {
+## It has results, and its tables can be made
+check_finished <- function(study_file) {
   study <- tools::file_path_sans_ext(basename(study_file))
   results <- file.path(
     dirname(dirname(study_file)),
@@ -101,7 +102,12 @@ check_study <- function(study_file) {
   if (!file.exists(results)) {
     stop(study, " is not finished")
   }
-  tables <- summarise_results(study)
+  message(study, ": ", length(summarise_results(study)), " results tables")
+}
+
+## The last dataset of the first batch gives the same numbers when it is run
+## again
+check_same_again <- function(study) {
   all <- read_results(study)
   first <- all$task[1]
   method <- if ("method" %in% names(all)) all$method[1]
@@ -111,8 +117,8 @@ check_study <- function(study_file) {
   again <- as.data.frame(run_one(study, first, dataset, method)$results)
   same <- intersect(names(saved), names(again))
   same <- same[vapply(saved[same], is.numeric, NA)]
-  different <- all.equal(saved[same], again[same], check.attributes = FALSE)
-  if (length(same) == 0 || !isTRUE(different)) {
+  comparison <- all.equal(saved[same], again[same], check.attributes = FALSE)
+  if (length(same) == 0 || !isTRUE(comparison)) {
     stop(
       study,
       ": dataset ",
@@ -120,17 +126,10 @@ check_study <- function(study_file) {
       " of ",
       first,
       " is not the same again: ",
-      toString(different)
+      toString(comparison)
     )
   }
-  message(
-    study,
-    ": ",
-    length(tables),
-    " results tables; dataset ",
-    dataset,
-    " the same again"
-  )
+  message(study, ": dataset ", dataset, " the same again")
 }
 
 ## In a real run another dataset takes the place of a failed one. Here none may
@@ -207,7 +206,8 @@ if (!identical(before, saved_batches())) {
   stop("A second run changed or added batches")
 }
 for (study_file in Sys.glob("project_*/studies/*.R")) {
-  check_study(study_file)
+  check_finished(study_file)
+  check_same_again(tools::file_path_sans_ext(basename(study_file)))
 }
 check_known_bayes_factors()
 check_known_slopes()
