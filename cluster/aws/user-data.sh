@@ -91,22 +91,59 @@ finish() {
 }
 trap finish EXIT
 
-## the batches to S3, from a snapshot. The scheduler replaces a whole file at
-## once, but the copy notes its size first and reads it later: of a file that
-## was replaced by a longer one in between, only the first part would arrive.
-## The snapshot is made of hard links, so it takes no space and keeps the old
-## file.
-## Not the lock of a running study (.running): a next instance would wait for
-## this one to give a sign of life
+## a folder of the running study to S3, from a snapshot. The scheduler replaces
+## a whole file at once, but the copy notes its size first and reads it later:
+## of a file that was replaced by a longer one in between, only the first part
+## would arrive. The snapshot is made of hard links, so it takes no space and
+## keeps the old file. Not the lock of a running study (.running): a next
+## instance would wait for this one to give a sign of life
+copy_snapshot() { # <folder> <where in S3>
+  local snapshot=../snapshot
+  rm -rf "$snapshot"
+  # a temporary file (.partial) can be gone before it is linked
+  cp -al "$1" "$snapshot" 2> /dev/null
+  aws s3 sync "$snapshot" "$2" \
+    --exclude "*.partial" --exclude "*.running" --only-show-errors || true
+}
+
 backup_batches() {
-  local project snapshot=../batches_snapshot
+  local project
   for project in project_*; do
-    rm -rf "$snapshot"
-    # a temporary file (.partial) can be gone before it is linked
-    cp -al "$project/batches" "$snapshot" 2> /dev/null
-    aws s3 sync "$snapshot" "$run_in_s3/$project/batches" \
-      --exclude "*.partial" --exclude "*.running" --only-show-errors || true
+    copy_snapshot "$project/batches" "$run_in_s3/$project/batches"
   done
+}
+
+## for look_at_run.sh: how far the run is, and how busy the machine
+copy_progress() {
+  local folder=. project
+  [ "$SMOKE" = "1" ] && folder=cache/smoke
+  for project in "$folder"/project_*; do
+    [ -d "$project/progress" ] &&
+      copy_snapshot "$project/progress" \
+        "$run_in_s3/$(basename "$project")/progress"
+  done
+  describe_machine > ../machine.txt
+  aws s3 cp ../machine.txt "$run_in_s3/machine.txt" --only-show-errors || true
+}
+
+## one line, such as "14 of 16 cores busy, 13 of 61 GB memory, 7 of 40 GB disk"
+describe_machine() {
+  local before after
+  before=$(cpu_seconds)
+  sleep 1
+  after=$(cpu_seconds)
+  echo "$before $after" | awk -v cores="$(nproc)" '{
+    busy = $3 - $1; idle = $4 - $2; all = busy + idle
+    printf "%.0f of %d cores busy, ", all ? cores * busy / all : 0, cores }'
+  free -g | awk '/^Mem/ {printf "%d of %d GB memory, ", $2 - $7, $2}'
+  df -BG --output=used,size / | tail -1 | tr -d G |
+    awk '{printf "%d of %d GB disk\n", $1, $2}'
+}
+
+## of all cores together, since the start: busy, and idle (also when it waits
+## for the disk)
+cpu_seconds() {
+  awk '/^cpu / {print $2 + $3 + $4 + $7 + $8 + $9, $5 + $6}' /proc/stat
 }
 
 ## has AWS warned that it takes this instance back? Without a warning the
@@ -152,7 +189,8 @@ put_models() {
   rm -f models.tar
 }
 
-## in the background during a real run, one copy after the other
+## in the background during a run, one copy after the other. Of the smoke test
+## only its progress
 keep_copying() {
   set +x # or every look is in the log
   # bash does this only after the command that runs, so a copy is finished first
@@ -161,6 +199,8 @@ keep_copying() {
   grep -q "^using the models" "$LOG" && models=there
   while true; do
     sleep 5
+    copy_progress
+    [ "$SMOKE" = "1" ] && continue
     if [ -z "$warned" ] && taken_back_soon; then
       warned=yes
       echo "AWS takes this instance back in 2 minutes: copying all the time"
@@ -213,9 +253,9 @@ if [ "$SMOKE" != "1" ]; then
       echo "continuing from the batches of $project in S3"
   done
   get_models
-  keep_copying &
-  copying=$!
 fi
+keep_copying &
+copying=$!
 
 ## the run. After MAX_HOURS it is told to stop, and its status is 124
 ## (--init: without it R would not hear that)
