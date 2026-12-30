@@ -6,7 +6,8 @@
 .Rproj.user/
 *.Rproj
 
-# Simulation caches, compiled Stan models and run logs (re-created by the studies)
+# Simulation caches, compiled Stan models and run logs (re-created by the
+# studies)
 cache/
 
 # Stan build files
