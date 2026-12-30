@@ -1,7 +1,7 @@
 opened <- study_of("1b_invariance")
 study <- opened$functions
 
-test_that("rescaling and recoding keep the model space: the fit stays as good", {
+test_that("rescaled and recoded data keep the model space: the same fit", {
   x <- withr::with_seed(1, matrix(rnorm(180), 60))
   colnames(x) <- c("x1", "x2", "x3")
   y <- drop(x %*% c(0.3, 0.2, 0)) + withr::with_seed(2, rnorm(60))
@@ -15,7 +15,7 @@ test_that("rescaling and recoding keep the model space: the fit stays as good", 
   expect_equal(r_squared(data$recoded), r_squared(original))
 })
 
-test_that("the changes are per dataset, and their size shows when their mean is 0", {
+test_that("changes are per dataset; their size shows when their mean is 0", {
   results <- expand.grid(
     dataset = 1:3,
     version = c("original", "rescaled", "recoded"),

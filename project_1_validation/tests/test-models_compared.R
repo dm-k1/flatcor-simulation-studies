@@ -1,7 +1,7 @@
 ## Which models the studies fit and compare, without fitting them: the right
 ## formula, data, prior and settings, and the right one first
 
-test_that("1a: the model only draws from the prior, with priors that are proper", {
+test_that("1a: the model only draws from the prior, with proper priors", {
   study <- study_of("1a_prior_sampling")$functions
   data <- withr::with_seed(1, study$exact_predictors(60, 3, 0))
   asked <- NULL
@@ -16,7 +16,7 @@ test_that("1a: the model only draws from the prior, with priors that are proper"
   expect_equal(asked$settings$other_priors, study$proper_priors())
 })
 
-test_that("1b: all predictors against none, and x1, in every version that has it", {
+test_that("1b: all predictors against none, and x1 where a version has it", {
   study <- study_of("1b_invariance")$functions
   with_recorded_models(study)
   data <- withr::with_seed(
@@ -85,7 +85,7 @@ test_that("3b.1, 3b.2: all predictors against none, at every step", {
   expect_equal(unique(unlist(one$other$settings)), 0.99)
 })
 
-test_that("without x1 the other slopes come from the prior of the model without it", {
+test_that("without x1 the other slopes come from the prior without it", {
   study <- study_of("3a_calibration")$functions
   covariance <- NULL
   study$draw_coefficients_from_prior <- function(n, given, prior) {

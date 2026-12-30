@@ -50,7 +50,7 @@ test_that("3b.2: the table says in how many datasets the evidence rose", {
   expect_equal(table$lowest, c(9, 9.9, 0))
 })
 
-test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a dataset", {
+test_that("3b.2: the rate is a dataset's slope against -log(1 - R-squared)", {
   functions <- study_of("3b_fixed_r_squared")$functions
   results <- expand.grid(r_squared = c(0.9, 0.99, 0.999), dataset = 1:3)
   results$log_bf <- results$dataset +
@@ -74,7 +74,7 @@ grown <- function(i) {
   data_of(nested, names(nested$arguments)[(i - 1) * length(methods) + 1])
 }
 
-test_that("a dataset grows as the design says, and within bridge sampling's limits", {
+test_that("a dataset grows as designed, and within bridge sampling's limits", {
   for (i in seq_len(nrow(design))) {
     data <- grown(i)
     n <- data$steps$n
@@ -139,7 +139,7 @@ test_that("every step compares two nested models on the same data", {
   }
 })
 
-test_that("the slopes in the data are those of the design, or in 3b.10 what R-squared needs", {
+test_that("slopes are those of the design, or in 3b.10 what R-squared needs", {
   data <- withr::with_seed(
     1,
     study$growing_data(
@@ -190,7 +190,7 @@ grown_evidence <- function(criterion, slope, methods = "flat_r") {
   results
 }
 
-test_that("a target is a tenth of the rate, or of the slope when only its sign matters", {
+test_that("a target is a share of the rate, or without one of the slope", {
   target <- function(...) {
     study$mcse_of_growth(grown_evidence(...), 0.051)$target
   }
@@ -234,7 +234,7 @@ test_that("3b.6: the evidence is measured per person, over the last step", {
   expect_equal(growth, rep((50^2 - 5^2) / 4500, 50))
 })
 
-test_that("the results table has every slope, next to the rate that is expected", {
+test_that("the results table has every slope, next to its expected rate", {
   results <- merge(
     design,
     expand.grid(method = methods, dataset = 1:4, n = c(50, 500, 5000))

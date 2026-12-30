@@ -1,4 +1,4 @@
-test_that("1a: the gap is the largest one between the distributions, next to chance's", {
+test_that("1a: the largest gap between the distributions, next to chance's", {
   study <- study_of("1a_prior_sampling")$functions
   x <- withr::with_seed(1, matrix(runif(40000), ncol = 40))
   check <- list(distribution = "beta", beta_a = 1)
@@ -10,7 +10,7 @@ test_that("1a: the gap is the largest one between the distributions, next to cha
   )
 })
 
-test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with more runs", {
+test_that("1a: chance explains 1 point at 26,569 draws, less with more runs", {
   study <- study_of("1a_prior_sampling")$functions
   expect_equal(study$gap_by_chance(26569), 0.01)
   # compared with the recipe it takes more
@@ -37,7 +37,7 @@ test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with
   expect_equal(study$chance_gap(wrong), now)
 })
 
-test_that("1a: drawing each prior in R, without Stan, gives the expected distributions", {
+test_that("1a: each prior drawn in R, without Stan, is as expected", {
   opened <- study_of("1a_prior_sampling")
   study <- opened$functions
   design <- opened$tasks
@@ -90,7 +90,7 @@ test_that("1a: drawing each prior in R, without Stan, gives the expected distrib
   }
 })
 
-test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior", {
+test_that("1a: the curve of a share is flat for a = k / 2, the joint prior", {
   study <- study_of("1a_prior_sampling")$functions
   at <- seq(-0.99, 0.99, by = 0.01)
   expect_equal(
@@ -105,7 +105,7 @@ test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior
   )
 })
 
-test_that("2a: evenly spread ranks are as expected, and stop at about 523 datasets", {
+test_that("2a: even ranks are as expected, and stop at about 523 datasets", {
   study <- study_of("2a_posterior")$functions
   table <- function(rank) {
     study$rank_tables(data.frame(
@@ -135,7 +135,7 @@ test_that("2a: evenly spread ranks are as expected, and stop at about 523 datase
   expect_equal(ceiling(500 * (now / 0.01275)^2), 523, tolerance = 0.005)
 })
 
-test_that("2a: the log likelihood is that of the data, and notices a posterior that is the prior", {
+test_that("2a: the log likelihood is right, and shows if data are ignored", {
   study <- study_of("2a_posterior")$functions
   withr::local_seed(1)
   data <- study$truth_and_data("flat_r", 50, 3)
@@ -216,7 +216,7 @@ test_that("2b: every method is compared with OLS on the same datasets", {
   expect_equal(study$mcse_of_score(one), all[flat_r])
 })
 
-test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations", {
+test_that("2b: the MCSE of a ratio is its spread over many simulations", {
   study <- study_of("2b_estimation")$functions
   simulated <- function() {
     shared <- rexp(100)
@@ -252,7 +252,7 @@ test_that("2b: the interval score is the width, plus 40 times the miss", {
   expect_equal(which.min(scores), 2)
 })
 
-test_that("2b: a fit has least squares next to it, and its score is over all slopes", {
+test_that("2b: least squares is next to a fit; its score is over all slopes", {
   opened <- study_of("2b_estimation")
   study <- opened$functions
   task <- which(vapply(
@@ -290,7 +290,7 @@ test_that("2b: a fit has least squares next to it, and its score is over all slo
   expect_equal(score, mean(interval[, 2] - interval[, 1] + 40 * missed))
 })
 
-test_that("JZS and Zellner-Siow give Bayes factors and estimates from one model", {
+test_that("JZS and Zellner-Siow: Bayes factors and estimates from one model", {
   bayes <- study_of("3b_nested_models")$functions
   estimates <- study_of("2b_estimation")$functions
   data <- withr::with_seed(1, data.frame(x1 = rnorm(60), x2 = rnorm(60)))
@@ -373,7 +373,7 @@ test_that("3a: the noise is that of the runs on one dataset", {
   )
 })
 
-test_that("3a: calibration finds right Bayes factors, too high ones and too strong ones", {
+test_that("3a: calibration sees right, too high and too strong Bayes factors", {
   study <- study_of("3a_calibration")$functions
   # probabilities of 1/2 on average, and models that follow them
   right <- withr::with_seed(1, {

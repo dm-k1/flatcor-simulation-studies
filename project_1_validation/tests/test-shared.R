@@ -51,7 +51,7 @@ test_that("data from the prior: R-squared follows from the slopes and noise", {
   expect_equal(drawn$r_squared, explained / (explained + drawn$noise_sd^2))
 })
 
-test_that("a growing dataset goes from the first to the last number of people", {
+test_that("a dataset grows from the first to the last number of people", {
   expect_equal(shared$growing_n(50, 5000, 3), c(50, 500, 5000))
 })
 
@@ -128,7 +128,7 @@ test_that("divergent transitions are counted over all chains", {
   expect_equal(shared$divergent_transitions(list(fit = NULL)), 3)
 })
 
-test_that("a Bayes factor is the difference of the two log marginal likelihoods", {
+test_that("a Bayes factor is the difference of two log marginal likelihoods", {
   # BayesFactor's model without predictors: the evidence is that of no model
   none <- shared$log_bayes_factor(NULL, NULL)
   expect_equal(c(none$log_bf, none$error, none$divergent), c(0, 0, 0))
