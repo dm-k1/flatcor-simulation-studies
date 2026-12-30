@@ -32,9 +32,11 @@ run_in_s3="s3://$BUCKET/$RUN_NAME"
 
 ## ---- What AWS knows ---------------------------------------------------------
 
-## The files of the run, in $copy
+## The files of the run, in $copy. Without --exact-timestamps, sync leaves out a
+## file that changed but kept its size, such as one with only another time in it
 fetch() {
   aws s3 sync --region "$REGION" "$run_in_s3" "$copy" --only-show-errors \
+    --exact-timestamps \
     --exclude "*" --include "project_*/progress/*" --include machine.txt \
     2> /dev/null
 }
