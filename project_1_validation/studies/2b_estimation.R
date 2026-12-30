@@ -240,7 +240,7 @@ coverage <- function(x1) {
 
 ## x2: the true slope of x2; others: that of every predictor after it (NA: there
 ## are none)
-slopes <- function(
+with_slopes <- function(
   name,
   k,
   x2,
@@ -260,19 +260,19 @@ slopes <- function(
 }
 
 design <- rbind(
-  slopes("sparse", k = 2, x2 = 0.3),
-  slopes("dense", k = 2, x2 = 0.1),
-  slopes("sparse", k = 10, x2 = 0.3, others = 0),
-  slopes("dense", k = 10, x2 = 0.1, others = 0.1)
+  with_slopes("sparse", k = 2, x2 = 0.3),
+  with_slopes("dense", k = 2, x2 = 0.1),
+  with_slopes("sparse", k = 10, x2 = 0.3, others = 0),
+  with_slopes("dense", k = 10, x2 = 0.1, others = 0.1)
 )
 
 ## For the smoke test: two and ten predictors, and one dataset so large that
 ## every method must find its slopes
 small <- rbind(
-  slopes("sparse", k = 2, x2 = 0.3, n = 50, correlation = 0),
-  slopes("dense", k = 2, x2 = 0.1, n = 50, correlation = 0),
-  slopes("sparse", k = 10, x2 = 0.3, others = 0, n = 50, correlation = 0),
-  slopes("sparse", k = 2, x2 = 0.3, n = 10000, correlation = 0)
+  with_slopes("sparse", k = 2, x2 = 0.3, n = 50, correlation = 0),
+  with_slopes("dense", k = 2, x2 = 0.1, n = 50, correlation = 0),
+  with_slopes("sparse", k = 10, x2 = 0.3, others = 0, n = 50, correlation = 0),
+  with_slopes("sparse", k = 2, x2 = 0.3, n = 10000, correlation = 0)
 )
 
 ## Why these numbers: README.md in this folder
