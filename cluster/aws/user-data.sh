@@ -37,9 +37,15 @@ CHECKOUT="__CHECKOUT__"
 STUDIES="__STUDIES__"
 MAX_HOURS="__MAX_HOURS__"
 
+run_in_s3="s3://$BUCKET/$RUN_NAME"
 LOG=/var/log/flatcor-run.log
 exec > "$LOG" 2>&1
 set -x
+
+## the log so far
+copy_log() {
+  aws s3 cp "$LOG" "$run_in_s3/run.log" --only-show-errors || true
+}
 
 ## every value filled in, or stop here (cluster/aws/keep_running.sh then
 ## stops too, instead of launching new machines that would stop the same way)
@@ -49,7 +55,10 @@ for name in BUCKET RUN_NAME SMOKE REPOSITORY CHECKOUT STUDIES MAX_HOURS; do
 done
 if [ -n "$unfilled" ]; then
   echo "User data not filled in:$unfilled"
-  case "$BUCKET" in __*__) ;; *) aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors ;; esac
+  case "$BUCKET" in
+    __*__) ;; # nowhere to copy it to
+    *) copy_log ;;
+  esac
   shutdown -h now
   exit 1
 fi
@@ -58,25 +67,26 @@ fi
 ## machine shuts down 20 minutes later, whatever happens
 shutdown -h "+$((MAX_HOURS * 60 + 20))"
 
-## the log so far, over that of an earlier run with this name: its "exited with
-## status 0" would tell keep_running.sh that this run is finished too
-aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
+## over the log of an earlier run with this name: its "exited with status 0"
+## would tell keep_running.sh that this run is finished too
+copy_log
 
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
+  local folder=. project part
   cd /opt/flatcor-simulation-studies 2>/dev/null || true
-  folder=.
   [ "$SMOKE" = "1" ] && folder=cache/smoke
   # first stop the copies in the background: an older one must not end last
   [ -n "$copying" ] && kill "$copying" && wait "$copying"
   [ "$SMOKE" = "1" ] || backup_batches
   for project in "$folder"/project_*; do
     for part in results progress; do
-      aws s3 sync "$project/$part" "s3://$BUCKET/$RUN_NAME/$(basename "$project")/$part" --only-show-errors || true
+      aws s3 sync "$project/$part" \
+        "$run_in_s3/$(basename "$project")/$part" --only-show-errors || true
     done
   done
-  aws s3 sync "$folder/cache/logs" "s3://$BUCKET/$RUN_NAME/logs" --only-show-errors || true
-  aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
+  aws s3 sync "$folder/cache/logs" "$run_in_s3/logs" --only-show-errors || true
+  copy_log
   shutdown -h now
 }
 trap finish EXIT
@@ -86,8 +96,9 @@ trap finish EXIT
 ## of a running study (.running): a next instance would wait for this one to
 ## give a sign of life
 backup_batches() {
+  local project
   for project in project_*; do
-    aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \
+    aws s3 sync "$project/batches" "$run_in_s3/$project/batches" \
       --exclude "*.partial" --exclude "*.running" --only-show-errors || true
   done
 }
@@ -111,7 +122,7 @@ models_in_s3() {
   processor=$(sed -n 's/^model name[^:]*: *//p' /proc/cpuinfo |
     head -1 |
     tr -cs 'A-Za-z0-9\n' '-')
-  echo "s3://$BUCKET/$RUN_NAME/models/${IMAGE##*:}-$processor.tar"
+  echo "$run_in_s3/models/${IMAGE##*:}-$processor.tar"
 }
 
 ## none there, or not complete: then they are compiled as always
@@ -158,32 +169,42 @@ keep_copying() {
       backup_batches
       last=$SECONDS
     fi
-    [ -n "$warned" ] &&
-      aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors
+    [ -n "$warned" ] && copy_log
   done
+}
+
+## it cannot start: say why, for keep_running.sh and look_at_run.sh
+cannot_start() { # <why>
+  echo "$1"
+  exit 1
 }
 
 ## Docker, git and the code, from where the launch says, at the version it says
 dnf install -y docker git
 systemctl start docker
-git clone "$REPOSITORY" /opt/flatcor-simulation-studies || { echo "Cannot download the code from $REPOSITORY"; exit 1; }
+git clone "$REPOSITORY" /opt/flatcor-simulation-studies ||
+  cannot_start "Cannot download the code from $REPOSITORY"
 cd /opt/flatcor-simulation-studies || exit 1
-git checkout --quiet "$CHECKOUT" || { echo "No such commit or branch: $CHECKOUT"; exit 1; }
+git checkout --quiet "$CHECKOUT" ||
+  cannot_start "No such commit or branch: $CHECKOUT"
 git log --oneline -1
 
 ## the image built for this checkout's environment (cluster/image_tag.sh); a
 ## commit whose environment has no published image stops here
 IMAGE="ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
-docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; }
+docker pull "$IMAGE" ||
+  cannot_start "No image for this environment: $IMAGE"
 
 ## a real run: first what an earlier instance of this run left, then copies
 ## while it runs
 copying=""
 if [ "$SMOKE" != "1" ]; then
   for project in project_*; do
-    aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
+    aws s3 sync "$run_in_s3/$project/batches" "$project/batches" \
+      --only-show-errors
     # the copy makes the folder, also when there is nothing in S3
-    [ -n "$(ls -A "$project/batches")" ] && echo "continuing from the batches of $project in S3"
+    [ -n "$(ls -A "$project/batches")" ] &&
+      echo "continuing from the batches of $project in S3"
   done
   get_models
   keep_copying &
