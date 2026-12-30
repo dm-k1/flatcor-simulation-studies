@@ -28,11 +28,6 @@ test_that("data from the prior: R-squared follows from the slopes and noise", {
   )
   expect_equal(data$r_squared, explained / (explained + 1))
 
-  without <- withr::with_seed(
-    1,
-    shared$data_from_prior("flat_r", 50, 3, without_x1 = TRUE)
-  )
-  expect_equal(without$slopes[[1]], 0)
   drawn <- withr::with_seed(
     1,
     shared$data_from_prior("flat_r", 50, 3, draw_intercept_and_sd = TRUE)

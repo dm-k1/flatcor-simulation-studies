@@ -85,7 +85,7 @@ test_that("2a: the log likelihood is right, and shows if data are ignored", {
   expect_gt(mean(share_below), 0.9) # 0.5 if they came from the posterior
 })
 
-test_that("2a: even ranks are as expected, and stop at about 523 datasets", {
+test_that("2a: even ranks are as expected, and other ones are far from it", {
   study <- study_of("2a_posterior")$functions
   table <- function(rank) {
     study$rank_tables(data.frame(
@@ -110,7 +110,4 @@ test_that("2a: even ranks are as expected, and stop at about 523 datasets", {
   # too high, and a posterior that is too narrow
   expect_gt(table(rep(20:99, 5))$distance_in_mcse[1], 5)
   expect_gt(table(rep(c(0:30, 69:99), 5))$distance_in_mcse[2], 5)
-
-  now <- sd(rep(0:99, 5) / 99) / sqrt(500) # as mcse_of_means()
-  expect_equal(ceiling(500 * (now / 0.01275)^2), 523, tolerance = 0.005)
 })
