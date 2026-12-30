@@ -9,11 +9,12 @@
 ##  cluster/README.md, "On AWS".
 ##
 ##  A spot instance can be taken back by AWS at any moment, and its disk
-##  with it. So a real run copies the finished batches to S3 every 5 minutes,
-##  and starts by copying back what an earlier instance with the same
-##  RUN_NAME left there: launched again after an interruption, it continues
-##  where that one was, losing at most 5 minutes of work. (The smoke test
-##  always starts from scratch.)
+##  with it. So a real run copies the finished batches to S3 every minute, and
+##  every few seconds once AWS has warned that it takes the instance back, 2
+##  minutes ahead. It starts by copying back what an earlier instance with the
+##  same RUN_NAME left there: launched again after an interruption, it
+##  continues where that one was, losing at most about a minute of work. (The
+##  smoke test always starts from scratch.)
 ##
 ##  Set per run (launch.sh fills them in; a value left as
 ##  __NAME__ stops the run before anything else, saying which):
@@ -66,6 +67,8 @@ finish() {
   cd /opt/flatcor-simulation-studies 2>/dev/null || true
   folder=.
   [ "$SMOKE" = "1" ] && folder=cache/smoke
+  # first stop the copies in the background: an older one must not end last
+  [ -n "$copying" ] && kill "$copying" && wait "$copying"
   [ "$SMOKE" = "1" ] || backup_batches
   for project in "$folder"/project_*; do
     for part in results progress; do
@@ -89,6 +92,37 @@ backup_batches() {
   done
 }
 
+## has AWS warned that it takes this instance back? Without a warning the
+## address does not exist
+taken_back_soon() {
+  local metadata=http://169.254.169.254/latest token
+  token=$(curl -sf --max-time 2 -X PUT "$metadata/api/token" \
+    -H "X-aws-ec2-metadata-token-ttl-seconds: 60") &&
+    curl -sf --max-time 2 -o /dev/null -H "X-aws-ec2-metadata-token: $token" \
+      "$metadata/meta-data/spot/instance-action"
+}
+
+## in the background during a real run, one copy after the other
+keep_copying() {
+  set +x # or every look is in the log
+  # bash does this only after the command that runs, so a copy is finished first
+  trap 'exit 0' TERM
+  local last=$SECONDS warned=""
+  while true; do
+    sleep 5
+    if [ -z "$warned" ] && taken_back_soon; then
+      warned=yes
+      echo "AWS takes this instance back in 2 minutes: copying all the time"
+    fi
+    if [ -n "$warned" ] || [ $((SECONDS - last)) -ge 60 ]; then
+      backup_batches
+      last=$SECONDS
+    fi
+    [ -n "$warned" ] &&
+      aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors
+  done
+}
+
 ## Docker, git and the code, from where the launch says, at the version it says
 dnf install -y docker git
 systemctl start docker
@@ -102,15 +136,17 @@ git log --oneline -1
 IMAGE="ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
 docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; }
 
-## a real run: first what an earlier instance of this run left, then a copy
-## every 5 minutes while it runs
+## a real run: first what an earlier instance of this run left, then copies
+## while it runs
+copying=""
 if [ "$SMOKE" != "1" ]; then
   for project in project_*; do
     aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
     # the copy makes the folder, also when there is nothing in S3
     [ -n "$(ls -A "$project/batches")" ] && echo "continuing from the batches of $project in S3"
   done
-  while true; do sleep 300; backup_batches; done &
+  keep_copying &
+  copying=$!
 fi
 
 ## the run. After MAX_HOURS it is told to stop, and its status is 124
