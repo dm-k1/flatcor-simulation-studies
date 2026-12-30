@@ -106,14 +106,16 @@ sbatch run_validation.sbatch
 
 ## On AWS
 
-One run is one EC2 spot machine, which deletes itself when it is done. Three files in
-[`aws/`](aws/) do this:
+One run is one EC2 spot machine, which deletes itself when it is done. These
+files in [`aws/`](aws/) are for that:
 
 | File | What it does |
 |---|---|
 | [`settings.example`](aws/settings.example) | The settings of one run. Copy it to somewhere outside the repository and fill it in |
 | [`launch.sh`](aws/launch.sh) | Starts the machine, and prints its id. **From then on it costs money** |
 | [`user-data.sh`](aws/user-data.sh) | What the machine does: it installs Docker, downloads the code at the commit you gave, runs it in the published image, copies the results, the progress and the logs to `s3://<bucket>/<run name>/`, and shuts down |
+| [`keep_running.sh`](aws/keep_running.sh) | Runs on your own computer, and starts a new machine when AWS took the old one back |
+| [`look_at_run.sh`](aws/look_at_run.sh) | Shows what a run is doing, or how it ended. It only looks |
 
 ```bash
 aws login
@@ -138,4 +140,14 @@ is gone, the end of the run's log in S3 says why. If the run finished, stopped o
 
 ```bash
 caffeinate -i cluster/aws/keep_running.sh my-run.settings i-0123456789abcdef0
+```
+
+**To follow a run,** use [`aws/look_at_run.sh`](aws/look_at_run.sh). With
+`watch` it shows the log as it comes, how many datasets are done, the time
+passed and left, and how busy the machine is. Without `watch` it looks once. It
+looks inside the machine with AWS Systems Manager, so its role needs the policy
+`AmazonSSMManagedInstanceCore`.
+
+```bash
+cluster/aws/look_at_run.sh my-run.settings watch
 ```
