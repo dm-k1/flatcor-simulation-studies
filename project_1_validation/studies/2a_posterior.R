@@ -128,20 +128,13 @@ rank_tables <- function(results) {
 
 ## ---- What runs --------------------------------------------------------------
 
-priors <- c(
-  "independent_partial_r",
-  "joint_partial_r",
-  "flat_r",
-  "flat_r_squared"
-)
-
 design <- rbind(
-  create_design(prior = priors, n = 60, k = 8),
-  create_design(prior = priors, n = 50, k = 3)
+  create_design(prior = flatcor_priors, n = 60, k = 8),
+  create_design(prior = flatcor_priors, n = 50, k = 3)
 )
 
 ## For the smoke test: the small size
-small <- create_design(prior = priors, n = 50, k = 3)
+small <- create_design(prior = flatcor_priors, n = 50, k = 3)
 
 ## Why these numbers: README.md in this folder
 simulation(

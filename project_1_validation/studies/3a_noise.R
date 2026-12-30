@@ -86,20 +86,13 @@ noise <- function(results) {
 
 ## ---- What runs --------------------------------------------------------------
 
-priors <- c(
-  "independent_partial_r",
-  "joint_partial_r",
-  "flat_r",
-  "flat_r_squared"
-)
-
 design <- rbind(
-  create_design(prior = priors, n = 50, k = 3, runs = 5),
-  create_design(prior = priors, n = 200, k = 8, runs = 5)
+  create_design(prior = flatcor_priors, n = 50, k = 3, runs = 5),
+  create_design(prior = flatcor_priors, n = 200, k = 8, runs = 5)
 )
 
 ## For the smoke test: the small size
-small <- create_design(prior = priors, n = 50, k = 3, runs = 5)
+small <- create_design(prior = flatcor_priors, n = 50, k = 3, runs = 5)
 
 ## Why these numbers: README.md in this folder
 simulation(

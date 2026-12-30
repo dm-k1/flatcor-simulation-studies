@@ -67,6 +67,7 @@ test_that("every method fits with its own prior or scale", {
     ""
   )
   expect_equal(unname(priors), names(shared$flatcor_models))
+  expect_equal(shared$flatcor_priors, names(shared$flatcor_models))
   expect_equal(
     names(shared$all_models),
     c(names(shared$flatcor_models), "JZS default", "Zellner-Siow")

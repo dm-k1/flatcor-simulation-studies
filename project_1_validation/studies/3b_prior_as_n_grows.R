@@ -79,16 +79,9 @@ prior_gap_tables <- function(results) {
 
 ## ---- What runs --------------------------------------------------------------
 
-priors <- c(
-  "independent_partial_r",
-  "joint_partial_r",
-  "flat_r",
-  "flat_r_squared"
-)
-
 grows <- function(to_n, steps) {
   create_design(
-    prior = priors,
+    prior = flatcor_priors,
     from_n = 30,
     to_n = to_n,
     steps = steps,

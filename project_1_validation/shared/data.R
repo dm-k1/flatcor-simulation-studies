@@ -27,6 +27,15 @@ correlation_matrix <- function(k, correlation) {
 ## As the Stan model computes it
 covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 
+## The priors that are tested, for a design with a row per prior (2a, 3a, 3b.7).
+## The same four as flatcor_models, in methods.R
+flatcor_priors <- c(
+  "independent_partial_r",
+  "joint_partial_r",
+  "flat_r",
+  "flat_r_squared"
+)
+
 ## The effect drawn from the prior being tested (2a, 3a): predictors with
 ## correlation .3 (centred), and coefficients from the prior. The intercept and
 ## noise SD are 0 and 1, or drawn from proper_priors(). Without x1 its
