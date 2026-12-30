@@ -127,7 +127,9 @@ The machine needs a role that may read and write the bucket. With 32 cores there
 **When AWS takes the machine back.** It can do that at any moment, the disk included. So a real run
 copies the finished batches to S3 every minute, and all the time once AWS warns
 that it takes the machine back, 2 minutes ahead. A new machine with the same run
-name first copies them back and goes on from there. Never have two machines with the same run name.
+name first copies them back and goes on from there. It also takes over the
+compiled models, if its processor is the same.
+Never have two machines with the same run name.
 
 [`aws/keep_running.sh`](aws/keep_running.sh), run in the background on your own computer, starts that
 new machine for you, at most 12 times. Every 2 minutes it looks if the machine is still there. When it

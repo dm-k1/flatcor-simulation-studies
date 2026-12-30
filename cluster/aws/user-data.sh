@@ -102,17 +102,57 @@ taken_back_soon() {
       "$metadata/meta-data/spot/instance-action"
 }
 
+## the compiled models, for the next instance of this run: compiling takes
+## minutes with one core. One file per image and kind of processor, so an
+## instance never gets those of another. A tar file, because S3 keeps no dates,
+## by which a model is seen to be up to date, and no right to run a file
+models_in_s3() {
+  local processor
+  processor=$(sed -n 's/^model name[^:]*: *//p' /proc/cpuinfo |
+    head -1 |
+    tr -cs 'A-Za-z0-9\n' '-')
+  echo "s3://$BUCKET/$RUN_NAME/models/${IMAGE##*:}-$processor.tar"
+}
+
+## none there, or not complete: then they are compiled as always
+get_models() {
+  mkdir -p cache
+  # looking first keeps the copy's "fatal error" out of the log of a first run
+  if aws s3 ls "$(models_in_s3)" > /dev/null &&
+    aws s3 cp "$(models_in_s3)" models.tar --only-show-errors &&
+    tar -xf models.tar -C cache; then
+    echo "using the models that an earlier instance compiled"
+  else
+    echo "no compiled models in S3 for this image and processor: compiling them"
+    rm -rf cache/flatcor_models
+  fi
+  rm -f models.tar
+}
+
+put_models() {
+  tar -cf models.tar -C cache flatcor_models &&
+    aws s3 cp models.tar "$(models_in_s3)" --only-show-errors
+  rm -f models.tar
+}
+
 ## in the background during a real run, one copy after the other
 keep_copying() {
   set +x # or every look is in the log
   # bash does this only after the command that runs, so a copy is finished first
   trap 'exit 0' TERM
-  local last=$SECONDS warned=""
+  local last=$SECONDS warned="" models=""
+  grep -q "^using the models" "$LOG" && models=there
   while true; do
     sleep 5
     if [ -z "$warned" ] && taken_back_soon; then
       warned=yes
       echo "AWS takes this instance back in 2 minutes: copying all the time"
+    fi
+    # a study's progress is written when all models are compiled
+    if [ -z "$models" ] &&
+      compgen -G "project_*/progress/*.csv" > /dev/null; then
+      put_models
+      models=there
     fi
     if [ -n "$warned" ] || [ $((SECONDS - last)) -ge 60 ]; then
       backup_batches
@@ -145,6 +185,7 @@ if [ "$SMOKE" != "1" ]; then
     # the copy makes the folder, also when there is nothing in S3
     [ -n "$(ls -A "$project/batches")" ] && echo "continuing from the batches of $project in S3"
   done
+  get_models
   keep_copying &
   copying=$!
 fi
