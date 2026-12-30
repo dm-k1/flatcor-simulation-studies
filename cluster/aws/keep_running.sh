@@ -19,8 +19,8 @@
 ##                                          since a new machine would only
 ##                                          stop on the same error
 ##    "No image for this environment"      user-data.sh found no published
-##                                          image for the commit's renv.lock
-##                                          and Dockerfile (cluster/image_tag.sh):
+##                                          image for the commit's renv.lock and
+##                                          Dockerfile (cluster/image_tag.sh):
 ##                                          stop, as for an error
 ##    "User data not filled in", "Cannot
 ##    download the code", "No such commit"  the user data is wrong: stop, as
@@ -97,7 +97,8 @@ while true; do
       fi
       echo "$(date +%H:%M) $run: $id is $state without finishing (status: ${status:-none}); launching a new one"
       new=""
-      for _ in $(seq 1 20); do  # the spot limit can take a few minutes to free up
+      # the spot limit can take a few minutes to free up
+      for _ in $(seq 1 20); do
         new=$(launch); [ -n "$new" ] && break; sleep 60
       done
       if [ -n "$new" ]; then

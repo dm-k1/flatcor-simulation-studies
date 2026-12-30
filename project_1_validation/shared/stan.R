@@ -1,6 +1,6 @@
 ## =====================================================================
-##  Fitting flatcor's models with Stan, where the compiled models are kept, and what is
-##  taken from a fit
+##  Fitting flatcor's models with Stan, where the compiled models are kept, and
+##  what is taken from a fit
 ## =====================================================================
 
 ## For the intercept and sigma, where the prior itself is drawn from (1a, 2a):
@@ -10,24 +10,27 @@ proper_priors <- function() {
     brms::set_prior("lognormal(0, 1)", class = "sigma")
 }
 
-## Stan draws outside R, so each fit gets a seed drawn in R. The scheduler starts R's
-## generator for every dataset, so it is the same when a dataset is run again.
+## Stan draws outside R, so each fit gets a seed drawn in R. The scheduler
+## starts R's generator for every dataset, so it is the same when a dataset is
+## run again.
 new_seed <- function() sample.int(1e9, 1)
 
 ## CmdStan's programs and BridgeStan's libraries, named after their Stan code
 ## (models/compile.R makes them)
 models_folder <- function() file.path(getwd(), "cache", "flatcor_models")
 
-## flatcor's model, with the settings that are the same everywhere. `iter` is per chain, with
-## the 1,000 for warmup: bridge sampling needs 10,000 draws, estimates fewer. It uses the
-## compiled models above, and deletes the files CmdStan leaves, which would fill a worker's
-## disk. Without the warning about divergent transitions: divergent_transitions() counts them.
-## The seed goes along with the fit, as attr(fit, "seed"), so the studies can save it.
+## flatcor's model, with the settings that are the same everywhere. `iter` is
+## per chain, with the 1,000 for warmup: bridge sampling needs 10,000 draws,
+## estimates fewer. It uses the compiled models above, and deletes the files
+## CmdStan leaves, which would fill a worker's disk. Without the warning about
+## divergent transitions: divergent_transitions() counts them. The seed goes
+## along with the fit, as attr(fit, "seed"), so the studies can save it.
 fit_flatcor <- function(
   formula,
   data,
   prior,
-  other_priors = reference_priors(), # flatcor's own: a flat intercept and 1/sigma
+  # flatcor's own: a flat intercept and 1/sigma
+  other_priors = reference_priors(),
   chains = 4,
   iter = 11000,
   adapt_delta = 0.95,
@@ -55,7 +58,8 @@ fit_flatcor <- function(
     other_priors = other_priors,
     backend = "cmdstanr",
     chains = chains,
-    cores = min(chains, getOption("mc.cores", 1)), # in a run: `cores_per_worker` in run.R
+    # in a run: `cores_per_worker` in run.R
+    cores = min(chains, getOption("mc.cores", 1)),
     warmup = 1000,
     iter = iter,
     control = list(adapt_delta = adapt_delta),
@@ -69,8 +73,8 @@ fit_flatcor <- function(
   fit
 }
 
-## On Linux every model loads CmdStan's TBB library when it starts, and a compile
-## can rebuild that file under a running model. The workers get a copy.
+## On Linux every model loads CmdStan's TBB library when it starts, and a
+## compile can rebuild that file under a running model. The workers get a copy.
 use_own_tbb <- function() {
   if (Sys.info()[["sysname"]] != "Linux") {
     return(invisible())
@@ -99,7 +103,7 @@ use_own_tbb <- function() {
 }
 
 
-## ---- What is taken from a fit ----------------------------------------------------------
+## ---- What is taken from a fit -----------------------------------------------
 
 ## The number of divergent transitions, over all chains
 divergent_transitions <- function(fit) {
@@ -107,7 +111,8 @@ divergent_transitions <- function(fit) {
   sum(vapply(per_chain, function(chain) sum(chain[, "divergent__"]), 1))
 }
 
-## All draws of a fit, with R-squared: f^2 / (1 + f^2), with f^2 = b' Sigma b / sigma^2
+## All draws of a fit, with R-squared: f^2 / (1 + f^2), with f^2 = b' Sigma b /
+## sigma^2
 draws_with_r_squared <- function(fit) {
   draws <- posterior::as_draws_array(fit)
   values <- unclass(posterior::as_draws_matrix(draws))

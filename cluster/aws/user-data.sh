@@ -57,6 +57,10 @@ fi
 ## machine shuts down 20 minutes later, whatever happens
 shutdown -h "+$((MAX_HOURS * 60 + 20))"
 
+## the log so far, over that of an earlier run with this name: its "exited with
+## status 0" would tell keep_running.sh that this run is finished too
+aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
+
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
   cd /opt/flatcor-simulation-studies 2>/dev/null || true
@@ -74,10 +78,10 @@ finish() {
 }
 trap finish EXIT
 
-## the batches to S3 (the scheduler writes each file under a temporary name first
-## and then renames it, so a copy never holds half a batch). Not the lock of a
-## running study (.running): a next instance would wait for this one to give a
-## sign of life
+## the batches to S3 (the scheduler writes each file under a temporary name
+## first and then renames it, so a copy never holds half a batch). Not the lock
+## of a running study (.running): a next instance would wait for this one to
+## give a sign of life
 backup_batches() {
   for project in project_*; do
     aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \
@@ -103,7 +107,8 @@ docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; 
 if [ "$SMOKE" != "1" ]; then
   for project in project_*; do
     aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
-    [ -d "$project/batches" ] && echo "continuing from the batches of $project in S3"
+    # the copy makes the folder, also when there is nothing in S3
+    [ -n "$(ls -A "$project/batches")" ] && echo "continuing from the batches of $project in S3"
   done
   while true; do sleep 300; backup_batches; done &
 fi

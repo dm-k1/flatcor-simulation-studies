@@ -1,5 +1,0 @@
-generate,analyse,arg_prior,arg_from_n,arg_to_n,arg_steps,arg_k,target_type,target,batch,label_criterion
-growing_sample,gap_to_limit,independent_partial_r,30,100000,4,3,count,20,5,3b.7
-growing_sample,gap_to_limit,joint_partial_r,30,100000,4,3,count,20,5,3b.7
-growing_sample,gap_to_limit,flat_r,30,100000,4,3,count,20,5,3b.7
-growing_sample,gap_to_limit,flat_r_squared,30,100000,4,3,count,20,5,3b.7

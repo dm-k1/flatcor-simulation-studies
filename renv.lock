@@ -280,16 +280,18 @@
     },
     "SimScheduler": {
       "Package": "SimScheduler",
-      "Version": "0.0.0.9000",
+      "Version": "0.2.0",
       "Source": "GitHub",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "SimScheduler",
-      "RemoteRef": "main",
-      "RemoteSha": "de394613a793849cdd18cc539b9209d238ffe71a",
+      "RemoteRef": "v0.2.0",
+      "RemoteSha": "7d26b298cc4aa8a9033033975cbdde87451326ff",
       "Requirements": [
+        "R",
         "cached",
+        "cli",
         "codetools",
         "crew",
         "digest",
@@ -512,14 +514,23 @@
     },
     "cached": {
       "Package": "cached",
-      "Version": "0.1.0.9002",
+      "Version": "0.3.0",
       "Source": "GitHub",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "cached",
-      "RemoteRef": "main",
-      "RemoteSha": "1f11259dcb0e2d4ea518181e9d036c41a723ba95"
+      "RemoteRef": "v0.3.0",
+      "RemoteSha": "7fa368a95f395b8a690a9331d63a403eb8adb936",
+      "Requirements": [
+        "R",
+        "cli",
+        "codetools",
+        "methods",
+        "rlang",
+        "stats",
+        "utils"
+      ]
     },
     "cachem": {
       "Package": "cachem",
@@ -1228,14 +1239,14 @@
     },
     "flatcor": {
       "Package": "flatcor",
-      "Version": "0.5.0",
+      "Version": "0.6.0",
       "Source": "GitHub",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "dm-k1",
       "RemoteRepo": "flatcor",
-      "RemoteRef": "v0.5.0",
-      "RemoteSha": "1226cc589830d962143c4151d234517f7d0b81bd",
+      "RemoteRef": "v0.6.0",
+      "RemoteSha": "4b23f8aa70e900a8b6d192dbfa1815ffb73ef49d",
       "Requirements": [
         "R",
         "brms",

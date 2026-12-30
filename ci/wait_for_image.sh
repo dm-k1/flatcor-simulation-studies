@@ -1,17 +1,18 @@
 #!/bin/sh
-# Wait until the container image of this checkout is published. Only for a study that is
-# tested in an image; without one, delete this file.
+# Wait until the container image of this checkout is published. Only for a study
+# that is tested in an image; without one, delete this file.
 #
 #   ci/wait_for_image.sh <image:tag> <branch> <commit>
 #
-# <commit> is the last commit of the branch. In a pull request that is not GITHUB_SHA,
-# which is a temporary merge with main.
+# <commit> is the last commit of the branch. In a pull request that is not
+# GITHUB_SHA, which is a temporary merge with main.
 #
-# When the image is there it returns at once. As long as any build of the branch is busy
-# it waits: the build can belong to an earlier push. It fails when the build of this commit
-# failed, or when after 5 looks there is no image and nothing is being built. Two looks are
-# WAIT seconds apart (default 60): both workflows start together, so the first look can be
-# too early. Needs GH_TOKEN and GITHUB_REPOSITORY, and image.yml as the workflow that builds.
+# When the image is there it returns at once. As long as any build of the branch
+# is busy it waits: the build can belong to an earlier push. It fails when the
+# build of this commit failed, or when after 5 looks there is no image and
+# nothing is being built. Two looks are WAIT seconds apart (default 60): both
+# workflows start together, so the first look can be too early. Needs GH_TOKEN
+# and GITHUB_REPOSITORY, and image.yml as the workflow that builds.
 set -e
 image=$1
 branch=$2

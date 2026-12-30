@@ -1,5 +1,5 @@
 test_that("1a: the gap is the largest one between the distributions, next to chance's", {
-  study <- open_plan("1a_prior_sampling")$functions
+  study <- study_of("1a_prior_sampling")$functions
   x <- withr::with_seed(1, matrix(runif(40000), ncol = 40))
   check <- list(distribution = "beta", beta_a = 1)
   expect_lt(study$largest_gap(x, check), study$gap_by_chance(40000))
@@ -11,7 +11,7 @@ test_that("1a: the gap is the largest one between the distributions, next to cha
 })
 
 test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with more runs", {
-  study <- open_plan("1a_prior_sampling")$functions
+  study <- study_of("1a_prior_sampling")$functions
   expect_equal(study$gap_by_chance(26569), 0.01)
   # compared with the recipe it takes more
   recipe <- study$draws_expected(list(distribution = "recipe"))
@@ -26,29 +26,30 @@ test_that("1a: chance explains 1 percentage point at 26,569 draws, and less with
     variable = "R_squared",
     draws = lapply(1:4, run)
   )
-  now <- study$chance_gap(results, target = 0.01)
+  now <- study$chance_gap(results)
   expect_equal(now$precision / (1.63 / sqrt(16000)), 1, tolerance = 0.1)
   # as many runs as give 26,569 draws of 4,000 each
-  expect_equal(now$needed, 7, tolerance = 0.2)
+  needed <- SimScheduler::needed_for_mcse(now$precision, 0.01, 4)
+  expect_equal(needed, 7, tolerance = 0.2)
   # the rule does not look at whether the draws are right
   wrong <- results
   wrong$draws <- lapply(results$draws, function(x) x / 2)
-  expect_equal(study$chance_gap(wrong, target = 0.01), now)
+  expect_equal(study$chance_gap(wrong), now)
 })
 
 test_that("1a: drawing each prior in R, without Stan, gives the expected distributions", {
-  opened <- open_plan("1a_prior_sampling")
+  opened <- study_of("1a_prior_sampling")
   study <- opened$functions
-  plan <- opened$plan
-  names(plan) <- sub("^arg_", "", names(plan))
+  design <- opened$tasks
   expect_equal(
-    paste(plan$k, plan$correlation),
+    paste(design$k, design$correlation),
     c("1 0", "3 0", "3 0.4", "8 0", "8 0.4")
   )
 
-  # the draws as a run would give them: R-squared and the partial correlation of x2
+  # the draws as a run would give them: R-squared and the partial correlation of
+  # x2
   settings <- merge(
-    plan[plan$k > 1, c("k", "n", "correlation")],
+    design[design$k > 1, c("k", "n", "correlation")],
     names(study$flatcor_models)
   )
   names(settings)[4] <- "method"
@@ -61,7 +62,7 @@ test_that("1a: drawing each prior in R, without Stan, gives the expected distrib
     )
     draws <- list(
       attr(slopes, "R_squared"),
-      study$partial_correlations(slopes, covariance)[, 2]
+      study$partial_correlations_of(slopes, covariance)[, 2]
     )
     quantity <- c("R_squared", "partial_correlations")
     tibble::tibble(
@@ -74,7 +75,7 @@ test_that("1a: drawing each prior in R, without Stan, gives the expected distrib
   })
   gaps <- withr::with_seed(
     1,
-    study$summarise_study(dplyr::bind_rows(results))$gaps
+    study$gap_tables(dplyr::bind_rows(results))$gaps
   )
   expect_equal(nrow(gaps), 2 * nrow(settings))
   # `chance_gap` holds for 99% of gaps, 1.2 times that for 99.9%
@@ -90,7 +91,7 @@ test_that("1a: drawing each prior in R, without Stan, gives the expected distrib
 })
 
 test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior", {
-  study <- open_plan("1a_prior_sampling")$functions
+  study <- study_of("1a_prior_sampling")$functions
   at <- seq(-0.99, 0.99, by = 0.01)
   expect_equal(
     study$share_of_beta(1.5, 3)(at),
@@ -105,9 +106,9 @@ test_that("1a: the exact curve of a share is flat for a = k / 2, the joint prior
 })
 
 test_that("2a: evenly spread ranks are as expected, and stop at about 523 datasets", {
-  study <- open_plan("2a_posterior")$functions
+  study <- study_of("2a_posterior")$functions
   table <- function(rank) {
-    study$summarise_study(data.frame(
+    study$rank_tables(data.frame(
       prior = "flat_r",
       k = 3,
       n = 50,
@@ -130,12 +131,12 @@ test_that("2a: evenly spread ranks are as expected, and stop at about 523 datase
   expect_gt(table(rep(20:99, 5))$distance_in_mcse[1], 5)
   expect_gt(table(rep(c(0:30, 69:99), 5))$distance_in_mcse[2], 5)
 
-  now <- sd(rep(0:99, 5) / 99) / sqrt(500) # as `mcse` in the plan
+  now <- sd(rep(0:99, 5) / 99) / sqrt(500) # as mcse_of_means()
   expect_equal(ceiling(500 * (now / 0.01275)^2), 523, tolerance = 0.005)
 })
 
 test_that("2a: the log likelihood is that of the data, and notices a posterior that is the prior", {
-  study <- open_plan("2a_posterior")$functions
+  study <- study_of("2a_posterior")$functions
   withr::local_seed(1)
   data <- study$truth_and_data("flat_r", 50, 3)
   fitted <- data$intercept + drop(data$x %*% data$slopes)
@@ -143,7 +144,8 @@ test_that("2a: the log likelihood is that of the data, and notices a posterior t
     study$log_likelihood(data, data$intercept, t(data$slopes), data$noise_sd),
     sum(dnorm(data$y, fitted, data$noise_sd, log = TRUE))
   )
-  # how many of 99 draws from the prior, instead of the posterior, are below the truth
+  # how many of 99 draws from the prior, instead of the posterior, are below the
+  # truth
   share_below <- replicate(50, {
     data <- study$truth_and_data("flat_r", 50, 3)
     truth <- study$log_likelihood(
@@ -169,14 +171,15 @@ test_that("2a: the log likelihood is that of the data, and notices a posterior t
 })
 
 test_that("2b: every method is compared with OLS on the same datasets", {
-  study <- open_plan("2b_estimation")$functions
+  study <- study_of("2b_estimation")$functions
   results <- expand.grid(
     slope = c("x1", "x2"),
     dataset = 1:20,
     method = names(study$all_models),
     stringsAsFactors = FALSE
   )
-  half <- 0.1 * results$dataset / 10 # half an interval's width; OLS's is 4 times as wide
+  # half an interval's width; OLS's is 4 times as wide
+  half <- 0.1 * results$dataset / 10
   results <- transform(
     results,
     k = 2,
@@ -194,29 +197,27 @@ test_that("2b: every method is compared with OLS on the same datasets", {
     ols_upper = 0.2 + 4 * half,
     ols_prediction_error = 2 * dataset
   )
-  table <- study$summarise_study(results)$estimates
+  table <- study$estimate_tables(results)$estimates
   of <- function(quantity) table$estimate[startsWith(table$quantity, quantity)]
   expect_equal(of("interval score"), rep(0.25, 6))
   expect_equal(of("interval width"), rep(0.25, 6))
   expect_equal(of("prediction error"), rep(0.5, 6))
   expect_equal(of("bias"), c(rep(0.5, 6), 0)) # OLS once, as the last
   expect_equal(of("coverage"), rep(1, 7))
-  expect_true(all(table$mcse[startsWith(table$quantity, "coverage")] > 0)) # not 0
+  # not 0
+  expect_true(all(table$mcse[startsWith(table$quantity, "coverage")] > 0))
   expect_equal(unique(table$divergent), c(20, NA)) # per fit, not per slope
   expect_equal(unique(table$datasets), 20)
-  all <- study$mcse_of_score(results, target = 0.0255)
-  expect_equal(nrow(all), 6)
-  expect_equal(
-    all$needed,
-    SimScheduler::datasets_needed(all$precision, 0.0255, 20)
-  )
+  all <- study$mcse_of_score(results)
+  expect_length(all, 6)
   # a method is measured without the others
   one <- results[results$method == "flat_r", ]
-  expect_equal(study$mcse_of_score(one, 0.0255), all[all$method == "flat_r", ])
+  flat_r <- match("flat_r", sort(unique(results$method)))
+  expect_equal(study$mcse_of_score(one), all[flat_r])
 })
 
 test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations", {
-  study <- open_plan("2b_estimation")$functions
+  study <- study_of("2b_estimation")$functions
   simulated <- function() {
     shared <- rexp(100)
     fits <- data.frame(
@@ -235,7 +236,7 @@ test_that("2b: the MCSE of a ratio is the spread of ratios over many simulations
 })
 
 test_that("2b: the interval score is the width, plus 40 times the miss", {
-  study <- open_plan("2b_estimation")$functions
+  study <- study_of("2b_estimation")$functions
   # contains the truth; just below it; far above it
   expect_equal(
     study$interval_score(c(0, -0.5, 1), c(1, 0.1, 2), 0.2),
@@ -252,7 +253,7 @@ test_that("2b: the interval score is the width, plus 40 times the miss", {
 })
 
 test_that("2b: a fit has least squares next to it, and its score is over all slopes", {
-  opened <- open_plan("2b_estimation")
+  opened <- study_of("2b_estimation")
   study <- opened$functions
   task <- which(vapply(
     opened$arguments,
@@ -283,14 +284,15 @@ test_that("2b: a fit has least squares next to it, and its score is over all slo
   wrong_by <- coef(fit)[-1] - true_slopes
   error <- 0.3 * sum(wrong_by^2) + 0.7 * sum(wrong_by)^2
   expect_equal(results$ols_prediction_error, rep(error, 10))
-  expect_equal(results$prediction_error, rep(error, 10)) # the method is least squares here
+  # the method is least squares here
+  expect_equal(results$prediction_error, rep(error, 10))
   score <- study$per_fit(results)$ols_interval_score
   expect_equal(score, mean(interval[, 2] - interval[, 1] + 40 * missed))
 })
 
 test_that("JZS and Zellner-Siow give Bayes factors and estimates from one model", {
-  bayes <- open_plan("3b_nested_models")$functions
-  estimates <- open_plan("2b_estimation")$functions
+  bayes <- study_of("3b_nested_models")$functions
+  estimates <- study_of("2b_estimation")$functions
   data <- withr::with_seed(1, data.frame(x1 = rnorm(60), x2 = rnorm(60)))
   data$y <- withr::with_seed(2, 0.4 * data$x1 + rnorm(60))
   against_none <- function(formula, k, scale) {
@@ -323,7 +325,7 @@ test_that("JZS and Zellner-Siow give Bayes factors and estimates from one model"
 })
 
 test_that("3a: x1 has no effect in half the datasets of part A", {
-  study <- open_plan("3a_calibration")$functions
+  study <- study_of("3a_calibration")$functions
   with_made_up_bayes_factors(study, log(3))
   data <- lapply(1:4, function(i) {
     study$half_without_x1("flat_r", n = 50, k = 3, dataset = i)
@@ -336,7 +338,7 @@ test_that("3a: x1 has no effect in half the datasets of part A", {
 })
 
 test_that("3a: the noise is that of the runs on one dataset", {
-  study <- open_plan("3a_noise")$functions
+  study <- study_of("3a_noise")$functions
   # every dataset has the same noise, twice what is reported: known exactly
   results <- expand.grid(run = 1:5, dataset = 1:50)
   results$log_bf <- results$dataset + results$run
@@ -347,8 +349,9 @@ test_that("3a: the noise is that of the runs on one dataset", {
     c(noise$datasets, noise$sd_of_log_bf, noise$times_reported),
     c(50, sd(1:5), 2)
   )
-  expect_equal(study$mcse_of_spread(results, target = 0.2)$precision, 0)
-  # noise that differs between datasets: the MCSE is the spread over many simulations
+  expect_equal(study$mcse_of_spread(results), 0)
+  # noise that differs between datasets: the MCSE is the spread over many
+  # simulations
   many <- withr::with_seed(
     1,
     replicate(1000, {
@@ -371,7 +374,7 @@ test_that("3a: the noise is that of the runs on one dataset", {
 })
 
 test_that("3a: calibration finds right Bayes factors, too high ones and too strong ones", {
-  study <- open_plan("3a_calibration")$functions
+  study <- study_of("3a_calibration")$functions
   # probabilities of 1/2 on average, and models that follow them
   right <- withr::with_seed(1, {
     log_bf <- rnorm(5000, sd = 2)
@@ -393,27 +396,17 @@ test_that("3a: calibration finds right Bayes factors, too high ones and too stro
   expect_gt(off(transform(right, log_bf = log_bf / 1.5))[2], 5)
 })
 
-test_that("every CSV is what its R file makes", {
-  files <- withr::with_dir(
-    root,
-    normalizePath(Sys.glob("project_1_validation/plan/*.csv"))
-  )
+test_that("every study reads, with the tasks of its design", {
+  files <- Sys.glob(file.path(root, "project_1_validation", "studies", "*.R"))
   expect_length(files, 9)
-  for (file in files) {
-    # run the R file in an empty folder, and compare
-    folder <- withr::local_tempdir()
-    dir.create(
-      file.path(folder, "project_1_validation", "plan"),
-      recursive = TRUE
-    )
-    withr::with_dir(folder, sys.source(sub("csv$", "R", file), new.env()))
-    made <- file.path(folder, "project_1_validation", "plan", basename(file))
-    expect_identical(readLines(made), readLines(file))
-  }
+  tasks <- lapply(sub("[.]R$", "", basename(files)), function(name) {
+    study_of(name)$arguments
+  })
+  expect_length(unlist(tasks, recursive = FALSE), 248)
 })
 
-test_that("1a: every run has the same covariance, exactly the plan's", {
-  study <- open_plan("1a_prior_sampling")$functions
+test_that("1a: every run has the same covariance, exactly the design's", {
+  study <- study_of("1a_prior_sampling")$functions
   for (seed in 1:2) {
     x <- withr::with_seed(seed, study$exact_predictors(60, 3, 0.4))[-1]
     expect_equal(
@@ -421,4 +414,49 @@ test_that("1a: every run has the same covariance, exactly the plan's", {
       study$correlation_matrix(3, 0.4)
     )
   }
+})
+
+test_that("2a: the rank is the number of the 99 draws below the true value", {
+  study <- study_of("2a_posterior")$functions
+  data <- withr::with_seed(1, study$truth_and_data("flat_r", 50, 3))
+  data$slopes[1] <- 0.5005
+  data$noise_sd <- 10
+  data$r_squared <- -1
+  # 1,000 draws that rise: every tenth is ranked, without the last of the 100
+  rising <- seq_len(1000) / 1000
+  draws <- cbind(
+    b_Intercept = 0,
+    b_x1 = rising,
+    b_x2 = 0,
+    b_x3 = 0,
+    sigma = rising + 1,
+    R_squared = rising
+  )
+  study$fit_flatcor <- function(...) structure(list(), seed = 7)
+  study$draws_with_r_squared <- function(fit) posterior::as_draws_matrix(draws)
+  study$divergent_transitions <- function(fit) 2
+
+  one <- study$ranks_in_posterior(data, "flat_r")
+  expect_equal(
+    one$measured$variable,
+    c("b_x1", "sigma", "R_squared", "log_likelihood")
+  )
+  log_likelihoods <- study$log_likelihood(
+    data,
+    draws[, "b_Intercept"],
+    draws[, c("b_x1", "b_x2", "b_x3")],
+    draws[, "sigma"]
+  )
+  truth <- study$log_likelihood(
+    data,
+    data$intercept,
+    t(data$slopes),
+    data$noise_sd
+  )
+  ranked <- log_likelihoods[seq(1, 981, by = 10)]
+  ranks <- c(50, 99, 0, sum(ranked < truth))
+  expect_equal(one$other$rank, ranks)
+  expect_equal(one$measured$scaled_rank, ranks / 99)
+  expect_equal(unique(one$other$seed), 7)
+  expect_equal(unique(one$other$divergent), 2)
 })

@@ -1,18 +1,22 @@
 ## =====================================================================
 ##  The Stan models of this project, and compiling them
 ##
-##  The .stan files here are what brms writes for flatcor's priors. The number of
-##  predictors and the data are not part of a model, so there are only nine:
-##    intercept_only          the model without predictors
-##    <prior>                 flat intercept and 1/sigma, for Bayes factors and estimates
-##    <prior>-proper          proper_priors() instead, to draw from the prior (1a, 2a)
+##  The .stan files here are what brms writes for flatcor's priors. The number
+##  of predictors and the data are not part of a model, so there are only nine:
+##    intercept_only     the model without predictors
+##    <prior>            flat intercept and 1/sigma, for Bayes factors and
+##                       estimates
+##    <prior>-proper     proper_priors() instead, to draw from the prior (1a,
+##                       2a)
 ##
-##  compile_models()       once per computer, before a run: CmdStan's program of each
-##                         model and, for Bayes factors, BridgeStan's library. They end
-##                         up in cache/, because they only work on the kind of computer
-##                         (and CmdStan version) that built them
-##  write_stan_files()     after a new version of flatcor or brms: writes the files
-##                         again. A test compares them with what brms writes now
+##  compile_models()     once per computer, before a run: CmdStan's program of
+##                       each model and, for Bayes factors, BridgeStan's
+##                       library. They end up in cache/, because they only work
+##                       on the kind of computer (and CmdStan version) that
+##                       built them
+##  write_stan_files()   after a new version of flatcor or brms: writes the
+##                       files again. A test compares them with what brms writes
+##                       now
 ## =====================================================================
 compile_models <- function() {
   tools <- model_tools()
@@ -23,7 +27,9 @@ compile_models <- function() {
   for (file in stan_files()) {
     code <- read_stan(file)
     cmdstanr::cmdstan_model(cmdstanr::write_stan_file(code, dir = folder))
-    if (!endsWith(file, "-proper.stan")) tools$density_library(code, folder)
+    if (!endsWith(file, "-proper.stan")) {
+      tools$bridgestan_build_library(code, folder)
+    }
   }
 }
 
@@ -79,6 +85,6 @@ write_stan_files <- function() {
 model_tools <- function() {
   tools <- new.env(parent = globalenv())
   sys.source("project_1_validation/shared/stan.R", tools)
-  sys.source("project_1_validation/shared/standalone-bayes-factor.R", tools)
+  sys.source("project_1_validation/shared/standalone-dmk-bayes-factor.R", tools)
   tools
 }

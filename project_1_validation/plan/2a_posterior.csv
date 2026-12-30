@@ -1,9 +1,0 @@
-generate,analyse,arg_prior,arg_n,arg_k,target_type,target,first,batch
-truth_and_data,ranks_in_posterior,independent_partial_r,60,8,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,joint_partial_r,60,8,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,flat_r,60,8,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,flat_r_squared,60,8,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,independent_partial_r,50,3,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,joint_partial_r,50,3,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,flat_r,50,3,mcse,0.01275,500,25
-truth_and_data,ranks_in_posterior,flat_r_squared,50,3,mcse,0.01275,500,25

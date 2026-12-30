@@ -4,6 +4,7 @@
 .Rapp.history
 .Ruserdata
 .Rproj.user/
+*.Rproj
 
 # Simulation caches, compiled Stan models and run logs (re-created by the studies)
 cache/

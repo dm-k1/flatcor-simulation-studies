@@ -13,17 +13,18 @@
 # BuildKit, the default since Docker 23)
 # Run every study, or some of them (see run.R):
 #   docker run --rm -v "$PWD":/project flatcor-simulation-studies
-#   docker run --rm -v "$PWD":/project flatcor-simulation-studies Rscript run.R 1a
+#   docker run --rm -v "$PWD":/project flatcor-simulation-studies \
+#     Rscript run.R 1a
 
-# R version as recorded in renv.lock. The tag alone is not enough: Rocker rebuilds its
-# images now and then, with other system libraries. The digest is always the same
-# image. For another R version, change both; the digest is on the tag's page at
-# https://hub.docker.com/r/rocker/r-ver/tags
+# R version as recorded in renv.lock. The tag alone is not enough: Rocker
+# rebuilds its images now and then, with other system libraries. The digest is
+# always the same image. For another R version, change both; the digest is on
+# the tag's page at https://hub.docker.com/r/rocker/r-ver/tags
 FROM rocker/r-ver:4.6.2@sha256:110cf95959f349835d9885b80772332a2bae4512c19afce99828d4a194ebe84c
 
 # System libraries that the R packages compile against or load (networking; ICU
-# for stringi; libuv for fs; libxml2; zlib and pkg-config for data.table), and git
-# (the smoke test copies the files that are in git)
+# for stringi; libuv for fs; libxml2; zlib and pkg-config for data.table), and
+# git (the smoke test copies the files that are in git)
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git curl make cmake g++ \
       libcurl4-openssl-dev libssl-dev libxml2-dev libicu-dev libuv1-dev \
@@ -54,14 +55,15 @@ RUN mkdir -p /opt/bridgestan \
  && rm -f /tmp/first*
 ENV BRIDGESTAN=/opt/bridgestan/bridgestan-${BRIDGESTAN_VERSION}
 
-# R packages at the versions in renv.lock, into the image's site library.
-# The CRAN packages come ready-built from Posit's package manager (the same
-# versions, older ones included), for the Ubuntu of this image: its name comes from
-# /etc/os-release, because another R version can bring another Ubuntu. cmdstanr
-# comes from the Stan r-universe, SBC and bridgestan from R-multiverse, flatcor,
-# cached and SimScheduler from GitHub, all built here. The last three go last: renv installs in
-# parallel and cannot see a GitHub package's dependencies before downloading it, so
-# it once started flatcor before them. SimScheduler needs cached, so it comes after it.
+# R packages at the versions in renv.lock, into the image's site library. The
+# CRAN packages come ready-built from Posit's package manager (the same
+# versions, older ones included), for the Ubuntu of this image: its name comes
+# from /etc/os-release, because another R version can bring another Ubuntu.
+# cmdstanr comes from the Stan r-universe, SBC and bridgestan from R-multiverse,
+# flatcor, cached and SimScheduler from GitHub, all built here. The last three
+# go last: renv installs in parallel and cannot see a GitHub package's
+# dependencies before downloading it, so it once started flatcor before them.
+# SimScheduler needs cached, so it comes after it.
 COPY renv.lock /tmp/renv.lock
 RUN . /etc/os-release \
  && export CRAN="https://p3m.dev/cran/__linux__/$VERSION_CODENAME/latest" \
@@ -72,8 +74,8 @@ RUN . /etc/os-release \
  && Rscript -e 'eval(parse(text = Sys.getenv("RESTORE"))); restore(packages = "SimScheduler")'
 
 # A check right away, so a broken package fails the build here and not in the
-# tests: every package in renv.lock loads (a ready-built package missing a system
-# library fails to load)
+# tests: every package in renv.lock loads (a ready-built package missing a
+# system library fails to load)
 RUN Rscript -e 'for (p in names(jsonlite::read_json("/tmp/renv.lock")$Packages)) loadNamespace(p)'
 
 # git refuses to read a mounted repository owned by another user unless told

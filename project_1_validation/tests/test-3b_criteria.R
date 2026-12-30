@@ -1,10 +1,10 @@
-nested <- open_plan("3b_nested_models")
+nested <- study_of("3b_nested_models")
 study <- nested$functions
-plan <- nested$plan
+design <- nested$tasks
 methods <- names(study$all_models)
 
-test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
-  opened <- open_plan("3b_fixed_r_squared")
+test_that("3b.1, 3b.2: the data have exactly the R-squared of the design", {
+  opened <- study_of("3b_fixed_r_squared")
   for (task in names(opened$arguments)) {
     arguments <- opened$arguments[[task]]
     data <- data_of(opened, task)
@@ -30,7 +30,7 @@ test_that("3b.1, 3b.2: the data have exactly the R-squared of the plan", {
 })
 
 test_that("3b.2: the table says in how many datasets the evidence rose", {
-  functions <- open_plan("3b_fixed_r_squared")$functions
+  functions <- study_of("3b_fixed_r_squared")$functions
   results <- expand.grid(r_squared = c(0.999, 0.9, 0.99), dataset = 1:4)
   results$log_bf <- 10 * results$r_squared
   # in one dataset it goes down at the last step
@@ -44,14 +44,14 @@ test_that("3b.2: the table says in how many datasets the evidence rose", {
     divergent = 0
   )
   results <- rbind(results, transform(results[1, ], criterion = "3b.1"))
-  table <- functions$summarise_study(results)$information_consistency
+  table <- functions$evidence_tables(results)$information_consistency
   expect_equal(table$r_squared, c(0.9, 0.99, 0.999))
   expect_equal(table$share_that_rose, c(NA, 1, 0.75))
   expect_equal(table$lowest, c(9, 9.9, 0))
 })
 
 test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a dataset", {
-  functions <- open_plan("3b_fixed_r_squared")$functions
+  functions <- study_of("3b_fixed_r_squared")$functions
   results <- expand.grid(r_squared = c(0.9, 0.99, 0.999), dataset = 1:3)
   results$log_bf <- results$dataset +
     (5 + results$dataset) * -log(1 - results$r_squared)
@@ -61,7 +61,7 @@ test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a data
   )
   results <- cbind(results, criterion = "3b.2", k = 3, n = 20, divergent = 0)
   results <- rbind(results, transform(results[1, ], criterion = "3b.1"))
-  table <- functions$summarise_study(results)$information_rate
+  table <- functions$evidence_tables(results)$information_rate
   expect_equal(table$datasets, c(3, 3))
   expect_equal(table$estimate, c(7, 7))
   expect_equal(table$lowest, c(6, 6))
@@ -69,18 +69,18 @@ test_that("3b.2: the rate is the slope against -log(1 - R-squared) within a data
   expect_equal(table$expected, c(7, NA)) # flat_r, independent_partial_r
 })
 
-## One growing dataset of a row of the plan
+## One growing dataset of a row of the design
 grown <- function(i) {
   data_of(nested, names(nested$arguments)[(i - 1) * length(methods) + 1])
 }
 
-test_that("a dataset grows as the plan says, and within bridge sampling's limits", {
-  for (i in seq_len(nrow(plan))) {
+test_that("a dataset grows as the design says, and within bridge sampling's limits", {
+  for (i in seq_len(nrow(design))) {
     data <- grown(i)
     n <- data$steps$n
     k <- data$steps$k
-    expect_equal(range(n), c(plan$arg_from_n[i], plan$arg_to_n[i]))
-    expect_length(n, plan$arg_steps[i])
+    expect_equal(range(n), c(design$from_n[i], design$to_n[i]))
+    expect_length(n, design$steps[i])
     expect_equal(vapply(data$observed, nrow, 1), n)
     expect_equal(vapply(data$observed, ncol, 1), k + 1) # with y
     # every step is the first people and predictors of the last one
@@ -96,27 +96,27 @@ test_that("a dataset grows as the plan says, and within bridge sampling's limits
     # the larger model is true in 3b.6 and 3b.10
     expect_identical(
       data$larger_is_true,
-      plan$label_criterion[i] %in% c("3b.6", "3b.10")
+      design$criterion[i] %in% c("3b.6", "3b.10")
     )
     expect_equal(
       data$in_both,
-      sum(!is.na(plan[i, c("arg_x1", "arg_x2", "arg_x3")]))
+      sum(!is.na(design[i, c("x1", "x2", "x3")]))
     )
     expect_true(all(diff(n) > 0 & diff(k) >= 0))
     expect_true(all(k > data$in_both & k <= 90 & n > k + 1))
-    if (is.na(plan$arg_k_grows[i])) {
-      expect_equal(k, rep(data$in_both + plan$arg_tested[i], length(n)))
+    if (is.na(design$k_grows[i])) {
+      expect_equal(k, rep(data$in_both + design$tested[i], length(n)))
     } else {
       expect_equal(
         k,
-        floor(if (plan$arg_k_grows[i] == "n/4") n / 4 else sqrt(n))
+        floor(if (design$k_grows[i] == "n/4") n / 4 else sqrt(n))
       )
     }
   }
 })
 
 test_that("every step compares two nested models on the same data", {
-  opened <- open_plan("3b_nested_models") # its functions change here
+  opened <- study_of("3b_nested_models") # its functions change here
   opened$functions$log_bayes_factor <- function(model_a, model_b) {
     tibble::tibble(
       log_bf = nrow(model_a$data),
@@ -128,7 +128,7 @@ test_that("every step compares two nested models on the same data", {
   sees <- function(formula, data, ...) {
     list(data = data, predictors = all.vars(formula)[-1])
   }
-  for (i in seq_len(nrow(plan))) {
+  for (i in seq_len(nrow(design))) {
     data <- grown(i)
     one <- opened$functions$evidence_as_data_grow(data, sees)
     expect_true(all(one$other$nested))
@@ -139,7 +139,7 @@ test_that("every step compares two nested models on the same data", {
   }
 })
 
-test_that("the slopes in the data are those of the plan, or in 3b.10 what R-squared needs", {
+test_that("the slopes in the data are those of the design, or in 3b.10 what R-squared needs", {
   data <- withr::with_seed(
     1,
     study$growing_data(
@@ -177,10 +177,10 @@ test_that("the slopes in the data are those of the plan, or in 3b.10 what R-squa
   }
 })
 
-## 50 datasets whose log Bayes factors grow with log n: with this slope on average
+## 50 datasets whose log Bayes factors grow with log n: with this slope on
+## average
 grown_evidence <- function(criterion, slope, methods = "flat_r") {
-  row <- plan[plan$label_criterion == criterion, ][1, ]
-  names(row) <- sub("^(arg|label)_", "", names(row))
+  row <- design[design$criterion == criterion, ][1, ]
   results <- merge(
     row,
     expand.grid(n = c(50, 500, 5000), dataset = 1:50, method = methods)
@@ -204,8 +204,10 @@ test_that("a target is a tenth of the rate, or of the slope when only its sign m
     target("3b.8", 2, c("flat_r", "flat_r_squared")),
     0.051 * c(1 / 4, 1 / 2)
   )
-  expect_equal(target("3b.6", 2), 0.051 * (log(1.0225) / 2 - log(10) / 9000)) # from 500 to 5000
-  expect_equal(target("3b.3", 2), 0.051 / 2) # the rate is 1/2, whatever the slope
+  # from 500 to 5000
+  expect_equal(target("3b.6", 2), 0.051 * (log(1.0225) / 2 - log(10) / 9000))
+  # the rate is 1/2, whatever the slope
+  expect_equal(target("3b.3", 2), 0.051 / 2)
   # every method has its own rate
   expect_equal(
     target("3b.5", 2, c("flat_r", "flat_r_squared")),
@@ -223,11 +225,6 @@ test_that("the MCSE is that of the mean of one slope per dataset", {
   expect_equal(study$growth_per_dataset(results)$growth, unname(slopes))
   now <- study$mcse_of_growth(results, 0.051)
   expect_equal(now$precision, sd(slopes) / sqrt(50))
-  # what is needed is a number of datasets, not of steps
-  expect_equal(
-    now$needed,
-    SimScheduler::datasets_needed(now$precision, now$target, 50)
-  )
 })
 
 test_that("3b.6: the evidence is measured per person, over the last step", {
@@ -239,14 +236,13 @@ test_that("3b.6: the evidence is measured per person, over the last step", {
 
 test_that("the results table has every slope, next to the rate that is expected", {
   results <- merge(
-    plan,
+    design,
     expand.grid(method = methods, dataset = 1:4, n = c(50, 500, 5000))
   )
-  names(results) <- sub("^(arg|label)_", "", names(results))
   results$k <- 10
   results$log_bf_true <- c(-1, 0.5, 1, 1.5)[results$dataset] * log(results$n)
   results$divergent <- 0
-  slopes <- study$summarise_study(results)$growth
+  slopes <- study$growth_tables(results)$growth
   per_person <- slopes$criterion == "3b.6"
   expect_equal(slopes$per, ifelse(per_person, "person", "log n"))
   expect_equal(slopes$estimate, ifelse(per_person, 0.5 * log(10) / 4500, 0.5))
@@ -283,7 +279,7 @@ test_that("the results table has every slope, next to the rate that is expected"
 })
 
 test_that("3b.7: the prior settles down as n grows, for every prior", {
-  opened <- open_plan("3b_prior_as_n_grows")
+  opened <- study_of("3b_prior_as_n_grows")
   expect_length(opened$arguments, 4)
   withr::local_seed(3)
   for (task in names(opened$arguments)) {
@@ -301,7 +297,7 @@ test_that("3b.7: the prior settles down as n grows, for every prior", {
     n = c(30, 30, 100),
     gap = c(0.02, 0.01, 0.005)
   )
-  table <- opened$functions$summarise_study(cbind(
+  table <- opened$functions$prior_gap_tables(cbind(
     results,
     chance_gap = 0.014
   ))[[1]]

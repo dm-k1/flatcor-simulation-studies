@@ -2,14 +2,17 @@
 ##  Study 2b: how close are the estimates to a known truth?
 ##  What is expected and why: docs/validation_tests.md, study 2b
 ##
-##  A row of the plan (plan/2b_estimation.csv) is one kind of data. Six methods get the
-##  same datasets, each on its own worker: flatcor's four priors, and the defaults JZS and
-##  Zellner-Siow. Each has least squares (OLS) next to it, to compare with.
-##    1. data with known slopes                                 known_slopes()
-##    2. every slope's estimate and 95% interval, one method and OLS   estimated_slopes()
-##    3. enough datasets to know the interval score             mcse_of_score()
-##    4. each method against OLS; bias and coverage             summarise_study()
+##  What runs is at the end: simulation(). A row of its design is one kind of
+##  data. Six methods get the same datasets, each on its own worker: flatcor's
+##  four priors, and the defaults JZS and Zellner-Siow. Each has least squares
+##  (OLS) next to it, to compare with.
+##    1. data with known slopes                           known_slopes()
+##    2. every slope's estimate and 95% interval,
+##       one method and OLS                               estimated_slopes()
+##    3. enough datasets to know the interval score       mcse_of_score()
+##    4. each method against OLS; bias and coverage       estimate_tables()
 ## =====================================================================
+library(SimScheduler)
 library(flatcor)
 library(dplyr)
 
@@ -20,10 +23,10 @@ source("project_1_validation/shared/methods.R", local = TRUE)
 draws <- 1000 # per chain
 
 
-## ---- The data -------------------------------------------------------------------------
+## ---- The data ---------------------------------------------------------------
 
-## x1 and x2 are the true slopes and, with more predictors than that, `others` for each of
-## them. Noise SD 1.
+## x1 and x2 are the true slopes and, with more predictors than that, `others`
+## for each of them. Noise SD 1.
 known_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
   true_slopes <- c(x1, x2, if (k > 2) rep(others, k - 2))
   x <- correlated_predictors(n, k, correlation)
@@ -35,12 +38,13 @@ known_slopes <- function(n, k, correlation, x1, x2, others = NULL) {
 }
 
 
-## ---- The analysis ---------------------------------------------------------------------
+## ---- The analysis -----------------------------------------------------------
 
-## With one of all_models, in shared/methods.R: a row per slope, with everything the results
-## are calculated from. The true value, the estimate (posterior mean), its SD and the 95% interval. The same in every
-## row: the error in predicting new data, (b - beta)' Sigma (b - beta). The columns
-## ols_... are those of least squares on the same data (`ols_sd`: the standard error).
+## With one of all_models, in shared/methods.R: a row per slope, with everything
+## the results are calculated from. The true value, the estimate (posterior
+## mean), its SD and the 95% interval. The same in every row: the error in
+## predicting new data, (b - beta)' Sigma (b - beta). The columns ols_... are
+## those of least squares on the same data (`ols_sd`: the standard error).
 estimated_slopes <- function(data, method) {
   formula <- reformulate(names(data$true_slopes), response = "y")
   model <- method(formula, data$observed, iter = 1000 + draws)
@@ -107,32 +111,23 @@ with_least_squares <- function(formula, data) {
 }
 
 
-## ---- How precise -----------------------------------------------------------------------
+## ---- How precise ------------------------------------------------------------
 
-## Of every method's interval score as a share of OLS's (`target_type` in the plan)
-mcse_of_score <- function(results, target) {
-  score <- against_ols(scores_per_fit(results), "interval_score")
-  tibble(
-    method = score$method,
-    precision = score$mcse,
-    target,
-    needed = SimScheduler::datasets_needed(
-      precision,
-      target,
-      n_distinct(results$dataset)
-    )
-  )
+## Of every method's interval score as a share of OLS's
+mcse_of_score <- function(results) {
+  against_ols(scores_per_fit(results), "interval_score")$mcse
 }
 
-## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width, plus a
-## penalty of 2 / 0.05 = 40 times the distance by which it misses the true value. Lower is
-## better.
+## The score of a 95% interval (Gneiting & Raftery, 2007, eq. 43): its width,
+## plus a penalty of 2 / 0.05 = 40 times the distance by which it misses the
+## true value. Lower is better.
 interval_score <- function(lower, upper, truth) {
   missed_by <- pmax(lower - truth, truth - upper, 0)
   (upper - lower) + 2 / 0.05 * missed_by
 }
 
-## A row per fit: the mean score over all its slopes, and that of OLS on the same data
+## A row per fit: the mean score over all its slopes, and that of OLS on the
+## same data
 scores_per_fit <- function(results) {
   results |>
     group_by(method, dataset) |>
@@ -158,8 +153,8 @@ per_fit <- function(results) {
     left_join(scores_per_fit(results), by = c("method", "dataset"))
 }
 
-## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of two means
-## over the same datasets.
+## The mean of a column as a share of OLS's mean. The MCSE is that of a ratio of
+## two means over the same datasets.
 against_ols <- function(fits, column) {
   fits |>
     rename(value = all_of(column), ols = all_of(paste0("ols_", column))) |>
@@ -172,10 +167,10 @@ against_ols <- function(fits, column) {
 }
 
 
-## ---- The results tables ----------------------------------------------------------------
+## ---- The results tables -----------------------------------------------------
 
 ## The interval score is the main result; the others explain it
-summarise_study <- function(results) {
+estimate_tables <- function(results) {
   estimates <- results |>
     group_by(k, n, correlation, slopes) |>
     group_modify(function(results, kind) {
@@ -204,7 +199,8 @@ summarise_study <- function(results) {
   list(estimates = estimates)
 }
 
-## OLS as a method of its own. It is next to every method with the same numbers, so from one
+## OLS as a method of its own. It is next to every method with the same numbers,
+## so from one
 with_ols_once <- function(x1) {
   one <- filter(x1, method == first(method))
   ols <- transmute(
@@ -238,3 +234,57 @@ coverage <- function(x1) {
     .by = method
   )
 }
+
+
+## ---- What runs --------------------------------------------------------------
+
+## x2: the true slope of x2; others: that of every predictor after it (NA: there
+## are none)
+slopes <- function(
+  name,
+  k,
+  x2,
+  others = NA,
+  n = c(50, 200),
+  correlation = c(0, 0.7)
+) {
+  create_design(
+    n = n,
+    k = k,
+    correlation = correlation,
+    x1 = 0.2,
+    x2 = x2,
+    others = others,
+    label_slopes = name
+  )
+}
+
+design <- rbind(
+  slopes("sparse", k = 2, x2 = 0.3),
+  slopes("dense", k = 2, x2 = 0.1),
+  slopes("sparse", k = 10, x2 = 0.3, others = 0),
+  slopes("dense", k = 10, x2 = 0.1, others = 0.1)
+)
+
+## For the smoke test: two and ten predictors, and one dataset so large that
+## every method must find its slopes
+small <- rbind(
+  slopes("sparse", k = 2, x2 = 0.3, n = 50, correlation = 0),
+  slopes("dense", k = 2, x2 = 0.1, n = 50, correlation = 0),
+  slopes("sparse", k = 10, x2 = 0.3, others = 0, n = 50, correlation = 0),
+  slopes("sparse", k = 2, x2 = 0.3, n = 10000, correlation = 0)
+)
+
+## Why these numbers: README.md in this folder
+simulation(
+  design = design,
+  generate = known_slopes,
+  analyse = estimated_slopes,
+  stop_rule = mcse_of_score,
+  target = 0.0255,
+  first_datasets = 475,
+  batch = 25,
+  summarise = estimate_tables,
+  methods = all_models,
+  small = small
+)

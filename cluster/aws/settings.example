@@ -1,19 +1,28 @@
-# The settings of one run on AWS, for launch.sh and keep_running.sh. Copy this file to
-# somewhere outside the repository, one per run, and fill it in.
+# The settings of one run on AWS, for launch.sh and keep_running.sh. Copy this
+# file to somewhere outside the repository, one per run, and fill it in.
 
-# shellcheck shell=bash disable=SC2034  # they are used by the scripts that read this file
+# shellcheck shell=bash disable=SC2034  # they are used by the scripts that read
+# this file
 export AWS_PROFILE=default       # the AWS login on your computer
-REGION=eu-north-1                # where the machine runs; the bucket must be there too
-ROLE=my-instance-role            # an instance profile that may read and write the bucket
+# where the machine runs; the bucket must be there too
+REGION=eu-north-1
+# an instance profile that may read and write the bucket
+ROLE=my-instance-role
 
 BUCKET=my-bucket
-RUN_NAME=smoke-1                 # a folder in the bucket. The same name goes on with that run
+# a folder in the bucket. The same name goes on with that run
+RUN_NAME=smoke-1
 REPOSITORY=https://github.com/dm-k1/flatcor-simulation-studies.git
-CHECKOUT=                        # the commit, in full, so every machine runs the same
+# the commit, in full, so every machine runs the same
+CHECKOUT=
 
 SMOKE=1                          # 1: the smoke test. 0: run.R
-STUDIES=""                       # what to give run.R: "" for all, "1a 2a", or "estimate"
+# what to give run.R: "" for all, "1a 2a", or "estimate"
+STUDIES=""
 
-MACHINES="m7a.4xlarge c7a.4xlarge"   # tried in this order; a worker per core, and one core spare
-DISK_GB=40                       # half a GB per core, and 20 for the rest: 120 with 192 cores
-MAX_HOURS=2                      # then it saves what there is and stops, finished or not
+# tried in this order; a worker per core, and one core spare
+MACHINES="m7a.4xlarge c7a.4xlarge"
+# half a GB per core, and 20 for the rest: 120 with 192 cores
+DISK_GB=40
+# then it saves what there is and stops, finished or not
+MAX_HOURS=2

@@ -64,7 +64,7 @@ paper's appendix A, which is what "appendix A" means in these documents.
 | | Document | What it is |
 |---|---|---|
 | 1 | [`studies/README.md`](studies/README.md) | **The six studies, step by step**, in plain words |
-| 2 | [`plan/README.md`](plan/README.md) | **How many datasets**, and where each number comes from |
+| 2 | [`studies/README.md`](studies/README.md#how-many-datasets) | **How many datasets**, and where each number comes from |
 | 3 | [`docs/validation_tests.md`](docs/validation_tests.md) | **The exact definitions**: every design, what is expected and why, the data sets and the references |
 
 ## Names used
@@ -116,8 +116,7 @@ Rscript run.R 3a   # one study
 
 | Path | What it is |
 |---|---|
-| `plan/` | The tables with what to run, and the R file that makes it: every row is one kind of dataset |
-| `studies/` | An R file per plan, read from top to bottom: the data, the analysis, how precise, the results tables |
+| `studies/` | An R file per study, read from top to bottom: the data, the analysis, how precise, the results tables, and what runs |
 | `shared/` | What several studies use: the methods that are compared (`methods.R`), fitting with Stan, a Bayes factor from two models, and data from the priors |
 | `models/` | The Stan models that brms writes for flatcor's priors, and `compile.R`, which compiles them before a run |
 | `tests/` | The studies' tests, without fits |

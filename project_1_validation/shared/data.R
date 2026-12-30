@@ -1,7 +1,7 @@
 ## =====================================================================
-##  Making data, for more than one study. Data that one study uses are made in that
-##  study's own file. The scheduler gives every dataset a seed of
-##  its own. What they are and why: docs/validation_tests.md, "The data sets".
+##  Making data, for more than one study. Data that one study uses are made in
+##  that study's own file. The scheduler gives every dataset a seed of its own.
+##  What they are and why: docs/validation_tests.md, "The data sets".
 ## =====================================================================
 
 ## n x k standard normal predictors with the same correlation between every
@@ -23,14 +23,23 @@ correlation_matrix <- function(k, correlation) {
   population
 }
 
-## The covariance of the predictors in the sample, which the priors depend on. As the Stan
-## model computes it
+## The covariance of the predictors in the sample, which the priors depend on.
+## As the Stan model computes it
 covariance_of <- function(x) crossprod(scale(x, scale = FALSE)) / nrow(x)
 
-## The effect drawn from the prior being tested (2a, 3a): predictors with correlation .3
-## (centred), and coefficients from the prior. The intercept and noise SD are 0 and 1, or
-## drawn from proper_priors(). Without x1 its coefficient is 0, and the others come from
-## the prior of the model without it.
+## The priors that are tested, for a design with a row per prior (2a, 3a, 3b.7).
+## The same four as flatcor_models, in methods.R
+flatcor_priors <- c(
+  "independent_partial_r",
+  "joint_partial_r",
+  "flat_r",
+  "flat_r_squared"
+)
+
+## The effect drawn from the prior being tested (2a, 3a): predictors with
+## correlation .3 (centred), and coefficients from the prior. The intercept and
+## noise SD are 0 and 1, or drawn from proper_priors(). Without x1 its
+## coefficient is 0, and the others come from the prior of the model without it.
 data_from_prior <- function(
   prior,
   n,
@@ -64,17 +73,19 @@ data_from_prior <- function(
 }
 
 
-## The number of people at every step of a dataset that grows (3b), evenly spread over log n
+## The number of people at every step of a dataset that grows (3b), evenly
+## spread over log n
 growing_n <- function(from_n, to_n, steps) {
   round(exp(seq(log(from_n), log(to_n), length.out = steps)))
 }
 
 
-## ---- Comparing distributions -----------------------------------------------------------
+## ---- Comparing distributions ------------------------------------------------
 
-## The largest gap that chance explains between the cumulative distribution of `draws`
-## independent draws and the one they come from, or that of `other_draws` more from it. The KS
-## test's critical value: the gap stays below it in 99% of cases.
+## The largest gap that chance explains between the cumulative distribution of
+## `draws` independent draws and the one they come from, or that of
+## `other_draws` more from it. The KS test's critical value: the gap stays below
+## it in 99% of cases.
 gap_by_chance <- function(draws, other_draws = Inf) {
   1.63 * sqrt(1 / draws + 1 / other_draws)
 }

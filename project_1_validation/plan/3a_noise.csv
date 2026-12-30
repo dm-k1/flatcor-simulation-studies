@@ -1,9 +1,0 @@
-generate,analyse,arg_prior,arg_n,arg_k,arg_runs,target_type,target,first,batch
-data_from_prior,repeated_bayes_factor,independent_partial_r,50,3,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,joint_partial_r,50,3,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,flat_r,50,3,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,flat_r_squared,50,3,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,independent_partial_r,200,8,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,joint_partial_r,200,8,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,flat_r,200,8,5,mcse_of_spread,0.2,15,5
-data_from_prior,repeated_bayes_factor,flat_r_squared,200,8,5,mcse_of_spread,0.2,15,5

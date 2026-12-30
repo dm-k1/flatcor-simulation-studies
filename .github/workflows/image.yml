@@ -1,16 +1,18 @@
 # Builds the validation's container image (cluster/Dockerfile: R, the packages
 # of renv.lock and CmdStan) and publishes it to the GitHub container registry as
-#   ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>   (cluster/image_tag.sh)
+#   ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>
+#   (cluster/image_tag.sh)
 # and :sha-<commit>, whatever the branch, so that any machine can run the
 # validation in the same environment (cluster/README.md). Runs pull the env- tag
-# of their own checkout: the image built for exactly their Dockerfile and renv.lock.
+# of their own checkout: the image built for exactly their Dockerfile and
+# renv.lock.
 #
 # It runs when the environment changes (the Dockerfile, renv.lock), and stops at
-# once when that environment's image is there already, as after a merge. The
-# CI workflow waits for it and tests in it (ci.yaml): an image is
-# published before its tests, so a red CI means its image is not to be used.
-# It never builds over an image that is there, also not when started by hand: results
-# name their image, and that name would then belong to another one.
+# once when that environment's image is there already, as after a merge. The CI
+# workflow waits for it and tests in it (ci.yaml): an image is published before
+# its tests, so a red CI means its image is not to be used. It never builds over
+# an image that is there, also not when started by hand: results name their
+# image, and that name would then belong to another one.
 #
 # On the first of the month it builds everything anew, without publishing: can
 # these versions still be installed?
@@ -36,7 +38,8 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest   # x86_64, the architecture of most clusters
-    timeout-minutes: 300     # the first build compiles every package and CmdStan
+    # the first build compiles every package and CmdStan
+    timeout-minutes: 300
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/flatcor-simulation-studies
     steps:

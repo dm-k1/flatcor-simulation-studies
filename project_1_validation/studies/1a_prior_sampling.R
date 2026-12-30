@@ -3,17 +3,19 @@
 ##  What is expected and why: docs/validation_tests.md, study 1a
 ##
 ##  flatcor's model runs without data, so all it can do is draw from the prior.
-##  A row of the plan (plan/1a_prior_sampling.csv) is one set of predictors.
-##    1. the predictors                                         exact_predictors()
+##  What runs is at the end: simulation(). A row of its design is one set of
+##  predictors.
+##    1. the predictors                                   exact_predictors()
 ##    2. draws from one of the four priors, and from those
-##       R-squared and the partial correlations                 prior_draws()
+##       R-squared and the partial correlations           prior_draws()
 ##    3. enough draws: chance explains a gap of at most
-##       1 percentage point (plan/README.md)                    chance_gap()
+##       1 percentage point (README.md)                   chance_gap()
 ##    4. the largest gap to the distribution each should
-##       follow, next to the gap that chance explains           summarise_study()
-##  What each should follow is in one place: expected_distribution(). A "dataset" is a
-##  run of four chains.
+##       follow, next to the gap that chance explains     gap_tables()
+##  What each should follow is in one place: expected_distribution(). A
+##  "dataset" is a run of four chains.
 ## =====================================================================
+library(SimScheduler)
 library(flatcor)
 library(dplyr)
 
@@ -24,10 +26,10 @@ source("project_1_validation/shared/methods.R", local = TRUE)
 recipe_size <- 200000 # draws
 
 
-## ---- The data -------------------------------------------------------------------------
+## ---- The data ---------------------------------------------------------------
 
-## Only the predictors' covariance matters, because the prior depends on it: it is exactly
-## the same in every run. The model ignores the outcome.
+## Only the predictors' covariance matters, because the prior depends on it: it
+## is exactly the same in every run. The model ignores the outcome.
 exact_predictors <- function(n, k, correlation) {
   uncorrelated <- qr.Q(qr(correlated_predictors(n, k, 0, centred = TRUE))) *
     sqrt(n)
@@ -37,10 +39,11 @@ exact_predictors <- function(n, k, correlation) {
 }
 
 
-## ---- The analysis ---------------------------------------------------------------------
+## ---- The analysis -----------------------------------------------------------
 
-## With one of flatcor_models, in shared/methods.R: a row for R-squared and, with several
-## predictors, one per partial correlation (with one, R-squared is its square). `draws` holds its 10,000 draws (iterations x chains).
+## With one of flatcor_models, in shared/methods.R: a row for R-squared and,
+## with several predictors, one per partial correlation (with one, R-squared is
+## its square). `draws` holds its 10,000 draws (iterations x chains).
 prior_draws <- function(data, method) {
   fit <- method(
     reformulate(names(data)[-1], response = "y"),
@@ -55,7 +58,7 @@ prior_draws <- function(data, method) {
   x <- as.matrix(data[-1])
   if (ncol(x) > 1) {
     slopes <- all[, paste0("b_", colnames(x))] / all[, "sigma"]
-    values <- cbind(values, partial_correlations(slopes, covariance_of(x)))
+    values <- cbind(values, partial_correlations_of(slopes, covariance_of(x)))
   }
   draws <- lapply(colnames(values), function(variable) {
     matrix(values[, variable], ncol = 4)
@@ -80,19 +83,19 @@ prior_draws <- function(data, method) {
 
 ## Each slope in noise units, times the spread its predictor has left after the
 ## others, turned into a correlation. `slopes`: a row per draw
-partial_correlations <- function(slopes, covariance) {
+partial_correlations_of <- function(slopes, covariance) {
   f <- sweep(slopes, 2, sqrt(1 / diag(solve(covariance))), "*")
   colnames(f) <- paste0("partial correlation of x", seq_len(ncol(f)))
   f / sqrt(1 + f^2)
 }
 
 
-## ---- How precise -----------------------------------------------------------------------
+## ---- How precise ------------------------------------------------------------
 
-## The largest gap to the expected distribution that chance alone explains now, per prior
-## and variable (`target_type` in the plan). It depends only on the number of draws,
-## not on whether they follow the prior.
-chance_gap <- function(results, target) {
+## The largest gap to the expected distribution that chance alone explains now,
+## per prior and variable. It depends only on the number of draws, not on
+## whether they follow the prior.
+chance_gap <- function(results) {
   results |>
     group_by(method, variable) |>
     summarise(
@@ -100,32 +103,29 @@ chance_gap <- function(results, target) {
         effective_draws(do.call(cbind, draws)),
         draws_expected(expected_distribution(method[1], quantity[1], k[1]))
       ),
-      target = !!target,
-      needed = SimScheduler::datasets_needed(
-        precision,
-        target,
-        datasets_now = n()
-      ),
       .groups = "drop"
     )
 }
 
-## Stan's draws are related to each other, and how much that matters differs along the
-## curve. This is the smallest number of effective draws at its three quartiles.
+## Stan's draws are related to each other, and how much that matters differs
+## along the curve. This is the smallest number of effective draws at its three
+## quartiles.
 effective_draws <- function(x) {
   min(posterior::ess_quantile(x, probs = c(0.25, 0.5, 0.75)))
 }
 
-## An exact distribution has no chance of its own; the recipe has a limited number of draws
+## An exact distribution has no chance of its own; the recipe has a limited
+## number of draws
 draws_expected <- function(check) {
   if (check$distribution == "recipe") recipe_size else Inf
 }
 
 
-## ---- The results tables ----------------------------------------------------------------
+## ---- The results tables -----------------------------------------------------
 
-## One table: per prior and variable the gap that was found, and the gap that chance explains
-summarise_study <- function(results) {
+## One table: per prior and variable the gap that was found, and the gap that
+## chance explains
+gap_tables <- function(results) {
   gaps <- results |>
     group_by(k, n, correlation, method, quantity, variable) |>
     group_modify(function(results, group) {
@@ -148,7 +148,8 @@ summarise_study <- function(results) {
   list(gaps = gaps)
 }
 
-## The distribution that a quantity should follow, for one prior and k predictors:
+## The distribution that a quantity should follow, for one prior and k
+## predictors:
 ##   beta            Beta(a, 1)
 ##   uniform         flat from -1 to 1
 ##   share_of_beta   one predictor's fair share of an R-squared ~ Beta(a, 1)
@@ -174,8 +175,8 @@ expected_distribution <- function(method, quantity, k) {
   )
 }
 
-## The largest gap between the cumulative distribution of the draws and the one they
-## should follow (the KS distance)
+## The largest gap between the cumulative distribution of the draws and the one
+## they should follow (the KS distance)
 largest_gap <- function(x, check) {
   test <- suppressWarnings(switch(
     check$distribution,
@@ -187,11 +188,11 @@ largest_gap <- function(x, check) {
   unname(test$statistic)
 }
 
-## One predictor's partial correlation when R-squared follows Beta(a, 1) and is divided
-## over k predictors without preference: its cumulative distribution, exact up to the
-## numerical average over R-squared. The predictor's share t^2 follows
-## Beta(1/2, (k - 1) / 2), and the partial correlation is f t / sqrt(1 + f^2 t^2), with
-## f^2 = R^2 / (1 - R^2).
+## One predictor's partial correlation when R-squared follows Beta(a, 1) and is
+## divided over k predictors without preference: its cumulative distribution,
+## exact up to the numerical average over R-squared. The predictor's share t^2
+## follows Beta(1/2, (k - 1) / 2), and the partial correlation is f t / sqrt(1 +
+## f^2 t^2), with f^2 = R^2 / (1 - R^2).
 share_of_beta <- function(a, k) {
   r_squared <- qbeta((seq_len(20000) - 0.5) / 20000, a, 1)
   noise_to_signal <- (1 - r_squared) / r_squared
@@ -206,8 +207,8 @@ share_of_beta <- function(a, k) {
   approxfun(c(-rev(at), at[-1]), c(1 - rev(below), 1 + below[-1]) / 2)
 }
 
-## Independent flat partial r has no formula for R-squared with several predictors, so
-## its prior is drawn in another way, in R without Stan
+## Independent flat partial r has no formula for R-squared with several
+## predictors, so its prior is drawn in another way, in R without Stan
 recipe_of <- function(check) {
   covariance <- correlation_matrix(check$k, check$correlation)
   slopes <- draw_coefficients_from_prior(
@@ -217,3 +218,35 @@ recipe_of <- function(check) {
   )
   as.vector(attr(slopes, "R_squared"))
 }
+
+
+## ---- What runs --------------------------------------------------------------
+
+predictors <- function(k, correlation) {
+  create_design(n = 60, k = k, correlation = correlation)
+}
+
+design <- rbind(
+  predictors(k = 1, correlation = 0),
+  predictors(k = c(3, 8), correlation = c(0, 0.4))
+)
+
+## For the smoke test: one predictor, and more
+small <- rbind(
+  predictors(k = 1, correlation = 0),
+  predictors(k = 3, correlation = 0)
+)
+
+## Why these numbers: README.md in this folder
+simulation(
+  design = design,
+  generate = exact_predictors,
+  analyse = prior_draws,
+  stop_rule = chance_gap,
+  target = 0.01,
+  first_datasets = 1,
+  batch = 1,
+  summarise = gap_tables,
+  methods = flatcor_models,
+  small = small
+)
