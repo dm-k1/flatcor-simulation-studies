@@ -79,7 +79,7 @@ prior_gap_tables <- function(results) {
 
 ## ---- What runs --------------------------------------------------------------
 
-grows <- function(to_n, steps) {
+up_to <- function(to_n, steps) {
   create_design(
     prior = flatcor_priors,
     from_n = 30,
@@ -90,10 +90,10 @@ grows <- function(to_n, steps) {
   )
 }
 
-design <- grows(to_n = 100000, steps = 4)
+design <- up_to(to_n = 100000, steps = 4)
 
 ## For the smoke test
-small <- grows(to_n = 300, steps = 3)
+small <- up_to(to_n = 300, steps = 3)
 
 ## Why these numbers: README.md in this folder
 simulation(

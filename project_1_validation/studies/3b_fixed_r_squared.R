@@ -83,66 +83,78 @@ evidence_for_predictors <- function(data, method) {
 ## ---- The results tables -----------------------------------------------------
 
 evidence_tables <- function(results) {
+  perfect_fit <- filter(results, criterion == "3b.1")
+  better_fit <- filter(results, criterion == "3b.2") # at every step
   list(
-    predictive_matching = results |> # 3b.1
-      filter(criterion == "3b.1") |>
-      group_by(method, k, n) |>
-      summarise(
-        datasets = n(),
-        divergent = sum(divergent),
-        quantity = "log BF at n = k + 1",
-        expected = 0,
-        estimate = mean(log_bf),
-        lowest = min(log_bf),
-        highest = max(log_bf),
-        mcse = sd(log_bf) / sqrt(n()),
-        distance_in_mcse = (estimate - expected) / mcse,
-        .groups = "drop"
-      ),
-    # 3b.2: should rise at every step, in every dataset
-    information_consistency = results |>
-      filter(criterion == "3b.2") |>
-      group_by(method, k, n, dataset) |>
-      arrange(r_squared, .by_group = TRUE) |>
-      mutate(rose = log_bf > lag(log_bf)) |> # NA at the first step
-      group_by(method, k, n, r_squared) |>
-      summarise(
-        datasets = n(),
-        divergent = sum(divergent),
-        mean_log_bf = mean(log_bf),
-        lowest = min(log_bf),
-        highest = max(log_bf),
-        # in how many datasets, since the step before
-        share_that_rose = mean(rose),
-        .groups = "drop"
-      ),
-    # 3b.2: how fast it rises, one slope per dataset
-    information_rate = results |>
-      filter(criterion == "3b.2") |>
-      group_by(method, k, n, dataset) |>
-      summarise(
-        slope = cov(-log(1 - r_squared), log_bf) / var(-log(1 - r_squared)),
-        .groups = "drop"
-      ) |>
-      group_by(method, k, n) |>
-      summarise(
-        datasets = n(),
-        estimate = mean(slope),
-        lowest = min(slope),
-        highest = max(slope),
-        .groups = "drop"
-      ) |>
-      # no rate is known for independent_partial_r. No distance in MCSE: for the
-      # other three every dataset says the same, so the MCSE is only bridge
-      # sampling's error
-      mutate(
-        expected = if_else(
-          method == "independent_partial_r",
-          NA,
-          (n - k - 3) / 2
-        )
-      )
+    predictive_matching = predictive_matching(perfect_fit),
+    information_consistency = information_consistency(better_fit),
+    information_rate = information_rate(better_fit)
   )
+}
+
+## 3b.1: the log Bayes factor, which should be 0
+predictive_matching <- function(results) {
+  results |>
+    group_by(method, k, n) |>
+    summarise(
+      datasets = n(),
+      divergent = sum(divergent),
+      quantity = "log BF at n = k + 1",
+      expected = 0,
+      estimate = mean(log_bf),
+      lowest = min(log_bf),
+      highest = max(log_bf),
+      mcse = sd(log_bf) / sqrt(n()),
+      distance_in_mcse = (estimate - expected) / mcse,
+      .groups = "drop"
+    )
+}
+
+## 3b.2: it should rise at every step, in every dataset
+information_consistency <- function(results) {
+  results |>
+    group_by(method, k, n, dataset) |>
+    arrange(r_squared, .by_group = TRUE) |>
+    mutate(rose = log_bf > lag(log_bf)) |> # NA at the first step
+    group_by(method, k, n, r_squared) |>
+    summarise(
+      datasets = n(),
+      divergent = sum(divergent),
+      mean_log_bf = mean(log_bf),
+      lowest = min(log_bf),
+      highest = max(log_bf),
+      # in how many datasets, since the step before
+      share_that_rose = mean(rose),
+      .groups = "drop"
+    )
+}
+
+## 3b.2: how fast it rises, one slope per dataset
+information_rate <- function(results) {
+  results |>
+    group_by(method, k, n, dataset) |>
+    summarise(
+      slope = cov(-log(1 - r_squared), log_bf) / var(-log(1 - r_squared)),
+      .groups = "drop"
+    ) |>
+    group_by(method, k, n) |>
+    summarise(
+      datasets = n(),
+      estimate = mean(slope),
+      lowest = min(slope),
+      highest = max(slope),
+      .groups = "drop"
+    ) |>
+    # no rate is known for independent_partial_r. No distance in MCSE: for the
+    # other three every dataset says the same, so the MCSE is only bridge
+    # sampling's error
+    mutate(
+      expected = if_else(
+        method == "independent_partial_r",
+        NA,
+        (n - k - 3) / 2
+      )
+    )
 }
 
 

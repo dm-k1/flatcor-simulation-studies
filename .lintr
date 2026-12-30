@@ -1,8 +1,10 @@
 # Air handles layout, so purely stylistic linters are off.
 # What's left catches likely bugs: T/F, 1:length(x), == NA, ...
-# object_usage_linter is off too: files are sourced together, so a function in one
-# file uses objects defined in another, which reads as a false "no visible binding".
-# Names may end in a capital symbol, as written in the docs: log_BF10, R_squared.
+# object_usage_linter is off too: files are sourced together, so a function in
+# one file uses objects defined in another, which reads as a false "no visible
+# binding".
+# Names may end in a capital symbol, as written in the docs: log_BF10,
+# R_squared.
 linters: linters_with_defaults(
     object_name_linter(styles = c("snake_case", "symbols"), regexes = c(
       symbol_suffix = "^[a-z][a-z0-9_]*_[A-Z][A-Za-z0-9]*(_[a-z0-9]+)*$",
@@ -27,7 +29,8 @@ linters: linters_with_defaults(
   )
 exclusions: list(
     "cache", "renv",
-    "project_1_validation/shared/standalone-dmk-bayes-factor.R", # copies from dmk
+    # copies from dmk
+    "project_1_validation/shared/standalone-dmk-bayes-factor.R",
     "ci/standalone-dmk-missing-functions.R",
     "ci/standalone-dmk-script-problems.R"
   )

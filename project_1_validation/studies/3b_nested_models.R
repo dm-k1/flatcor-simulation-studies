@@ -67,12 +67,15 @@ growing_data <- function(
   x <- correlated_predictors(to_n, max(k), 0)
   noise <- rnorm(to_n)
   one_step <- function(n, k) {
-    tested <- k - length(in_both)
+    number_tested <- k - length(in_both)
     if (!is.null(total_r_squared)) {
-      tested_slope <- sqrt(total_r_squared / (1 - total_r_squared) / tested)
+      tested_slope <- sqrt(
+        total_r_squared / (1 - total_r_squared) / number_tested
+      )
     }
     x <- x[seq_len(n), seq_len(k), drop = FALSE]
-    y <- drop(x %*% c(in_both, rep(tested_slope, tested))) + noise[seq_len(n)]
+    y <- drop(x %*% c(in_both, rep(tested_slope, number_tested))) +
+      noise[seq_len(n)]
     data.frame(y, x)
   }
   list(

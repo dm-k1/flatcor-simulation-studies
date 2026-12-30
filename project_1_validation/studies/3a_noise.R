@@ -7,7 +7,7 @@
 ##    1. data from the prior; x1 has an effect                 data_from_prior()
 ##    2. the same Bayes factor for x1 several times, each with
 ##       new posterior draws                             repeated_bayes_factor()
-##    3. enough datasets to know the size of the noise          mcse_of_spread()
+##    3. enough datasets to know the size of the noise       mcse_of_pooled_sd()
 ##    4. the noise, next to the error that is reported          noise_tables()
 ## =====================================================================
 library(SimScheduler)
@@ -44,11 +44,9 @@ repeated_bayes_factor <- function(data, prior, runs) {
 
 ## ---- How precise ------------------------------------------------------------
 
-## Of the SD of repeated log Bayes factors, as a share of that SD
-mcse_of_spread <- function(results) mcse_of_pooled_sd(results)
-
-## Measured from the variances of the datasets, because some datasets give far
-## more noise than others.
+## Of the SD of repeated log Bayes factors, as a share of that SD. Measured from
+## the variances of the datasets, because some datasets give far more noise than
+## others.
 mcse_of_pooled_sd <- function(results) {
   variances <- vapply(split(results$log_bf, results$dataset), var, 1)
   mcse <- sd(variances) / sqrt(length(variances))
@@ -99,7 +97,7 @@ simulation(
   design = design,
   generate = data_from_prior,
   analyse = repeated_bayes_factor,
-  stop_rule = mcse_of_spread,
+  stop_rule = mcse_of_pooled_sd,
   target = 0.2,
   first_datasets = 15,
   batch = 5,

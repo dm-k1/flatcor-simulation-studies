@@ -41,9 +41,8 @@ exact_predictors <- function(n, k, correlation) {
 
 ## ---- The analysis -----------------------------------------------------------
 
-## With one of flatcor_models, in shared/methods.R: a row for R-squared and,
-## with several predictors, one per partial correlation (with one, R-squared is
-## its square). `draws` holds its 10,000 draws (iterations x chains).
+## With one of flatcor_models, in shared/methods.R: a row per quantity. `draws`
+## holds its 10,000 draws (iterations x chains)
 prior_draws <- function(data, method) {
   fit <- method(
     reformulate(names(data)[-1], response = "y"),
@@ -53,15 +52,10 @@ prior_draws <- function(data, method) {
     iter = 3500,
     adapt_delta = 0.8
   )
-  all <- unclass(posterior::as_draws_matrix(draws_with_r_squared(fit)))
-  values <- all[, "R_squared", drop = FALSE]
-  x <- as.matrix(data[-1])
-  if (ncol(x) > 1) {
-    slopes <- all[, paste0("b_", colnames(x))] / all[, "sigma"]
-    values <- cbind(values, partial_correlations_of(slopes, covariance_of(x)))
-  }
+  all <- draws_with_r_squared(fit)
+  values <- quantities_of(all, as.matrix(data[-1]))
   draws <- lapply(colnames(values), function(variable) {
-    matrix(values[, variable], ncol = 4)
+    matrix(values[, variable], ncol = posterior::nchains(all))
   })
   list(
     measured = tibble(
@@ -79,6 +73,18 @@ prior_draws <- function(data, method) {
       divergent = divergent_transitions(fit)
     )
   )
+}
+
+## A column for R-squared and, with several predictors, one per partial
+## correlation (with one, R-squared is its square). A row per draw
+quantities_of <- function(draws, x) {
+  draws <- unclass(posterior::as_draws_matrix(draws))
+  r_squared <- draws[, "R_squared", drop = FALSE]
+  if (ncol(x) == 1) {
+    return(r_squared)
+  }
+  slopes <- draws[, paste0("b_", colnames(x))] / draws[, "sigma"]
+  cbind(r_squared, partial_correlations_of(slopes, covariance_of(x)))
 }
 
 ## Each slope in noise units, times the spread its predictor has left after the

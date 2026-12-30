@@ -20,6 +20,8 @@ source("project_1_validation/shared/stan.R", local = TRUE)
 
 draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
+# 99 draws are ranked: ranks 0 to 99, an even number of them
+highest_rank <- draws / thin - 1
 
 
 ## ---- The data ---------------------------------------------------------------
@@ -48,8 +50,26 @@ ranks_in_posterior <- function(data, prior) {
     iter = 1000 + draws,
     adapt_delta = 0.8
   )
+  truth <- true_values(data)
+  posterior <- values_per_draw(draws_with_r_squared(fit), data)[, names(truth)]
+  ranks <- ranks_among(posterior, truth)
+  list(
+    measured = tibble(
+      variable = names(truth),
+      scaled_rank = ranks / highest_rank
+    ),
+    other = tibble(
+      seed = attr(fit, "seed"),
+      true_value = unname(truth),
+      rank = ranks,
+      ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
+      divergent = divergent_transitions(fit)
+    )
+  )
+}
 
-  truth <- c(
+true_values <- function(data) {
+  c(
     b_x1 = data$slopes[[1]],
     sigma = data$noise_sd,
     R_squared = data$r_squared,
@@ -60,36 +80,26 @@ ranks_in_posterior <- function(data, prior) {
       data$noise_sd
     )
   )
-  all <- unclass(posterior::as_draws_matrix(draws_with_r_squared(fit)))
-  slopes <- all[, paste0("b_", colnames(data$x))]
-  all <- cbind(
-    all,
-    log_likelihood = log_likelihood(
-      data,
-      all[, "b_Intercept"],
-      slopes,
-      all[, "sigma"]
-    )
-  )
-  posterior <- posterior::as_draws_matrix(all[, names(truth)])
-  ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
-  # 99 draws: ranks 0 to 99, an even number of them
-  ranked <- ranked[-nrow(ranked), ]
-  ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
+}
 
-  list(
-    measured = tibble(
-      variable = names(truth),
-      scaled_rank = as.vector(ranks) / 99
-    ),
-    other = tibble(
-      seed = attr(fit, "seed"),
-      true_value = unname(truth),
-      rank = as.vector(ranks),
-      ess = posterior::summarise_draws(posterior, "ess_bulk")$ess_bulk,
-      divergent = divergent_transitions(fit)
-    )
+## The same for every draw, next to everything else in the draws
+values_per_draw <- function(draws, data) {
+  draws <- unclass(posterior::as_draws_matrix(draws))
+  slopes <- draws[, paste0("b_", colnames(data$x)), drop = FALSE]
+  log_likelihood <- log_likelihood(
+    data,
+    draws[, "b_Intercept"],
+    slopes,
+    draws[, "sigma"]
   )
+  posterior::as_draws_matrix(cbind(draws, log_likelihood))
+}
+
+## How many of the ranked draws are below the true value
+ranks_among <- function(posterior, truth) {
+  ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
+  ranked <- ranked[seq_len(highest_rank), ]
+  as.vector(SBC::calculate_ranks_draws_matrix(truth, ranked))
 }
 
 ## Of the whole dataset, for every draw. `slopes`: a row per draw
@@ -106,7 +116,7 @@ log_likelihood <- function(data, intercept, slopes, noise_sd) {
 ## narrow; too small: too wide. For the log likelihood any difference means that
 ## the posterior is wrong.
 rank_tables <- function(results) {
-  even <- (0:99) / 99
+  even <- (0:highest_rank) / highest_rank
   even_sd <- sqrt(mean((even - 0.5)^2))
   even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
   ranks <- results |>
