@@ -27,6 +27,16 @@ log_bayes_factor <- function(model_a, model_b) {
   )
 }
 
+## For x1, in data with a matrix `x` (3a): the model with all predictors against
+## the one without x1, both with this prior
+bayes_factor_for_x1 <- function(data, prior) {
+  observed <- data.frame(y = data$y, data$x)
+  predictors <- colnames(data$x)
+  with_x1 <- fit_flatcor(reformulate(predictors, "y"), observed, prior)
+  without_x1 <- fit_flatcor(reformulate(predictors[-1], "y"), observed, prior)
+  log_bayes_factor(with_x1, without_x1)
+}
+
 ## With bridge sampling, for a model fitted with Stan. It starts from the seed
 ## of the fit
 marginal_likelihood <- function(fit) {

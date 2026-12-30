@@ -27,16 +27,9 @@ source("project_1_validation/shared/bayes_factors.R", local = TRUE)
 
 ## The model with x1 against the model without it, `runs` times on the same data
 repeated_bayes_factor <- function(data, prior, runs) {
-  observed <- data.frame(y = data$y, data$x)
   # every fit has a seed of its own
   results <- bind_rows(lapply(seq_len(runs), function(run) {
-    with <- fit_flatcor(reformulate(colnames(data$x), "y"), observed, prior)
-    without <- fit_flatcor(
-      reformulate(colnames(data$x)[-1], "y"),
-      observed,
-      prior
-    )
-    tibble(run, log_bayes_factor(with, without))
+    tibble(run, bayes_factor_for_x1(data, prior))
   }))
   list(
     measured = select(results, run, log_bf),

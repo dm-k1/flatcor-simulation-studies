@@ -34,14 +34,7 @@ half_without_x1 <- function(prior, n, k, dataset) {
 ## The model with x1 against the model without it. Both are equally likely
 ## beforehand, so the probability of the one without x1 is 1 / (1 + BF10).
 probability_without_x1 <- function(data, prior) {
-  observed <- data.frame(y = data$y, data$x)
-  with <- fit_flatcor(reformulate(colnames(data$x), "y"), observed, prior)
-  without <- fit_flatcor(
-    reformulate(colnames(data$x)[-1], "y"),
-    observed,
-    prior
-  )
-  result <- log_bayes_factor(with, without)
+  result <- bayes_factor_for_x1(data, prior)
   list(
     measured = tibble(probability_without_x1 = plogis(-result$log_bf)),
     other = tibble(
