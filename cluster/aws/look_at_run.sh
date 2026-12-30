@@ -123,13 +123,21 @@ write_first_row() { # <text>
     "$rows" "${1:0:$((columns - 1))}"
 }
 
+## An empty screen of its own (?1049h), so nothing old is around the dashboard
 prepare_screen() {
-  printf '\033[2J\033[2;%dr\033[?6h' "$(stty size < /dev/tty | cut -d' ' -f1)"
+  printf '\033[?1049h\033[2J\033[2;%dr\033[?6h' \
+    "$(stty size < /dev/tty | cut -d' ' -f1)"
 }
 
-## All rows again, the cursor visible and below the dashboard
+## All rows and the cursor again, and what was on the screen before
 restore_screen() {
-  printf '\033[?6l\033[r\033[?25h\033[999;1H\n'
+  printf '\033[?6l\033[r\033[?25h\033[?1049l'
+}
+
+show_once() {
+  echo "$RUN_NAME: $line"
+  has_progress &&
+    (cd "$copy" && Rscript -e 'SimScheduler::watch_progress(once = TRUE)')
 }
 
 copy=$(mktemp -d) || exit 1
@@ -138,9 +146,7 @@ fetch
 look
 
 if [ "$mode" = once ]; then
-  echo "$RUN_NAME: $line"
-  has_progress &&
-    (cd "$copy" && Rscript -e 'SimScheduler::watch_progress(once = TRUE)')
+  show_once
   case "$state" in finished|stopped) show_end_of_log ;; esac
   stop_with_status
 fi
@@ -171,6 +177,6 @@ while [ "$state" != finished ] && [ "$state" != stopped ]; do
 done
 sleep 3 # for the last files on the dashboard
 stop_dashboard
-echo "$RUN_NAME: $line"
+show_once | sed '/^WHAT HAPPENED/,$d' # the end is enough
 show_end_of_log
 stop_with_status
