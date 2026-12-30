@@ -20,6 +20,8 @@ source("project_1_validation/shared/stan.R", local = TRUE)
 
 draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
+# 99 draws are ranked: ranks 0 to 99, an even number of them
+highest_rank <- draws / thin - 1
 
 
 ## ---- The data ---------------------------------------------------------------
@@ -106,7 +108,7 @@ log_likelihood <- function(data, intercept, slopes, noise_sd) {
 ## narrow; too small: too wide. For the log likelihood any difference means that
 ## the posterior is wrong.
 rank_tables <- function(results) {
-  even <- (0:99) / 99
+  even <- (0:highest_rank) / highest_rank
   even_sd <- sqrt(mean((even - 0.5)^2))
   even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
   ranks <- results |>
