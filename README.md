@@ -18,17 +18,14 @@ preparation.
 
 ## How it works
 
-- A **plan** (`project_*/plan/<study>.csv`, made by the R file next to it) says what a study runs:
-  every row is one kind of dataset, with how precise its result has to be and how many datasets it
-  starts with.
-- A **study** (`project_*/studies/<study>.R`) says how: the function that does one dataset from start to finish,
-  how precise the results are, and the results tables.
+- A **study** (`project_*/studies/<study>.R`) is one R file: the function that does one dataset from start to finish,
+  how precise the results are, the results tables, and at the end what runs. Every row of its design is one kind of
+  dataset.
 - The **scheduler**, the R package [SimScheduler](https://github.com/dm-k1/SimScheduler), runs the tasks on several
   workers until each is precise enough. It knows nothing about the studies.
 
 To follow a study, read its steps in words
-([`project_1_validation/studies/README.md`](project_1_validation/studies/README.md)), then its plan,
-then its R file.
+([`project_1_validation/studies/README.md`](project_1_validation/studies/README.md)), then its R file.
 
 ## Running it
 
@@ -48,11 +45,12 @@ Rscript run.R 1b 3b       # only these
 - **It has a budget** in core hours (`run.R`). When what it has spent and still expects is more, it
   stops and keeps what is finished.
 - **It can be repeated.** Every random number follows from one master seed (`run.R`), and any single
-  dataset can be made and fitted again with `run_one()`.
+  dataset can be made and fitted again with `run_one()`. The same seed gives the same data on every
+  computer, but the fits can differ in the last decimals, and Stan's draws with them.
 
 A finished study gets its final table, `project_*/results/per_dataset/<study>.csv`, with a row per
 result. The results tables made from it are saved in `project_*/results/tables/<study>/`, and
-`summarise_plan()` makes them again. `project_*/results/versions/<study>.txt` says which versions of R and the packages
+`summarise_results()` makes them again. `project_*/results/versions/<study>.txt` says which versions of R and the packages
 it was made with. How to use both: `?run_one` and `?read_results` in SimScheduler. The figures are in a separate
 private repository.
 
@@ -76,8 +74,8 @@ Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workfl
 
 | Path | What it is |
 |---|---|
-| `run.R` | Starts a run: which plans, the master seed, the workers and the budget |
-| `project_1_validation/` | Project 1: its plans, studies, models, tests, results and docs |
+| `run.R` | Starts a run: which studies, the master seed, the workers and the budget |
+| `project_1_validation/` | Project 1: its studies, models, tests, results and docs |
 | `ci/` | The smoke test, and helpers for the checks |
 | `cluster/` | The container image, and running on a cluster or on AWS |
 | `renv.lock` | The pinned packages |

@@ -74,10 +74,10 @@ finish() {
 }
 trap finish EXIT
 
-## the batches to S3 (the scheduler writes each file under a temporary name first
-## and then renames it, so a copy never holds half a batch). Not the lock of a
-## running study (.running): a next instance would wait for this one to give a
-## sign of life
+## the batches to S3 (the scheduler writes each file under a temporary name
+## first and then renames it, so a copy never holds half a batch). Not the lock
+## of a running study (.running): a next instance would wait for this one to
+## give a sign of life
 backup_batches() {
   for project in project_*; do
     aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \

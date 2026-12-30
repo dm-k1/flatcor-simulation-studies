@@ -2,13 +2,16 @@
 ##  Study 2a: is the posterior computed correctly?
 ##  What is expected and why: docs/validation_tests.md, study 2a
 ##
-##  Simulation-based calibration. A row of the plan (plan/2a_posterior.csv) is one
-##  prior and size.
-##    1. true values drawn from the prior, and data from them   truth_and_data()
-##    2. the posterior, and the rank of each true value in it   ranks_in_posterior()
-##    3. enough datasets to know the mean rank (`mcse` in the plan)
-##    4. ranks spread evenly?                            summarise_study()
+##  Simulation-based calibration. What runs is at the end: simulation(). A row
+##  of its design is one prior and size.
+##    1. true values drawn from the prior, and data
+##       from them                                        truth_and_data()
+##    2. the posterior, and the rank of each true
+##       value in it                                      ranks_in_posterior()
+##    3. enough datasets to know the mean rank            mcse_of_means()
+##    4. ranks spread evenly?                             rank_tables()
 ## =====================================================================
+library(SimScheduler)
 library(flatcor)
 library(dplyr)
 
@@ -19,7 +22,7 @@ draws <- 1000 # one chain
 thin <- 10 # every tenth draw is ranked, so the draws are nearly independent
 
 
-## ---- The data -------------------------------------------------------------------------
+## ---- The data ---------------------------------------------------------------
 
 ## The slopes, intercept and noise SD come from the prior the model gets
 truth_and_data <- function(prior, n, k) {
@@ -27,12 +30,13 @@ truth_and_data <- function(prior, n, k) {
 }
 
 
-## ---- The analysis ---------------------------------------------------------------------
+## ---- The analysis -----------------------------------------------------------
 
-## A row each for x1's slope, sigma, R-squared and the log likelihood: the true value and its
-## rank among 99 draws, from 0 (below all of them) to 99 (above all). The first three would
-## have even ranks too if the posterior ignored the data and was just the prior: the log
-## likelihood shows that (Modrák et al., 2025)
+## A row each for x1's slope, sigma, R-squared and the log likelihood: the true
+## value and its rank among 99 draws, from 0 (below all of them) to 99 (above
+## all). The first three would have even ranks too if the posterior ignored the
+## data and was just the prior: the log likelihood shows that (Modrák et al.,
+## 2025)
 ranks_in_posterior <- function(data, prior) {
   formula <- reformulate(colnames(data$x), response = "y")
   fit <- fit_flatcor(
@@ -69,7 +73,8 @@ ranks_in_posterior <- function(data, prior) {
   )
   posterior <- posterior::as_draws_matrix(all[, names(truth)])
   ranked <- posterior::as_draws_matrix(posterior::thin_draws(posterior, thin))
-  ranked <- ranked[-nrow(ranked), ] # 99 draws: ranks 0 to 99, an even number of them
+  # 99 draws: ranks 0 to 99, an even number of them
+  ranked <- ranked[-nrow(ranked), ]
   ranks <- SBC::calculate_ranks_draws_matrix(truth, ranked)
 
   list(
@@ -94,12 +99,13 @@ log_likelihood <- function(data, intercept, slopes, noise_sd) {
 }
 
 
-## ---- The results tables ----------------------------------------------------------------
+## ---- The results tables -----------------------------------------------------
 
-## The ranks of a variable against evenly spread ones. A mean away from 0.5: the estimates
-## are too high or too low. An SD too large: the posterior is too narrow; too small: too wide.
-## For the log likelihood any difference means that the posterior is wrong.
-summarise_study <- function(results) {
+## The ranks of a variable against evenly spread ones. A mean away from 0.5: the
+## estimates are too high or too low. An SD too large: the posterior is too
+## narrow; too small: too wide. For the log likelihood any difference means that
+## the posterior is wrong.
+rank_tables <- function(results) {
   even <- (0:99) / 99
   even_sd <- sqrt(mean((even - 0.5)^2))
   even_kurtosis <- mean((even - 0.5)^4) / even_sd^4
@@ -118,3 +124,34 @@ summarise_study <- function(results) {
     mutate(distance_in_mcse = (estimate - expected) / mcse)
   list(ranks = ranks)
 }
+
+
+## ---- What runs --------------------------------------------------------------
+
+priors <- c(
+  "independent_partial_r",
+  "joint_partial_r",
+  "flat_r",
+  "flat_r_squared"
+)
+
+design <- rbind(
+  create_design(prior = priors, n = 60, k = 8),
+  create_design(prior = priors, n = 50, k = 3)
+)
+
+## For the smoke test: the small size
+small <- create_design(prior = priors, n = 50, k = 3)
+
+## Why these numbers: README.md in this folder
+simulation(
+  design = design,
+  generate = truth_and_data,
+  analyse = ranks_in_posterior,
+  stop_rule = mcse_of_means,
+  target = 0.01275,
+  first_datasets = 500,
+  batch = 25,
+  summarise = rank_tables,
+  small = small
+)

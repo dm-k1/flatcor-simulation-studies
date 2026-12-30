@@ -1,4 +1,4 @@
-opened <- open_plan("1b_invariance")
+opened <- study_of("1b_invariance")
 study <- opened$functions
 
 test_that("rescaling and recoding keep the model space: the fit stays as good", {
@@ -26,16 +26,18 @@ test_that("the changes are per dataset, and their size shows when their mean is 
   results <- results[
     !(results$bayes_factor == "x1" & results$version == "recoded"),
   ]
-  # rescaled: 0.2 less, the same and 0.2 more than the original; recoded: 0.1 more
+  # rescaled: 0.2 less, the same and 0.2 more than the original; recoded: 0.1
+  # more
   change <- ifelse(
     results$version == "rescaled",
     (results$dataset - 2) / 5,
     0.1
   )
-  change <- change * ifelse(results$method == "flat_r", 1, 2) # the other prior: twice as much
+  # the other prior: twice as much
+  change <- change * ifelse(results$method == "flat_r", 1, 2)
   results$log_bf <- results$dataset +
     ifelse(results$version == "original", 0, change)
-  changes <- study$summarise_study(results)$changes
+  changes <- study$change_tables(results)$changes
   expect_equal(
     paste(changes$bayes_factor, changes$version),
     rep(
@@ -48,7 +50,7 @@ test_that("the changes are per dataset, and their size shows when their mean is 
   expect_equal(changes$sd_of_change, c(0, 0.2, 0.2, 0, 0.4, 0.4))
   expect_equal(changes$largest_change, c(0.1, 0.2, 0.2, 0.2, 0.4, 0.4))
   # each of them has to be precise, not only their average
-  expect_equal(nrow(study$mcse_of_sd(results, target = 0.1)), 6)
+  expect_equal(nrow(study$mcse_of_sd(results)), 6)
 })
 
 test_that("the MCSE of the SD is the spread of SDs over many sets of changes", {

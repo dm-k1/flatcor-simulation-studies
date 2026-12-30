@@ -1,6 +1,0 @@
-generate,analyse,arg_n,arg_k,arg_correlation,methods,target_type,target,first,batch
-exact_predictors,prior_draws,60,1,0,flatcor_models,chance_gap,0.01,1,1
-exact_predictors,prior_draws,60,3,0,flatcor_models,chance_gap,0.01,1,1
-exact_predictors,prior_draws,60,3,0.4,flatcor_models,chance_gap,0.01,1,1
-exact_predictors,prior_draws,60,8,0,flatcor_models,chance_gap,0.01,1,1
-exact_predictors,prior_draws,60,8,0.4,flatcor_models,chance_gap,0.01,1,1

@@ -2,23 +2,28 @@
 ##  Study 3b, criterion 7: does the prior settle down as n grows?
 ##  What is expected and why: docs/validation_tests.md, study 3b
 ##
-##  The prior depends on the predictors' covariance in the sample. With more people that
-##  gets closer to the covariance in the population, and so should the prior. No fits.
-##  A row of the plan (plan/3b_prior_as_n_grows.csv) is one prior.
-##    1. a sample of predictors that grows, with correlation .5      growing_sample()
-##    2. at every step, draws from the prior with the sample's covariance and with
-##       the population's, and the largest gap between them          gap_to_limit()
-##    3. that gap, next to the gap that chance explains              summarise_study()
+##  The prior depends on the predictors' covariance in the sample. With more
+##  people that gets closer to the covariance in the population, and so should
+##  the prior. No fits. What runs is at the end: simulation(). A row of its
+##  design is one prior.
+##    1. a sample of predictors that grows, with
+##       correlation .5                                   growing_sample()
+##    2. at every step, draws from the prior with the
+##       sample's covariance and with the population's,
+##       and the largest gap between them                 gap_to_limit()
+##    3. that gap, next to the gap that chance explains   prior_gap_tables()
 ## =====================================================================
+library(SimScheduler)
 library(flatcor)
 library(dplyr)
 
 source("project_1_validation/shared/data.R", local = TRUE)
 
-draws <- 26569 # as in study 1a: chance explains 1 percentage point for one set of draws
+# as in study 1a: chance explains 1 percentage point for one set of draws
+draws <- 26569
 
 
-## ---- The data -------------------------------------------------------------------------
+## ---- The data ---------------------------------------------------------------
 
 correlation <- 0.5
 
@@ -31,7 +36,7 @@ growing_sample <- function(from_n, to_n, steps, k) {
 }
 
 
-## ---- The analysis ---------------------------------------------------------------------
+## ---- The analysis -----------------------------------------------------------
 
 gap_to_limit <- function(data, prior) {
   x1 <- function(covariance) {
@@ -53,10 +58,11 @@ gap_to_limit <- function(data, prior) {
 }
 
 
-## ---- The results tables ----------------------------------------------------------------
+## ---- The results tables -----------------------------------------------------
 
-## For a large n the gap should be below chance's. By chance alone, 1 in 100 is above it
-summarise_study <- function(results) {
+## For a large n the gap should be below chance's. By chance alone, 1 in 100 is
+## above it
+prior_gap_tables <- function(results) {
   list(
     intrinsic_consistency = results |>
       group_by(prior, k, n) |>
@@ -69,3 +75,40 @@ summarise_study <- function(results) {
       )
   )
 }
+
+
+## ---- What runs --------------------------------------------------------------
+
+priors <- c(
+  "independent_partial_r",
+  "joint_partial_r",
+  "flat_r",
+  "flat_r_squared"
+)
+
+grows <- function(to_n, steps) {
+  create_design(
+    prior = priors,
+    from_n = 30,
+    to_n = to_n,
+    steps = steps,
+    k = 3,
+    label_criterion = "3b.7"
+  )
+}
+
+design <- grows(to_n = 100000, steps = 4)
+
+## For the smoke test
+small <- grows(to_n = 300, steps = 3)
+
+## Why these numbers: README.md in this folder
+simulation(
+  design = design,
+  generate = growing_sample,
+  analyse = gap_to_limit,
+  datasets_needed = 20,
+  batch = 5,
+  summarise = prior_gap_tables,
+  small = small
+)

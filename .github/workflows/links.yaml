@@ -1,5 +1,6 @@
-# Every link in the README and the docs, also to other websites, every month. Not one of
-# the checks before a merge: another website that is down says nothing about this code.
+# Every link in the README and the docs, also to other websites, every month.
+# Not one of the checks before a merge: another website that is down says
+# nothing about this code.
 name: Links
 
 on:
