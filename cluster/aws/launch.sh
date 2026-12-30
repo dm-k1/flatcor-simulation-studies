@@ -37,21 +37,34 @@ done
 only_check=()
 [ "$2" = "check" ] && only_check=(--dry-run)
 
+# the newest Amazon Linux 2023
+image=resolve:ssm:/aws/service/ami-amazon-linux-latest
+image=$image/al2023-ami-kernel-default-x86_64
+spot=SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate
+disk="VolumeSize=$DISK_GB,VolumeType=gp3,DeleteOnTermination=true"
+failed=""
+
 for machine in $MACHINES; do
-  answer=$(aws ec2 run-instances --region "$REGION" ${only_check[@]+"${only_check[@]}"} \
+  answer=$(aws ec2 run-instances --region "$REGION" \
+    ${only_check[@]+"${only_check[@]}"} \
     --instance-type "$machine" --count 1 \
-    --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
-    --instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}' \
+    --image-id "$image" \
+    --instance-market-options "MarketType=spot,SpotOptions={$spot}" \
     --instance-initiated-shutdown-behavior terminate \
     --iam-instance-profile "Name=$ROLE" \
     --metadata-options HttpTokens=required \
-    --block-device-mappings "DeviceName=/dev/xvda,Ebs={VolumeSize=$DISK_GB,VolumeType=gp3,DeleteOnTermination=true}" \
-    --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$RUN_NAME}]" \
+    --block-device-mappings "DeviceName=/dev/xvda,Ebs={$disk}" \
+    --tag-specifications \
+    "ResourceType=instance,Tags=[{Key=Name,Value=$RUN_NAME}]" \
     --user-data "$user_data" \
     --query 'Instances[0].InstanceId' --output text 2>&1)
   case "$answer" in
-    i-*) echo "$answer"; exit 0 ;;
-    *DryRunOperation*) echo "$machine: allowed"; continue ;;
+    i-*)
+      echo "$answer"
+      exit 0 ;;
+    *DryRunOperation*)
+      echo "$machine: allowed"
+      continue ;;
   esac
   echo "$machine: $answer" >&2
   failed=yes

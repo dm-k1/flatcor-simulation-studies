@@ -106,14 +106,16 @@ sbatch run_validation.sbatch
 
 ## On AWS
 
-One run is one EC2 spot machine, which deletes itself when it is done. Three files in
-[`aws/`](aws/) do this:
+One run is one EC2 spot machine, which deletes itself when it is done. These
+files in [`aws/`](aws/) are for that:
 
 | File | What it does |
 |---|---|
 | [`settings.example`](aws/settings.example) | The settings of one run. Copy it to somewhere outside the repository and fill it in |
 | [`launch.sh`](aws/launch.sh) | Starts the machine, and prints its id. **From then on it costs money** |
 | [`user-data.sh`](aws/user-data.sh) | What the machine does: it installs Docker, downloads the code at the commit you gave, runs it in the published image, copies the results, the progress and the logs to `s3://<bucket>/<run name>/`, and shuts down |
+| [`keep_running.sh`](aws/keep_running.sh) | Runs on your own computer, and starts a new machine when AWS took the old one back |
+| [`look_at_run.sh`](aws/look_at_run.sh) | Shows what a run is doing, or how it ended. It only looks |
 
 ```bash
 aws login
@@ -121,18 +123,33 @@ cluster/aws/launch.sh my-run.settings check    # is it allowed? starts nothing
 cluster/aws/launch.sh my-run.settings
 ```
 
-The machine needs a role that may read and write the bucket. With 32 cores there are 31 workers.
-`MAX_HOURS` is the safety cutoff: the run then stops, saves what there is, and the machine is gone.
+The machine needs a role that may read and write the bucket. With 32 cores there
+are 31 workers. `MAX_HOURS` is the safety cutoff: the run then stops, saves what
+there is, and the machine is gone.
 
-**When AWS takes the machine back.** It can do that at any moment, the disk included. So a real run
-copies the finished batches to S3 every 5 minutes, and a new machine with the same run name first
-copies them back and goes on from there. Never have two machines with the same run name.
+**When AWS takes the machine back.** It can do that at any moment, the disk
+included. So a real run copies the finished batches to S3 every minute, and all
+the time once AWS warns that it takes the machine back, 2 minutes ahead. A new
+machine with the same run name first copies them back and goes on from there. It
+also takes over the compiled models, if its processor is the same. Never have
+two machines with the same run name.
 
-[`aws/keep_running.sh`](aws/keep_running.sh), run in the background on your own computer, starts that
-new machine for you, at most 12 times. Every 2 minutes it looks if the machine is still there. When it
-is gone, the end of the run's log in S3 says why. If the run finished, stopped on an error or reached
-`MAX_HOURS`, no new machine is started, and you see the end of the log.
+[`aws/keep_running.sh`](aws/keep_running.sh), run in the background on your own
+computer, starts that new machine for you, at most 12 times. Every 2 minutes it
+looks if the machine is still there. When it is gone, the end of the run's log
+in S3 says why. If the run finished, stopped on an error or reached `MAX_HOURS`,
+no new machine is started, and you see the end of the log.
 
 ```bash
 caffeinate -i cluster/aws/keep_running.sh my-run.settings i-0123456789abcdef0
+```
+
+**To follow a run,** use [`aws/look_at_run.sh`](aws/look_at_run.sh). With
+`watch` it shows the log as it comes, how many datasets are done, the time
+passed and left, and how busy the machine is. Without `watch` it looks once. It
+looks inside the machine with AWS Systems Manager, so its role needs the policy
+`AmazonSSMManagedInstanceCore`.
+
+```bash
+cluster/aws/look_at_run.sh my-run.settings watch
 ```

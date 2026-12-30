@@ -9,11 +9,12 @@
 ##  cluster/README.md, "On AWS".
 ##
 ##  A spot instance can be taken back by AWS at any moment, and its disk
-##  with it. So a real run copies the finished batches to S3 every 5 minutes,
-##  and starts by copying back what an earlier instance with the same
-##  RUN_NAME left there: launched again after an interruption, it continues
-##  where that one was, losing at most 5 minutes of work. (The smoke test
-##  always starts from scratch.)
+##  with it. So a real run copies the finished batches to S3 every minute, and
+##  every few seconds once AWS has warned that it takes the instance back, 2
+##  minutes ahead. It starts by copying back what an earlier instance with the
+##  same RUN_NAME left there: launched again after an interruption, it
+##  continues where that one was, losing at most about a minute of work. (The
+##  smoke test always starts from scratch.)
 ##
 ##  Set per run (launch.sh fills them in; a value left as
 ##  __NAME__ stops the run before anything else, saying which):
@@ -36,9 +37,15 @@ CHECKOUT="__CHECKOUT__"
 STUDIES="__STUDIES__"
 MAX_HOURS="__MAX_HOURS__"
 
+run_in_s3="s3://$BUCKET/$RUN_NAME"
 LOG=/var/log/flatcor-run.log
 exec > "$LOG" 2>&1
 set -x
+
+## the log so far
+copy_log() {
+  aws s3 cp "$LOG" "$run_in_s3/run.log" --only-show-errors || true
+}
 
 ## every value filled in, or stop here (cluster/aws/keep_running.sh then
 ## stops too, instead of launching new machines that would stop the same way)
@@ -48,7 +55,10 @@ for name in BUCKET RUN_NAME SMOKE REPOSITORY CHECKOUT STUDIES MAX_HOURS; do
 done
 if [ -n "$unfilled" ]; then
   echo "User data not filled in:$unfilled"
-  case "$BUCKET" in __*__) ;; *) aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors ;; esac
+  case "$BUCKET" in
+    __*__) ;; # nowhere to copy it to
+    *) copy_log ;;
+  esac
   shutdown -h now
   exit 1
 fi
@@ -57,60 +67,154 @@ fi
 ## machine shuts down 20 minutes later, whatever happens
 shutdown -h "+$((MAX_HOURS * 60 + 20))"
 
-## the log so far, over that of an earlier run with this name: its "exited with
-## status 0" would tell keep_running.sh that this run is finished too
-aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
+## over the log of an earlier run with this name: its "exited with status 0"
+## would tell keep_running.sh that this run is finished too
+copy_log
 
 ## whatever happens below: copy the log and the results to S3, then shut down
 finish() {
+  local folder=. project part
   cd /opt/flatcor-simulation-studies 2>/dev/null || true
-  folder=.
   [ "$SMOKE" = "1" ] && folder=cache/smoke
+  # first stop the copies in the background: an older one must not end last
+  [ -n "$copying" ] && kill "$copying" && wait "$copying"
   [ "$SMOKE" = "1" ] || backup_batches
   for project in "$folder"/project_*; do
     for part in results progress; do
-      aws s3 sync "$project/$part" "s3://$BUCKET/$RUN_NAME/$(basename "$project")/$part" --only-show-errors || true
+      aws s3 sync "$project/$part" \
+        "$run_in_s3/$(basename "$project")/$part" --only-show-errors || true
     done
   done
-  aws s3 sync "$folder/cache/logs" "s3://$BUCKET/$RUN_NAME/logs" --only-show-errors || true
-  aws s3 cp "$LOG" "s3://$BUCKET/$RUN_NAME/run.log" --only-show-errors || true
+  aws s3 sync "$folder/cache/logs" "$run_in_s3/logs" --only-show-errors || true
+  copy_log
   shutdown -h now
 }
 trap finish EXIT
 
-## the batches to S3 (the scheduler writes each file under a temporary name
-## first and then renames it, so a copy never holds half a batch). Not the lock
-## of a running study (.running): a next instance would wait for this one to
-## give a sign of life
+## the batches to S3, from a snapshot. The scheduler replaces a whole file at
+## once, but the copy notes its size first and reads it later: of a file that
+## was replaced by a longer one in between, only the first part would arrive.
+## The snapshot is made of hard links, so it takes no space and keeps the old
+## file.
+## Not the lock of a running study (.running): a next instance would wait for
+## this one to give a sign of life
 backup_batches() {
+  local project snapshot=../batches_snapshot
   for project in project_*; do
-    aws s3 sync "$project/batches" "s3://$BUCKET/$RUN_NAME/$project/batches" \
+    rm -rf "$snapshot"
+    # a temporary file (.partial) can be gone before it is linked
+    cp -al "$project/batches" "$snapshot" 2> /dev/null
+    aws s3 sync "$snapshot" "$run_in_s3/$project/batches" \
       --exclude "*.partial" --exclude "*.running" --only-show-errors || true
   done
+}
+
+## has AWS warned that it takes this instance back? Without a warning the
+## address does not exist
+taken_back_soon() {
+  local metadata=http://169.254.169.254/latest token
+  token=$(curl -sf --max-time 2 -X PUT "$metadata/api/token" \
+    -H "X-aws-ec2-metadata-token-ttl-seconds: 60") &&
+    curl -sf --max-time 2 -o /dev/null -H "X-aws-ec2-metadata-token: $token" \
+      "$metadata/meta-data/spot/instance-action"
+}
+
+## the compiled models, for the next instance of this run: compiling takes
+## minutes with one core. One file per image and kind of processor, so an
+## instance never gets those of another. A tar file, because S3 keeps no dates,
+## by which a model is seen to be up to date, and no right to run a file
+models_in_s3() {
+  local processor
+  processor=$(sed -n 's/^model name[^:]*: *//p' /proc/cpuinfo |
+    head -1 |
+    tr -cs 'A-Za-z0-9\n' '-')
+  echo "$run_in_s3/models/${IMAGE##*:}-$processor.tar"
+}
+
+## none there, or not complete: then they are compiled as always
+get_models() {
+  mkdir -p cache
+  # looking first keeps the copy's "fatal error" out of the log of a first run
+  if aws s3 ls "$(models_in_s3)" > /dev/null &&
+    aws s3 cp "$(models_in_s3)" models.tar --only-show-errors &&
+    tar -xf models.tar -C cache; then
+    echo "using the models that an earlier instance compiled"
+  else
+    echo "no compiled models in S3 for this image and processor: compiling them"
+    rm -rf cache/flatcor_models
+  fi
+  rm -f models.tar
+}
+
+put_models() {
+  tar -cf models.tar -C cache flatcor_models &&
+    aws s3 cp models.tar "$(models_in_s3)" --only-show-errors
+  rm -f models.tar
+}
+
+## in the background during a real run, one copy after the other
+keep_copying() {
+  set +x # or every look is in the log
+  # bash does this only after the command that runs, so a copy is finished first
+  trap 'exit 0' TERM
+  local last=$SECONDS warned="" models=""
+  grep -q "^using the models" "$LOG" && models=there
+  while true; do
+    sleep 5
+    if [ -z "$warned" ] && taken_back_soon; then
+      warned=yes
+      echo "AWS takes this instance back in 2 minutes: copying all the time"
+    fi
+    # a study's progress is written when all models are compiled
+    if [ -z "$models" ] &&
+      compgen -G "project_*/progress/*.csv" > /dev/null; then
+      put_models
+      models=there
+    fi
+    if [ -n "$warned" ] || [ $((SECONDS - last)) -ge 60 ]; then
+      backup_batches
+      last=$SECONDS
+    fi
+    [ -n "$warned" ] && copy_log
+  done
+}
+
+## it cannot start: say why, for keep_running.sh and look_at_run.sh
+cannot_start() { # <why>
+  echo "$1"
+  exit 1
 }
 
 ## Docker, git and the code, from where the launch says, at the version it says
 dnf install -y docker git
 systemctl start docker
-git clone "$REPOSITORY" /opt/flatcor-simulation-studies || { echo "Cannot download the code from $REPOSITORY"; exit 1; }
+git clone "$REPOSITORY" /opt/flatcor-simulation-studies ||
+  cannot_start "Cannot download the code from $REPOSITORY"
 cd /opt/flatcor-simulation-studies || exit 1
-git checkout --quiet "$CHECKOUT" || { echo "No such commit or branch: $CHECKOUT"; exit 1; }
+git checkout --quiet "$CHECKOUT" ||
+  cannot_start "No such commit or branch: $CHECKOUT"
 git log --oneline -1
 
 ## the image built for this checkout's environment (cluster/image_tag.sh); a
 ## commit whose environment has no published image stops here
 IMAGE="ghcr.io/dm-k1/flatcor-simulation-studies:$(cluster/image_tag.sh)"
-docker pull "$IMAGE" || { echo "No image for this environment: $IMAGE"; exit 1; }
+docker pull "$IMAGE" ||
+  cannot_start "No image for this environment: $IMAGE"
 
-## a real run: first what an earlier instance of this run left, then a copy
-## every 5 minutes while it runs
+## a real run: first what an earlier instance of this run left, then copies
+## while it runs
+copying=""
 if [ "$SMOKE" != "1" ]; then
   for project in project_*; do
-    aws s3 sync "s3://$BUCKET/$RUN_NAME/$project/batches" "$project/batches" --only-show-errors
+    aws s3 sync "$run_in_s3/$project/batches" "$project/batches" \
+      --only-show-errors
     # the copy makes the folder, also when there is nothing in S3
-    [ -n "$(ls -A "$project/batches")" ] && echo "continuing from the batches of $project in S3"
+    [ -n "$(ls -A "$project/batches")" ] &&
+      echo "continuing from the batches of $project in S3"
   done
-  while true; do sleep 300; backup_batches; done &
+  get_models
+  keep_copying &
+  copying=$!
 fi
 
 ## the run. After MAX_HOURS it is told to stop, and its status is 124
