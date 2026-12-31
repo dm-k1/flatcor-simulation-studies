@@ -90,6 +90,6 @@ Cite this repository with the entry in [`CITATION.cff`](CITATION.cff) (GitHub:
 
 D.M. Kloppenburg, University of Amsterdam.
 
-## License
+## Licence
 
 MIT (`LICENSE.md`).
