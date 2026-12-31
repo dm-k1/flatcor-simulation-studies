@@ -81,6 +81,11 @@ Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workfl
 | `renv.lock` | The pinned packages |
 | `air.toml`, `.lintr`, `.vscode/` | How the code is formatted and checked |
 
+## Citation
+
+Cite this repository with the entry in [`CITATION.cff`](CITATION.cff) (GitHub:
+"Cite this repository").
+
 ## Author
 
 D.M. Kloppenburg, University of Amsterdam.
