@@ -10,10 +10,10 @@
 #               1. missing functions, wrong order and wrong arguments
 #                  (ci/static_check.R)
 #               2. each project's tests, without fits
-#               3. the smoke test (ci/smoke_test.R): a small run of every study
-#                  with real fits. Not when only text (.md), comments
-#                  (ci/changed_code.R), the tests of 2, the AWS scripts (it
-#                  does not use them) or editor settings changed
+#   smoke-test  in the same image: a small run of every study with real fits
+#               (ci/smoke_test.R), 40 minutes. Only when a file that it uses
+#               changed, and not only in its comments. The list is in mise.toml.
+#               To see the choice before a push: mise run preview
 #   ci-ok       always reports: the one check that the "Protect main" ruleset
 #               requires
 #
@@ -54,6 +54,7 @@ jobs:
       checks: read   # did ci-ok pass on the merged branch?
     outputs:
       passed: ${{ steps.merged.outputs.passed }}
+      checks: ${{ steps.choose.outputs.checks }}   # ["smoke-test"] or []
     steps:
       - uses: actions/checkout@v6
         with:
@@ -65,6 +66,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: echo "passed=$(.github/scripts/passed_before_merge.sh "$BEFORE")" >> "$GITHUB_OUTPUT"
+
+      # No commit to compare with, as every month or by hand: everything runs
+      - name: Which commit to compare with?
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push | pull_request) base=$(.github/scripts/compare_with.sh) ;;
+            *) base= ;;
+          esac
+          echo "BASE=$base" | tee -a "$GITHUB_ENV"   # for the steps below
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        timeout-minutes: 5
+        with:
+          version: 2026.12.21
+          install: false
+      # R is only needed to see what changed inside R files
+      - id: r
+        run: |
+          needed=$(python3 .github/scripts/choose_checks.py --needs-r "$BASE")
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+      - uses: r-lib/actions/setup-r@v2
+        timeout-minutes: 10   # a stalled download, normally 1 minute
+        if: steps.r.outputs.needed == 'true'
+      - id: choose
+        name: Does the smoke test need to run?
+        run: python3 .github/scripts/choose_checks.py "$BASE"
 
   code:
     needs: changes
@@ -111,8 +139,6 @@ jobs:
       actions: read   # is the image being built?
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0   # to compare with main
       - name: The image of this checkout
         run: |
           echo "IMAGE=ghcr.io/$GITHUB_REPOSITORY_OWNER/flatcor-simulation-studies:$(cluster/image_tag.sh)" >> "$GITHUB_ENV"
@@ -133,29 +159,33 @@ jobs:
           for tests in project_*/tests/run_tests.R; do
             docker run --rm -v "$PWD":/project "$IMAGE" Rscript "$tests"
           done
-      - name: Does the smoke test need to run?
-        id: smoke
-        env:
-          BEFORE: ${{ github.event.before }}   # main before the push
+
+  # after the quick tests: when those fail, 40 minutes are saved
+  smoke-test:
+    needs: [changes, test]
+    if: >-
+      needs.changes.outputs.passed != 'true' &&
+      contains(fromJSON(needs.changes.outputs.checks), 'smoke-test')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read   # is the image being built?
+    steps:
+      - uses: actions/checkout@v6
+      - name: The image of this checkout
         run: |
-          case "$GITHUB_EVENT_NAME" in
-            push | pull_request) base=$(.github/scripts/compare_with.sh) ;;
-            *) echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
-          esac
-          files=$(git diff --name-only "$base" HEAD -- . \
-            ':!*.R' ':!*.md' ':!.lintr' ':!air.toml' ':!.vscode' ':!.gitignore' \
-            ':!cluster/aws')
-          # of the R files, only those with changed code, and not the tests:
-          # they have just run, and the smoke test does not use them
-          code=$(docker run --rm -v "$PWD":/project "$IMAGE" \
-            Rscript ci/changed_code.R "$base")
-          code=$(printf '%s\n' "$code" | sed -n '/\/tests\//d; /^code/p')
-          printf '%s\n' "$files" "$code"
-          if [ -n "$files$code" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "IMAGE=ghcr.io/$GITHUB_REPOSITORY_OWNER/flatcor-simulation-studies:$(cluster/image_tag.sh)" >> "$GITHUB_ENV"
+      - name: Wait for the image, if it is still being built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: ci/wait_for_image.sh "$IMAGE" "$BRANCH" "$COMMIT"
+      - name: Download the image
+        timeout-minutes: 15   # a stalled download, normally 1 minute
+        run: docker pull --quiet "$IMAGE"
       - name: Smoke test
-        if: steps.smoke.outputs.run == 'true'
         timeout-minutes: 120   # normally 40
         # the machine has 4 cores, so 3 workers: clashes between workers only
         # show when there are several
@@ -176,7 +206,7 @@ jobs:
           retention-days: 14
 
   ci-ok:
-    needs: [changes, code, test]
+    needs: [changes, code, test, smoke-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
