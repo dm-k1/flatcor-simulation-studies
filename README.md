@@ -10,7 +10,9 @@ preparation.
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
 > v1 is at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
-> The present code has not had its full run yet.
+> A first full run was done on 31 December 2026, with looser precision targets
+> for several studies. The final results, with the present targets, are still to
+> come.
 
 | Project | What it asks |
 |---|---|

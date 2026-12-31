@@ -147,7 +147,7 @@ simulation(
   generate = data_in_three_versions,
   analyse = bayes_factors_of_versions,
   stop_rule = mcse_of_sd,
-  target = 0.1,
+  target = 0.0255,
   first_datasets = 50,
   batch = 2,
   summarise = change_tables,

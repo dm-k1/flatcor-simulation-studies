@@ -191,7 +191,7 @@ Every criterion is checked in the same way:
 | 3b.3, 3b.4 | If an effect is not there, the evidence against it grows at a known rate | the mean slope is half the number of effects that are tested |
 | 3b.5 | The same against the model without any predictors | the mean slope is ½ for flat R, 1 for flat R², and half the number of predictors for the other two |
 | 3b.6 | If an effect is there, the evidence for it grows with every person | the mean growth is .0109 per person, for every method |
-| 3b.7 | With more people the prior settles down to one fixed shape | 20 samples grow to 100,000 people; at the end, the gap to that shape is no larger than chance explains (by chance alone 1 in 100 is) |
+| 3b.7 | With more people the prior settles down to one fixed shape | 59 samples grow to 100,000 people; at the end, the gap to that shape is no larger than chance explains (by chance alone 1 in 100 is) |
 | 3b.8 | The evidence still points to the true model when the number of predictors grows too, and none of them is real | the mean slope is ¼ for flat R and ½ for flat R² when *k* = *n*/4, ⅜ and ¾ when *k* = √*n*, and positive for the others |
 | 3b.9 | The same next to three real predictors | the mean slope is positive |
 | 3b.10 | The same when all those predictors are real, but small: together they always explain 20% | the mean slope is positive |
@@ -221,30 +221,45 @@ There are two ways to have enough:
 | Study | Enough when | Kind | Number or target |
 |---|---|---|---|
 | 1a prior sampling | chance explains a gap of at most 1 percentage point | estimated | chance gap ≤ 0.01, from 1 run of 10,000 draws |
-| 1b invariance | the size of the changes is known well enough | estimated | MCSE of their SD ≤ 10% of that SD, from 50 datasets |
+| 1b invariance | the size of the changes is known to 5% | estimated | MCSE of their SD ≤ 2.55% of that SD, from 50 datasets |
 | 2a posterior | a mean rank that is 5% off would show | estimated | MCSE ≤ 0.01275, from 500 datasets |
 | 2b estimation | the interval score, compared with least squares, is known to 5% | estimated | MCSE ≤ 0.0255, from 475 datasets |
-| 3a, part A | an average posterior probability that is 10% off would show | estimated | MCSE ≤ 0.0255, from 50 datasets |
-| 3a, part B | the size of the noise is roughly known | estimated | MCSE ≤ 20% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
-| 3b.1 | the log Bayes factor of 20 datasets, and their spread | our choice | 20 datasets |
-| 3b.2 | in all 20 datasets the evidence is followed as R² rises | our choice | 20 datasets |
+| 3a, part A | an average posterior probability that is 5% off would show | estimated | MCSE ≤ 0.01275, from 50 datasets |
+| 3a, part B | the size of the noise is known to 5% | estimated | MCSE ≤ 2.55% of the SD of repeated log Bayes factors, from 15 datasets of 5 runs |
+| 3b.1 | if it is 0 in all datasets, it is in more than 95% of such datasets | derived | 59 datasets |
+| 3b.2 | if the evidence rises in all datasets, it does in more than 95% of such datasets | derived | 59 datasets |
 | 3b.3 to 3b.6, and 3b.8 for flat R and flat R² | a rate that is 10% off would show | estimated | MCSE ≤ 0.051 times the rate, from 50 growing datasets |
-| 3b.8 for the other methods, 3b.9, 3b.10 | the sign of the slope is clear | estimated | MCSE ≤ 10% of the slope, or 0.051, from 50 growing datasets |
-| 3b.7 | as 1a, for two sets of draws | derived; 20 is our choice | 20 growing samples of predictors, 26,569 independent draws each |
+| 3b.8 for the other methods, 3b.9, 3b.10 | the slope is known to 10% | estimated | MCSE ≤ 0.051 times the slope, or 0.051 for a slope below 1, from 50 growing datasets |
+| 3b.7 | as 1a, for two sets of draws, and as 3b.1 | derived | 59 growing samples of predictors, 53,138 independent draws per set |
 
 ### Where a target comes from
 
 For an MCSE we first choose Δ, the smallest deviation that should show. An estimate lies within 1.96
 MCSEs of its true value in 95% of cases, so the MCSE must be at most **Δ / 1.96**.
 
-Δ is a choice. Here it is 10% of the expected value, a common limit for the bias in
-simulation studies, at the loose end (5% is the stricter one). 2a and 2b
-use the 5%, for the reasons below. The reasons and references:
+Δ is a choice. The two common limits for the bias in simulation studies are 5% and 10% of the expected value.
+Where no value is expected, it is a share of the value that is measured. Here:
+
+- **5% for every size, so the MCSE is at most 0.05 / 1.96 = 0.0255 times the value;**
+- **10% for how fast the evidence grows (3b.3 to 3b.6 and 3b.8 to 3b.10), so 0.1 / 1.96 = 0.051 times the value.** The known rates are for
+  large *n*, and at these *n* the slopes can be up to about 6% from them, so 5% would be more precise than the rates
+  themselves. It would also take four times the datasets, in the studies that take the most computing.
+
+The reasons and references:
 [`docs/validation_tests.md`](../docs/validation_tests.md), "How many datasets".
 
 An MCSE shrinks with the square root of the number of datasets. So
 `datasets * (precision / target)^2` are needed, which SimScheduler's `needed_for_mcse()` calculates. That is an
 estimate, so the scheduler measures again when they are back.
+
+### Does it hold in every dataset?
+
+3b.1, 3b.2 and 3b.7 do not ask how large something is, but whether it holds in every dataset. If it held in only 95% of
+them, it would hold in all of *n* datasets with a probability of 0.95^*n*. That is at most 5% from
+
+    n = log(0.05) / log(0.95) = 58.4, so 59 datasets
+
+So when it holds in all 59, it holds in more than 95% of such datasets, with 95% confidence.
 
 ### How each MCSE is measured
 
@@ -257,7 +272,7 @@ always the same thing: how much the result would vary with other datasets. How t
 | a mean | 2a, 3a part A | SD / √*n* | `mcse_of_means` |
 | a mean growth: one number per growing dataset | 3b.3 to 3b.6, 3b.8 to 3b.10 | SD / √*n* of those numbers. A function of its own, only because the target differs between methods | `mcse_of_growth` |
 | an SD: how large the changes are | 1b | from the kurtosis, because a few large changes make an SD less certain; as a share of the SD | `mcse_of_sd` |
-| an SD within datasets: how large the noise is | 3a part B | SD / √*n* of the datasets' variances, turned into that of an SD; as a share of the SD | `mcse_of_spread` |
+| an SD within datasets: how large the noise is | 3a part B | SD / √*n* of the datasets' variances, turned into that of an SD; as a share of the SD | `mcse_of_pooled_sd` |
 | a ratio of two means: a method against OLS | 2b | SD / √*n* of what the ratio leaves unexplained in each dataset, so noise that both share drops out | `mcse_of_score` |
 
 Not an MCSE: 1a compares a whole curve, so it uses the gap that chance explains (`chance_gap`). 3b.1, 3b.2 and 3b.7
@@ -303,20 +318,17 @@ runs. The results give every check's own gap next to what chance explains.
 </details>
 
 <details>
-<summary><b>1b: the MCSE of the SD of the changes, at most 10%</b> (estimated)</summary>
+<summary><b>1b: the MCSE of the SD of the changes, at most 2.55%</b> (estimated)</summary>
 
 The Bayes factor should not change at all for any dataset, so what counts is the size of the
 changes: their SD. The MCSE of an SD, as a share of that SD, is
 
     sqrt((kurtosis - 1) / (4 n))
 
-- For normally distributed changes the kurtosis is 3, and 10% takes 50 datasets. A few larger
-  changes give a higher kurtosis, and then it takes more. So the kurtosis is measured. In the
-  data of an earlier full run, 50 datasets gave 8% to 13.5%; the last one would need about 90.
-- It has to be at most 10% for every prior and each kind of change: rescaled or recoded, and for *x*₁.
-- **Here the MCSE itself is 10%, not 10% / 1.96**, so the 95% margin is about 20% of the SD. The question
-  is only how large the changes are, roughly, next to a change that would matter. The stricter
-  target would take about 200 datasets or more, and these fits are slow.
+- Delta = 5% of the SD, target 0.05 / 1.96 = 0.0255.
+- For normally distributed changes the kurtosis is 3, and that takes about 770 datasets. A few larger
+  changes give a higher kurtosis, and then it takes more. So the kurtosis is measured.
+- It has to be so for every prior and each kind of change: rescaled or recoded, and for *x*₁.
 
 The mean change is far more precise than needed with this many datasets.
 </details>
@@ -326,8 +338,7 @@ The mean change is far more precise than needed with this many datasets.
 
 If the posterior is right, every rank from 0 to 99 is equally likely. Scaled to 0–1 their mean is
 0.5 and their SD 0.2915. We want to know the mean rank to within delta = 5% of 0.5 = 0.025, so
-between 0.475 and 0.525. That is a margin around the middle, not a coverage. It is 5% and not the
-10% of the other studies because these fits take only a second. The MCSE must then
+between 0.475 and 0.525. That is a margin around the middle, not a coverage. The MCSE must then
 be at most 0.025 / 1.96 = 0.01275.
 
 Because that SD is known, so is the number of datasets:
@@ -346,7 +357,7 @@ ranks that are not spread evenly, which the results table shows too.
 The main result is each method's interval score as a share of that of least squares (OLS). Its
 MCSE is measured, and the method that is furthest from the target decides.
 
-- **Target:** delta = 5% of OLS's score, so 0.05 / 1.96 = 0.0255. The 10% of the other studies would hide
+- **Target:** delta = 5% of OLS's score, so 0.05 / 1.96 = 0.0255. A delta of 10% would hide
   too much, because most methods differ from OLS by only 3 to 15%.
 - **It takes few datasets,** because all methods and OLS get the same ones and most of the noise
   cancels out. In a pilot with 10 predictors the hardest case needed about 200.
@@ -356,38 +367,42 @@ MCSE is measured, and the method that is furthest from the target decides.
 </details>
 
 <details>
-<summary><b>3a: MCSE at most 0.0255, and 20% of the noise</b> (estimated)</summary>
+<summary><b>3a: MCSE at most 0.01275, and 2.55% of the noise</b> (estimated)</summary>
 
 - **Part A:** the average posterior probability of the model without *x*₁ should be 1/2.
-  Delta = 10% of that = 0.05, target 0.05 / 1.96 = 0.0255.
-- **Part B:** the SD of repeated log Bayes factors, with an MCSE of at most 20% of that SD. So the 95%
-  margin is about 40%. That is wide, but the question is only how large the noise is, roughly: in an
-  earlier run it was about 1% of the Bayes factor, and 1.4% would change nothing.
+  Delta = 5% of that = 0.025, target 0.025 / 1.96 = 0.01275.
+- **Part B:** the SD of repeated log Bayes factors. Delta = 5% of that SD, target 0.05 / 1.96 = 0.0255.
   Some datasets give far more noise than others, so the MCSE is measured from the variances of the
-  datasets. In that run 20% would have taken 4 to 25 datasets per row; 10% up to 100, at
-  five Bayes factors each.
+  datasets. If all were equally noisy it would take about 190 datasets, at five Bayes factors each; in practice it
+  takes more.
 </details>
 
 <details>
-<summary><b>3b.1: 20 datasets</b> (our choice)</summary>
+<summary><b>3b.1: 59 datasets</b> (derived)</summary>
 
-With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0. For joint flat partial r, flat R
-and flat R² every dataset says the same. For independent flat partial r it also depends on the predictors, so the
-table shows the lowest and highest value next to the mean. The expectation is 0 for every prior.
+With *n* = *k* + 1 every model fits perfectly, so the log Bayes factor should be 0 in every dataset. It counts as 0
+when it is at most log(1.1) = 0.095 from it: a Bayes factor that is at most 10% off, because every fit has some
+noise. That 10% is our choice. A target of 5% of the expected value is not possible here: 5% of 0 is 0. So this follows
+the rule for "does it hold in every dataset?" above.
+
+For joint flat partial r, flat R and flat R² every dataset says the same. For independent flat partial r it also
+depends on the predictors, so the table shows the lowest and highest value next to the mean: when both are at most
+0.095 from 0, it holds in every dataset. The expectation is 0 for every prior.
 </details>
 
 <details>
-<summary><b>3b.2: 20 datasets</b> (our choice)</summary>
+<summary><b>3b.2: 59 datasets</b> (derived)</summary>
 
 Every dataset is made with exactly the R² of the design, which rises from .9 to .9999 while the people and
-predictors stay the same. The evidence should rise in each dataset, so there is no mean to be precise about.
+predictors stay the same. The evidence should rise in each dataset, so there is no mean to be precise about, and the
+number follows from the rule for "does it hold in every dataset?" above.
 For joint flat partial r, flat R and flat R² the Bayes factor against the intercept depends on the data only
 through *n*, *k* and R², so every dataset says the same. For independent flat partial r it also depends on the
-predictors: 20 datasets, our choice, show whether it rises with other predictors too.
+predictors, so the datasets show whether it rises with other predictors too.
 </details>
 
 <details>
-<summary><b>3b.3 to 3b.6 and 3b.8: a tenth of the expected rate</b> (estimated)</summary>
+<summary><b>3b.3 to 3b.6 and 3b.8: 10% of the expected rate</b> (estimated)</summary>
 
 The evidence for the true model should grow at a known rate. Delta is 10% of that rate, so the target is
 0.1 / 1.96 = 0.051 times the rate. `mcse_of_growth()` multiplies them, because the rate differs between the priors:
@@ -401,14 +416,28 @@ The evidence for the true model should grow at a known rate. Delta is 10% of tha
 | 3b.8, *k* = √*n* | 3/8 for flat R and 3/4 for flat R², per log *n* |
 
 Every dataset grows, so each gives one number, and the result is their mean. 3b.8 with *k* = *n*/4 is the most
-expensive row: a simulation without Stan says about 1,400 growing datasets, because of flat R.
+expensive row: it takes about 1,300 growing datasets, because of flat R.
+
+The rates are for large *n*. At these *n* the mean slope can be up to about 6% from them, and for JZS up to 19%, without anything
+being wrong ([`docs/validation_tests.md`](../docs/validation_tests.md), "The expected rates"). So a difference of that size is no sign of an error.
 </details>
 
 <details>
-<summary><b>3b.8 to 3b.10: is the slope positive?</b> (estimated)</summary>
+<summary><b>3b.8 to 3b.10: which way does the evidence go?</b> (estimated)</summary>
 
-Where no rate is known only the direction is checked, not the size: in 3b.9, 3b.10, and in 3b.8 for the methods other
-than flat R and flat R². So the MCSE itself may be 10% of the slope, which puts the slope ten MCSEs from 0. For a slope
-near 0 that would take endless datasets, so the target is never smaller than 0.051 (`target` in the study).
-In 3b.10 with *k* = *n*/4, JZS needs about 300 growing datasets.
+No rate is known in 3b.9, 3b.10, and in 3b.8 for the methods other than flat R and flat R². There the slope should be
+positive, and delta is 10% of the slope itself: the target is 0.051 times the slope that is measured.
+For a slope near 0 that would take endless datasets, so for a slope below 1 the target stays 0.051 (`target` in the study).
+</details>
+
+<details>
+<summary><b>3b.7: 59 samples, 53,138 draws</b> (derived)</summary>
+
+The gap between two sets of draws is compared, as in 1a. These draws are independent, so their number is known
+beforehand. Both sets add some chance: 1.63 × √(1/*n* + 1/*n*). For .01 that takes
+
+    n = 2 * (1.63 / 0.01)^2 = 53,138 draws per set
+
+The question is whether the gap ends below that .01 in every growing sample, so 59 samples, by the same rule as 3b.1 and
+3b.2. By chance alone 1 in 100 is above it, so a single one says nothing.
 </details>

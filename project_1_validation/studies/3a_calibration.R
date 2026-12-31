@@ -100,7 +100,7 @@ simulation(
   generate = half_without_x1,
   analyse = probability_without_x1,
   stop_rule = mcse_of_means,
-  target = 0.0255,
+  target = 0.01275,
   first_datasets = 50,
   batch = 10,
   summarise = calibration_tables,

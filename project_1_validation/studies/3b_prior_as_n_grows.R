@@ -19,8 +19,9 @@ library(dplyr)
 
 source("project_1_validation/shared/data.R", local = TRUE)
 
-# as in study 1a: chance explains 1 percentage point for one set of draws
-draws <- 26569
+# chance explains 1 percentage point, as in study 1a. Here two sets of draws
+# are compared, so each needs twice as many
+draws <- 53138
 
 
 ## ---- The data ---------------------------------------------------------------
@@ -100,7 +101,7 @@ simulation(
   design = design,
   generate = growing_sample,
   analyse = gap_to_limit,
-  datasets_needed = 20,
+  datasets_needed = 59,
   batch = 5,
   summarise = prior_gap_tables,
   small = small

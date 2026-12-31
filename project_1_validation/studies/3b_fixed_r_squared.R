@@ -192,7 +192,7 @@ simulation(
   design = design,
   generate = set_r_squared,
   analyse = evidence_for_predictors,
-  datasets_needed = 20,
+  datasets_needed = 59,
   batch = 5,
   summarise = evidence_tables,
   methods = flatcor_models

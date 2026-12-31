@@ -98,7 +98,7 @@ simulation(
   generate = data_from_prior,
   analyse = repeated_bayes_factor,
   stop_rule = mcse_of_pooled_sd,
-  target = 0.2,
+  target = 0.0255,
   first_datasets = 15,
   batch = 5,
   summarise = noise_tables,

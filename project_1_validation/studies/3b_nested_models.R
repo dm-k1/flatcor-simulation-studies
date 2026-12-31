@@ -111,7 +111,8 @@ first_predictors <- function(k) {
 
 ## Of the mean growth, per method, with its target:
 ##   the rate is known         `target` times that rate
-##   only its sign matters     a tenth of the growth itself, at least `target`
+##   no rate is known          `target` times the growth itself, or `target`
+##                             when the growth is below 1
 mcse_of_growth <- function(results, target) {
   bind_rows(lapply(split(results, results$method), function(results) {
     growth <- growth_per_dataset(results)$growth
@@ -119,7 +120,7 @@ mcse_of_growth <- function(results, target) {
     tibble(
       precision = sd(growth) / sqrt(length(growth)),
       target = if (is.na(rate)) {
-        max(target, 0.1 * abs(mean(growth)))
+        target * max(1, abs(mean(growth)))
       } else {
         target * rate
       }

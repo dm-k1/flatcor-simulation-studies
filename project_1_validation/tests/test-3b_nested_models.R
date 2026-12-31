@@ -129,11 +129,11 @@ test_that("a target is a share of the rate, or without one of the slope", {
     study$mcse_of_growth(grown_evidence(...), 0.051)$target
   }
   for (criterion in c("3b.9", "3b.10")) {
-    expect_equal(target(criterion, 2), 0.1 * 2)
-    expect_equal(target(criterion, -2), 0.1 * 2)
+    expect_equal(target(criterion, 2), 0.051 * 2)
+    expect_equal(target(criterion, -2), 0.051 * 2)
     expect_equal(target(criterion, 0.1), 0.051)
   }
-  expect_equal(target("3b.8", 2, "joint_partial_r"), 0.1 * 2)
+  expect_equal(target("3b.8", 2, "joint_partial_r"), 0.051 * 2)
   expect_equal(
     target("3b.8", 2, c("flat_r", "flat_r_squared")),
     0.051 * c(1 / 4, 1 / 2)
