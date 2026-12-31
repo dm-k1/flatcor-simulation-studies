@@ -32,9 +32,11 @@ run_in_s3="s3://$BUCKET/$RUN_NAME"
 
 ## ---- What AWS knows ---------------------------------------------------------
 
-## The files of the run, in $copy
+## The files of the run, in $copy. Without --exact-timestamps, sync leaves out a
+## file that changed but kept its size, such as one with only another time in it
 fetch() {
   aws s3 sync --region "$REGION" "$run_in_s3" "$copy" --only-show-errors \
+    --exact-timestamps \
     --exclude "*" --include "project_*/progress/*" --include machine.txt \
     2> /dev/null
 }
@@ -112,21 +114,30 @@ stop_with_status() {
 
 ## The first row is ours, and the dashboard gets the others: they are the
 ## scrolling region, and with origin mode (?6h) its "top of the screen" is the
-## top of that region. 7 and 8 keep where the dashboard was writing
+## top of that region. 7 and 8 keep where the dashboard was writing, but not
+## every terminal keeps the origin mode with it (that of VS Code does not)
 write_first_row() { # <text>
   local rows columns
   read -r rows columns < <(stty size < /dev/tty)
-  printf '\0337\033[?6l\033[2;%dr\033[1;1H\033[K%s\0338' \
+  printf '\0337\033[?6l\033[2;%dr\033[1;1H\033[K%s\033[?6h\0338' \
     "$rows" "${1:0:$((columns - 1))}"
 }
 
+## An empty screen of its own (?1049h), so nothing old is around the dashboard
 prepare_screen() {
-  printf '\033[2J\033[2;%dr\033[?6h' "$(stty size < /dev/tty | cut -d' ' -f1)"
+  printf '\033[?1049h\033[2J\033[2;%dr\033[?6h' \
+    "$(stty size < /dev/tty | cut -d' ' -f1)"
 }
 
-## All rows again, the cursor visible and below the dashboard
+## All rows and the cursor again, and what was on the screen before
 restore_screen() {
-  printf '\033[?6l\033[r\033[?25h\033[999;1H\n'
+  printf '\033[?6l\033[r\033[?25h\033[?1049l'
+}
+
+show_once() {
+  echo "$RUN_NAME: $line"
+  has_progress &&
+    (cd "$copy" && Rscript -e 'SimScheduler::watch_progress(once = TRUE)')
 }
 
 copy=$(mktemp -d) || exit 1
@@ -135,9 +146,7 @@ fetch
 look
 
 if [ "$mode" = once ]; then
-  echo "$RUN_NAME: $line"
-  has_progress &&
-    (cd "$copy" && Rscript -e 'SimScheduler::watch_progress(once = TRUE)')
+  show_once
   case "$state" in finished|stopped) show_end_of_log ;; esac
   stop_with_status
 fi
@@ -168,6 +177,6 @@ while [ "$state" != finished ] && [ "$state" != stopped ]; do
 done
 sleep 3 # for the last files on the dashboard
 stop_dashboard
-echo "$RUN_NAME: $line"
+show_once | sed '/^WHAT HAPPENED/,$d' # the end is enough
 show_end_of_log
 stop_with_status
