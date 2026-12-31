@@ -93,3 +93,8 @@ D.M. Kloppenburg, University of Amsterdam.
 ## Licence
 
 MIT (`LICENSE.md`).
+
+## AI statement
+
+I used Claude (Claude Code) to help write, test and review the code and the
+documentation. I checked and tested every change before it was merged.
