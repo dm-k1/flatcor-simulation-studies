@@ -62,13 +62,19 @@ Rscript project_1_validation/tests/run_tests.R   # seconds: the studies, without
 Rscript ci/smoke_test.R                          # 40 minutes or more: everything together, with real fits
 ```
 
-GitHub runs these on every pull request and `try/` branch, inside the container image, and checks the format, lintr, the
-links between these files, the workflow files and the shell scripts ([`ci.yaml`](.github/workflows/ci.yaml)). The smoke
-test is skipped when only text, comments, tests or the AWS scripts changed, and nothing runs again after
-a merge when `main` has exactly the files that passed. Once a month everything runs, also the links
-to other websites, and the image is built anew to see that these versions still install. The code is formatted with
-[Air](https://posit-dev.github.io/air/): `air format .`, or on saving in VS Code. A push that changes the
-Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workflows/image.yml)).
+GitHub runs these on every pull request and `try/` branch, inside the container
+image, and checks the format, lintr, the links between these files, the workflow
+files and the shell scripts ([`ci.yaml`](.github/workflows/ci.yaml)). The smoke
+test only runs when a file that it uses changed, and not only in its comments:
+the list is in [`mise.toml`](mise.toml), and `mise run preview` shows the choice
+before a push ([mise](https://mise.jdx.dev)). A new file has to be on one of the
+two lists there. Nothing runs again after a merge when `main` has exactly the
+files that passed. Once a month everything runs, also the links to other
+websites, and the image is built anew to see that these versions still install.
+The code is formatted with [Air](https://posit-dev.github.io/air/):
+`air format .`, or on saving in VS Code. A push that changes the Dockerfile or
+`renv.lock` builds a new image first
+([`image.yml`](.github/workflows/image.yml)).
 
 ## What's where
 
@@ -81,10 +87,20 @@ Dockerfile or `renv.lock` builds a new image first ([`image.yml`](.github/workfl
 | `renv.lock` | The pinned packages |
 | `air.toml`, `.lintr`, `.vscode/` | How the code is formatted and checked |
 
+## Citation
+
+Cite this repository with the entry in [`CITATION.cff`](CITATION.cff) (GitHub:
+"Cite this repository").
+
 ## Author
 
 D.M. Kloppenburg, University of Amsterdam.
 
-## License
+## Licence
 
 MIT (`LICENSE.md`).
+
+## AI statement
+
+I used Claude (Claude Code) to help write, test and review the code and the
+documentation. I checked and tested every change before it was merged.

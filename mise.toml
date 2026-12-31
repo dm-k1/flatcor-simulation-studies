@@ -1,0 +1,75 @@
+# Which files start the smoke test, and which need no check of their own. Your
+# computer and GitHub both read this list, through
+# .github/scripts/choose_checks.py.
+#
+#   mise run preview      which checks will run on GitHub, and why
+#
+# Every file is on one of the two lists. A changed file that is on neither stops
+# the CI, so a new folder is never left untested without a word: add it to
+# `smoke-test` when the studies use it, and otherwise to `no-check`.
+#
+# Tags:
+#   check          a job in ci.yaml that only runs when one of its files changed
+#   always         a job in ci.yaml that runs every time
+#   not-comments   changed comments in R files do not count
+# Patterns: "./run.R" is only the file at the top, "run.R" the one in every
+# folder. "ci/**" is everything in ci/, and "!" leaves files out.
+min_version = "2026.12.21"
+
+[tasks.preview]
+description = "Which checks will run on GitHub, and why"
+run = "python3 .github/scripts/choose_checks.py"
+
+[tasks.code]
+tags = ["always"]
+description = "Layout, lintr, workflow files, shell scripts and links"
+run = ["air format . --check", "Rscript -e 'lintr::lint_dir(\".\")'"]
+
+[tasks.test]
+tags = ["always"]
+description = "Missing functions, and the tests without fits"
+run = [
+  "Rscript ci/static_check.R",
+  "Rscript project_1_validation/tests/run_tests.R",
+]
+
+[tasks.smoke-test]
+tags = ["check", "not-comments"]
+description = "A small run of every study, with real fits (40 minutes)"
+run = "Rscript ci/smoke_test.R"
+sources = [
+  "./run.R",
+  "./renv.lock",
+  "project_*/studies/**",
+  "project_*/models/**",
+  "project_*/shared/**",
+  "!**/*.md",
+  "ci/smoke_test.R",
+  "cluster/Dockerfile",
+  "cluster/Dockerfile.dockerignore",
+  "cluster/image_tag.sh",
+  ".github/workflows/ci.yaml",
+]
+
+# Files that the smoke test does not use. Those with code are checked by `code`
+# and `test`, which run every time
+[tasks.no-check]
+hide = true
+run = "true"
+sources = [
+  "**/*.md",
+  "./CITATION.cff",
+  "./.gitignore",
+  "./.lintr",
+  "./air.toml",
+  ".vscode/**",
+  "project_*/results/**",
+  "project_*/tests/**",
+  "ci/static_check.R",
+  "ci/standalone-dmk-*.R",
+  "ci/wait_for_image.sh",
+  "cluster/aws/**",
+  ".github/scripts/**",
+  ".github/workflows/image.yml",
+  ".github/workflows/links.yaml",
+]

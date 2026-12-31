@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "flatcor-simulation-studies: simulation studies of flatcor"
+abstract: "Simulation studies that test whether the four priors of the R package flatcor work within the Bayesian framework: prior sampling, posterior estimation and Bayes factors."
+authors:
+  - family-names: Kloppenburg
+    given-names: D.M.
+    affiliation: University of Amsterdam
+repository-code: "https://github.com/dm-k1/flatcor-simulation-studies"
+license: MIT
