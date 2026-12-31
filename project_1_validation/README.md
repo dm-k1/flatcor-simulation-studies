@@ -6,7 +6,8 @@ of its four priors works correctly within the Bayesian framework.
 A paper with the argument for the priors and their derivations is in
 preparation.
 
-> The results in `results/` are those of the v2 run, made by an earlier version of this code (tag
+> The results in `results/` are those of the v2 run, made by an earlier version
+> of this code (tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
 > v1 is at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
@@ -34,10 +35,10 @@ P(beta) = P(total) x P(this combination | total) x unit conversion
 flatcor is a plug-in for [brms](https://paulbuerkner.com/brms/): it adds the
 prior to brms's Stan model, which draws the prior and gives the posterior. The
 Bayes factor between two linear models comes from each model's marginal
-likelihood, estimated by bridge sampling. The intercept is flat and σ has
-1/σ, not the brms defaults, so that only the slopes' prior differs between the
-methods (JZS and Zellner–Siow have the same two built in). All of them get the same tests, without
-a favourite. Why these four: the paper, in preparation.
+likelihood, estimated by bridge sampling. The intercept is flat and σ has 1/σ,
+not the brms defaults, so that only the slopes' prior differs between the
+methods (JZS and Zellner–Siow have the same two built in). All of them get the
+same tests, without a favourite. Why these four: the paper, in preparation.
 
 ## The validation
 
@@ -58,8 +59,9 @@ Carlo errors; nothing is judged pass or fail per row.
 
 ## Reading order
 
-The table of the four priors above is enough to follow the validation. The derivations will be in the
-paper's appendix A, which is what "appendix A" means in these documents.
+The table of the four priors above is enough to follow the validation. The
+derivations will be in the paper's appendix A, which is what "appendix A" means
+in these documents.
 
 | | Document | What it is |
 |---|---|---|
@@ -80,16 +82,17 @@ paper's appendix A, which is what "appendix A" means in these documents.
 
 ## Using the priors: what to watch out for
 
-- **Choosing the prior.** Without `prior =`, flatcor uses joint flat partial r. What each prior assumes is in
-  [the table of the four priors](#the-four-priors).
+- **Choosing the prior.** Without `prior =`, flatcor uses joint flat partial r.
+  What each prior assumes is in [the table of the four
+  priors](#the-four-priors).
 - **Shrinkage at small $n$.** With several predictors and a small sample, the
   prior pulls estimates towards zero (study 2b shows how much).
 - **Leaving the null model.** Against the intercept-only model, evidence for
   the null grows like $a \log n$: ½ log n for flat R and log n for flat
   R-squared, whatever the number of predictors, and $\tfrac k2 \log n$ for
   joint flat partial r.
-- **Under joint flat partial r the claimed $R^2$ grows with $k$.** The median is .63
-  with 3 predictors and .87 with 10, so a large model with a modest fit is
+- **Under joint flat partial r the claimed $R^2$ grows with $k$.** The median is
+  .63 with 3 predictors and .87 with 10, so a large model with a modest fit is
   penalised.
 - **Flat R-squared with one predictor is not Jeffreys' prior.** Its prior on
   $r$ has density $|r|$, which gives little weight to correlations near zero.

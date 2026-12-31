@@ -1,26 +1,27 @@
 # Running the studies elsewhere
 
-`Rscript run.R` runs the studies on one machine, and saves every finished batch in
-`project_*/batches/`. So it can run anywhere a run may stop (a laptop, a cluster, a cloud machine):
-the same command goes on where it was, as long as the project folder survives and the code and
-packages stay the same. To start from scratch, move or delete a study's folder in `batches/`.
+`Rscript run.R` runs the studies on one machine, and saves every finished batch
+in `project_*/batches/`. So it can run anywhere a run may stop (a laptop, a
+cluster, a cloud machine): the same command goes on where it was, as long as the
+project folder survives and the code and packages stay the same. To start from
+scratch, move or delete a study's folder in `batches/`.
 
 ## The container image
 
 `cluster/Dockerfile` builds R 4.6.2, the packages of `renv.lock` and CmdStan
-2.40.0. GitHub Actions ([`.github/workflows/image.yml`](../.github/workflows/image.yml))
-builds it whenever the environment changes and publishes it as
-`ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>`. The fingerprint is a
-hash of the three files the image is built from (the Dockerfile, its ignore
-file and `renv.lock`); [`image_tag.sh`](image_tag.sh) prints it for the
-checkout you are in, so every commit finds the image of its own environment,
-whatever the branch. The checks (`ci.yaml`) wait for an image build still
-running ([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)) and then test in the
-new image, so use an image only when the check of its commit
-is green.
+2.40.0. GitHub Actions
+([`.github/workflows/image.yml`](../.github/workflows/image.yml)) builds it
+whenever the environment changes and publishes it as
+`ghcr.io/dm-k1/flatcor-simulation-studies:env-<fingerprint>`. The fingerprint is
+a hash of the three files the image is built from (the Dockerfile, its ignore
+file and `renv.lock`); [`image_tag.sh`](image_tag.sh) prints it for the checkout
+you are in, so every commit finds the image of its own environment, whatever the
+branch. The checks (`ci.yaml`) wait for an image build still running
+([`ci/wait_for_image.sh`](../ci/wait_for_image.sh)) and then test in the new
+image, so use an image only when the check of its commit is green.
 
-The images that made the results are there too. Their texts at those tags still name
-them by the package's old name, `flatcor-validation`:
+The images that made the results are there too. Their texts at those tags still
+name them by the package's old name, `flatcor-validation`:
 
 | Results | Image | Digest |
 |---|---|---|
@@ -38,19 +39,22 @@ from `cmdstanr::install_cmdstan()`.
 
 ## How long it takes
 
-Not known yet for everything together. 1a took 0.3 core hours in full. From small runs, 1b should take
-about 20 to 25 and 2b's Stan fits about 40. `run.R` stops at 2,500 core hours.
+Not known yet for everything together. 1a took 0.3 core hours in full. From
+small runs, 1b should take about 20 to 25 and 2b's Stan fits about 40. `run.R`
+stops at 2,500 core hours.
 
-A run reports every ten minutes what it has spent and still expects. Until a task has been measured
-for the first time, that covers only its first datasets, so read it as the least it will take. For an
-estimate in advance, run `Rscript run.R estimate`: every task runs its first datasets
-and is measured once, and the run then stops with what is still needed. Those datasets are kept for the
-real run.
+A run reports every ten minutes what it has spent and still expects. Until a
+task has been measured for the first time, that covers only its first datasets,
+so read it as the least it will take. For an estimate in advance, run
+`Rscript run.R estimate`: every task runs its first datasets and is measured
+once, and the run then stops with what is still needed. Those datasets are kept
+for the real run.
 
 ## On a cluster
 
-The run uses one machine with many cores: a worker per core, and one core for the scheduler (a fit
-runs Stan's 4 chains one after another; why: `run.R`). On a cluster that is one job on one node, submitted again until everything is done.
+The run uses one machine with many cores: a worker per core, and one core for
+the scheduler (a fit runs Stan's 4 chains one after another; why: `run.R`). On a
+cluster that is one job on one node, submitted again until everything is done.
 Several nodes would need crew's cluster controllers instead; not set up.
 
 **1. The project, at the commit to run.** Clone it onto storage that survives
@@ -92,17 +96,19 @@ mkdir -p cache/logs          # SLURM opens the log before the script runs
 sbatch run_validation.sbatch
 ```
 
-- **Cores.** `run.R` uses the job's allocation (`--cpus-per-task`), not all cores of the node
-  (`parallelly::availableCores()`), and starts a worker for each core but one: that one is for the
-  scheduler. So 33 cores give 32 workers.
-- **Memory and disk.** The largest fit takes 1.4 GB of memory, and up to 0.4 GB in the temporary folder
-  until it is done. So 2 GB of memory per core is enough, and 0.5 GB of disk. After the first job,
+- **Cores.** `run.R` uses the job's allocation (`--cpus-per-task`), not all
+  cores of the node (`parallelly::availableCores()`), and starts a worker for
+  each core but one: that one is for the scheduler. So 33 cores give 32 workers.
+- **Memory and disk.** The largest fit takes 1.4 GB of memory, and up to 0.4 GB
+  in the temporary folder until it is done. So 2 GB of memory per core is
+  enough, and 0.5 GB of disk. After the first job,
   `sacct -j <job id> --format=MaxRSS,Elapsed` shows what it used.
-- **Time.** The core hours divided by the cores, which is longer than most clusters allow for one job.
-  When a job reaches its limit, submit the same script again. Use the same `.sif`, because other
-  package versions make the run stop.
-- **Afterwards.** The results are in `project_*/results/per_dataset/`. Copy `batches/` back too if you
-  want the results tables or each fit's details.
+- **Time.** The core hours divided by the cores, which is longer than most
+  clusters allow for one job. When a job reaches its limit, submit the same
+  script again. Use the same `.sif`, because other package versions make the run
+  stop.
+- **Afterwards.** The results are in `project_*/results/per_dataset/`. Copy
+  `batches/` back too if you want the results tables or each fit's details.
 
 ## On AWS
 

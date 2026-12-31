@@ -1,44 +1,48 @@
 # Per-dataset results
 
-**A run of the present code** writes one final table per study, `<study>.csv` (such as
-`1b_invariance.csv`): a row per result, with the master seed, the task, the dataset and the design.
-There are none yet. What the columns mean is in each study's R file, and
-`run_one()` of [SimScheduler](https://github.com/dm-k1/SimScheduler) makes any of those datasets again.
+**A run of the present code** writes one final table per study, `<study>.csv`
+(such as `1b_invariance.csv`): a row per result, with the master seed, the task,
+the dataset and the design. There are none yet. What the columns mean is in each
+study's R file, and `run_one()` of
+[SimScheduler](https://github.com/dm-k1/SimScheduler) makes any of those
+datasets again.
 
-**The files here now (`study_*`) are those of the v2 run**, made by the code of tag
-[`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results). The rest of this
-page is about them; the R files it names are in that tag.
+**The files here now (`study_*`) are those of the v2 run**, made by the code of
+tag
+[`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results).
+The rest of this page is about them; the R files it names are in that tag.
 
 ## The v2 run's files
 
-One row per dataset (and prior or method) of every study, with everything
-the run computed: the numbers the metrics in `../studies/` are made from,
-and what else came out on the way. Written by the pipeline, one step per
-file (`engine/results/per_dataset_files.R`); the metrics are then computed from these
+One row per dataset (and prior or method) of every study, with everything the
+run computed: the numbers the metrics in `../studies/` are made from, and what
+else came out on the way. Written by the pipeline, one step per file
+(`engine/results/per_dataset_files.R`); the metrics are then computed from these
 files as they are written here, so they can be redone from them.
 
 The validation's metrics (layer 2) are exactly those of
-`docs/validation_tests.md` in that tag. Anything else (comparisons between priors,
-other summaries) is a secondary analysis of these files, outside the
+`docs/validation_tests.md` in that tag. Anything else (comparisons between
+priors, other summaries) is a secondary analysis of these files, outside the
 validation.
 
-**Columns every Bayes factor row has** (1b, 3a, 3b; `shared/compared_methods.R`):
-`id` (the name its seed comes from: the dataset can be made again from it),
-`seed` (model B's is `seed + 1`), `n`, `k_a`, `k_b`, `r_squared_a`,
-`r_squared_b` (the data's sample R² under each model), `log_bf`, `error`
-(bridge sampling's approximate SE of the log BF), `divergent`; per model
+**Columns every Bayes factor row has** (1b, 3a, 3b;
+`shared/compared_methods.R`): `id` (the name its seed comes from: the dataset
+can be made again from it), `seed` (model B's is `seed + 1`), `n`, `k_a`, `k_b`,
+`r_squared_a`, `r_squared_b` (the data's sample R² under each model), `log_bf`,
+`error` (bridge sampling's approximate SE of the log BF), `divergent`; per model
 (`_a`, `_b`): `log_ml`, `error`, `divergent`, `bridge_iterations`,
 `seconds_sampling`, `seconds_bridge`; then `seconds` (the whole row) and
 `machine`. JZS and Zellner–Siow rows have BayesFactor's Bayes factor of each
 model against the intercept-only model instead (`log_bf_intercept_a`, ...).
 
-**Files `_variables.csv.gz` and `_chains.csv.gz`** (not in git: 197 MB;
-attached to the release of tag
+**Files `_variables.csv.gz` and `_chains.csv.gz`** (not in git: 197 MB; attached
+to the release of tag
 [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/releases/tag/v2-results),
-with their SHA-256 sums; a run writes them here) hold, joined by `id` and `model` (`a`, `b`): the summary of every Stan
-variable (mean, median, sd, mad, quantiles, rhat, ess_bulk, ess_tail) and
-the sampler per chain (divergences, treedepth hits, E-BFMI, step size,
-leapfrog steps, warmup and sampling seconds), as flatcor returns them.
+with their SHA-256 sums; a run writes them here) hold, joined by `id` and
+`model` (`a`, `b`): the summary of every Stan variable (mean, median, sd, mad,
+quantiles, rhat, ess_bulk, ess_tail) and the sampler per chain (divergences,
+treedepth hits, E-BFMI, step size, leapfrog steps, warmup and sampling seconds),
+as flatcor returns them.
 
 | File | One row is |
 |---|---|

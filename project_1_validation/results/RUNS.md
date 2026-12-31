@@ -1,10 +1,10 @@
 # How these results were made
 
-The record of the real run behind the files in this folder: which run made
-each file, with what software, on which machine, and what happened on the
-way. What the studies test and why is in
-[`docs/validation_tests.md`](../docs/validation_tests.md). The results of v1
-are at tag
+The record of the real run behind the files in this folder: which run made each
+file, with what software, on which machine, and what happened on the way. What
+the studies test and why is in
+[`docs/validation_tests.md`](../docs/validation_tests.md). The results of v1 are
+at tag
 [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results);
 how they were made is in that tag's copy of this file.
 
@@ -39,10 +39,10 @@ v2.
 
 The machine ran the container image
 `ghcr.io/dm-k1/flatcor-simulation-studies:env-c4893495cf21` (digest
-`sha256:8ba2984a057c4fcbbd0f233d550b014f7485edfa3b67daff71ab957fadbc4fdd`), the image of this
-commit's environment (`cluster/image_tag.sh`: a fingerprint of
-`cluster/Dockerfile`, `cluster/Dockerfile.dockerignore` and `renv.lock`),
-built by `.github/workflows/image.yml`.
+`sha256:8ba2984a057c4fcbbd0f233d550b014f7485edfa3b67daff71ab957fadbc4fdd`), the
+image of this commit's environment (`cluster/image_tag.sh`: a fingerprint of
+`cluster/Dockerfile`, `cluster/Dockerfile.dockerignore` and `renv.lock`), built
+by `.github/workflows/image.yml`.
 
 | | Version |
 |---|---|

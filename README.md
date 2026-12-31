@@ -5,8 +5,8 @@ package for objective Bayes factors and estimation in linear regression.
 A paper with the argument for its priors and their derivations is in
 preparation.
 
-> The results in `project_1_validation/results/` are those of the v2 run, made by an
-> earlier version of this code (tag
+> The results in `project_1_validation/results/` are those of the v2 run, made
+> by an earlier version of this code (tag
 > [`v2-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v2-results));
 > v1 is at tag
 > [`v1-results`](https://github.com/dm-k1/flatcor-simulation-studies/tree/v1-results).
@@ -20,19 +20,24 @@ preparation.
 
 ## How it works
 
-- A **study** (`project_*/studies/<study>.R`) is one R file: the function that does one dataset from start to finish,
-  how precise the results are, the results tables, and at the end what runs. Every row of its design is one kind of
-  dataset.
-- The **scheduler**, the R package [SimScheduler](https://github.com/dm-k1/SimScheduler), runs the tasks on several
-  workers until each is precise enough. It knows nothing about the studies.
+- A **study** (`project_*/studies/<study>.R`) is one R file: the function that
+  does one dataset from start to finish, how precise the results are, the
+  results tables, and at the end what runs. Every row of its design is one kind
+  of dataset.
+- The **scheduler**, the R package
+  [SimScheduler](https://github.com/dm-k1/SimScheduler), runs the tasks on
+  several workers until each is precise enough. It knows nothing about the
+  studies.
 
 To follow a study, read its steps in words
-([`project_1_validation/studies/README.md`](project_1_validation/studies/README.md)), then its R file.
+([`project_1_validation/studies/README.md`](project_1_validation/studies/README.md)),
+then its R file.
 
 ## Running it
 
-Install the packages with `renv::restore()` and CmdStan with `cmdstanr::install_cmdstan()`, or use
-the container image ([`cluster/README.md`](cluster/README.md)). Then:
+Install the packages with `renv::restore()` and CmdStan with
+`cmdstanr::install_cmdstan()`, or use the container image
+([`cluster/README.md`](cluster/README.md)). Then:
 
 ```bash
 Rscript ci/smoke_test.R   # first: a small run of every study, in cache/smoke/
@@ -40,20 +45,25 @@ Rscript run.R             # every study
 Rscript run.R 1b 3b       # only these
 ```
 
-- **It can stop at any moment.** Every finished batch is saved (`project_*/batches/`), and the same
-  command goes on where it was. `project_*/progress/` shows how far each task is.
-- **It does not mix versions.** When the code, the condition or a package has changed since the saved
-  batches were made, it stops, says what changed, and leaves them alone.
-- **It has a budget** in core hours (`run.R`). When what it has spent and still expects is more, it
-  stops and keeps what is finished.
-- **It can be repeated.** Every random number follows from one master seed (`run.R`), and any single
-  dataset can be made and fitted again with `run_one()`. The same seed gives the same data on every
-  computer, but the fits can differ in the last decimals, and Stan's draws with them.
+- **It can stop at any moment.** Every finished batch is saved
+  (`project_*/batches/`), and the same command goes on where it was.
+  `project_*/progress/` shows how far each task is.
+- **It does not mix versions.** When the code, the condition or a package has
+  changed since the saved batches were made, it stops, says what changed, and
+  leaves them alone.
+- **It has a budget** in core hours (`run.R`). When what it has spent and still
+  expects is more, it stops and keeps what is finished.
+- **It can be repeated.** Every random number follows from one master seed
+  (`run.R`), and any single dataset can be made and fitted again with
+  `run_one()`. The same seed gives the same data on every computer, but the fits
+  can differ in the last decimals, and Stan's draws with them.
 
-A finished study gets its final table, `project_*/results/per_dataset/<study>.csv`, with a row per
-result. The results tables made from it are saved in `project_*/results/tables/<study>/`, and
-`summarise_results()` makes them again. `project_*/results/versions/<study>.txt` says which versions of R and the packages
-it was made with. How to use both: `?run_one` and `?read_results` in SimScheduler. The figures are in a separate
+A finished study gets its final table,
+`project_*/results/per_dataset/<study>.csv`, with a row per result. The results
+tables made from it are saved in `project_*/results/tables/<study>/`, and
+`summarise_results()` makes them again. `project_*/results/versions/<study>.txt`
+says which versions of R and the packages it was made with. How to use both:
+`?run_one` and `?read_results` in SimScheduler. The figures are in a separate
 private repository.
 
 ## Checks
